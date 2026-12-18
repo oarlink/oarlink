@@ -1,7 +1,348 @@
 # Oarlink
 
-Connects your indoor rower to the apps, watches and coaching you use.
+**Your rowing machine, in every app.** Oarlink runs on a Raspberry Pi beside your rower. It reads the rower, your heart-rate strap and optional sensors, and passes the data on to training apps, watches and platforms, at the same time. A built-in coach looks at your stroke while you row, Claude can write you a report on each session, and every session is saved and uploaded for you.
 
-Oarlink runs on a Raspberry Pi beside the rower. It reads the rower and passes your rowing on to fitness apps, Concept2 apps and watches, over Bluetooth and ANT+, and keeps each session for coaching.
+Website: [oarlink.nl](https://oarlink.nl) · Code: [github.com/oarlink/oarlink](https://github.com/oarlink/oarlink) · Licence: GPL-3.0
 
-Not released yet: the code will follow here.
+> **Status: being tested, not released yet.** Oarlink runs every day on the author's Raspberry Pi 3B with a WaterRower, and each part is tried at the rower with the apps and watches named below. Settings and file formats may still change. The code is not in this repository yet: it follows at the first release. See [Status and help wanted](#status-and-help-wanted).
+
+## Contents
+
+- [What it does](#what-it-does)
+- [The coach](#the-coach) (with Claude's report)
+- [What you need](#what-you-need)
+- [Install](#install)
+- [First setup](#first-setup)
+- [Connecting apps and watches](#connecting-apps-and-watches)
+- [Sensors](#sensors)
+- [Sessions and uploads](#sessions-and-uploads)
+- [The web page](#the-web-page)
+- [MQTT and Home Assistant](#mqtt-and-home-assistant)
+- [Batteries](#batteries)
+- [Upkeep](#upkeep)
+- [When something fails](#when-something-fails)
+- [Privacy and security](#privacy-and-security)
+- [Settings](#settings)
+- [Command line](#command-line)
+- [Status and help wanted](#status-and-help-wanted)
+- [Development](#development)
+- [Credits](#credits)
+- [Licence](#licence)
+
+## What it does
+
+| | |
+|---|---|
+| **Rowers** (one at a time, found automatically or chosen) | SmartRow pulley over Bluetooth · WaterRower S4 monitor over USB · any FTMS rower over Bluetooth (such as the WaterRower ComModule) |
+| **Apps and watches** (several at once) | Bluetooth FTMS rower (Zwift, Kinomap, EXR and others) · Bluetooth PM5 for Concept2 apps (ErgData, ErgZone) · ANT+ FE-C and heart rate (Garmin watches) · your rowing as a bike for bike apps and watches (FTMS bike, Cycling Power, Speed and Cadence) · a copy of the SmartRow pulley for the SmartRow app · MQTT (Home Assistant) |
+| **Sensors** (optional, several at once) | heart rate from an ANT+ or Bluetooth strap (with beat-to-beat intervals for HRV from a Polar H10) · room temperature from an ANT+ sensor · a seat sensor for the coach (a TF-Luna lidar or a Quiske pod) · a phone on the handle |
+| **Coach** | finds your harder efforts on its own, cues during them, sums each one up, and writes findings on the whole row; with a seat sensor it also times each part of the stroke and grades your technique; optionally Claude writes a report on each session, with a suggestion for the next one |
+| **Sessions** | saved on the Pi, as FIT or TCX files, uploaded to intervals.icu and Strava |
+| **Web page** | live numbers, the coach and your saved sessions on any phone or tablet on your Wi-Fi; setup and settings in the browser |
+
+Oarlink does not read a Concept2 rower itself: to the apps it only looks like a PM5.
+
+## The coach
+
+The coach works from the force curve (today: a SmartRow pulley) and is on by default; without a force curve it does nothing. It has two parts: a coach on the Pi that cues you while you row, and, if you want, Claude writing a report after each session.
+
+### While you row
+
+- **Efforts**: it finds harder efforts on its own, cues during them (stronger finish, earlier push, longer strokes, better transition) and between them (your Easy stroke against the one saved from your last row), and sums each one up.
+- **Findings on the whole row**: rhythm, W' balance, ladders, heart rate. They go into the session and into the uploads' description.
+- **Planned workouts**: FIT workout files put in `/var/lib/oarlink/workouts` are followed, with a countdown and beeps.
+- **Your numbers**: FTP, W' and heart-rate zones from Settings, or from intervals.icu once linked. Without an FTP, the power zones are set from today's Easy rowing once the warm-up is over.
+- **With a seat sensor**: it times each part of the stroke, and grades five technique measures per stroke (rhythm, legs rhythm, legs stopped, style, legs speed) against targets for your stroke rate, at a level you choose (easy, moderate, challenging). Live on the page and in the session's report.
+- **Curve shape**: a few numbers describe it, shown and collected but not judged, because there is no ideal curve: how full it is (average force against the peak) and how soon the force comes on at the catch.
+
+The coach on the Pi is SmartRowBridge's coach, ported, with Oarlink's own additions (the technique measures and the pod as seat sensor).
+
+### Claude's report after each session (optional)
+
+Off by default. After each session Claude (Anthropic's API) reads the coach's numbers and writes a short report: what went well, what to watch, and a suggestion for the next session. It goes on the session's page and into the uploads' description, in the language you choose.
+
+Claude does not just repeat the numbers; it puts them in context:
+
+- **Your own history**: short summaries of up to eight earlier sessions from the last six weeks, so it can name progress against your own earlier numbers rather than against a norm.
+- **Rowing biomechanics**: what each of the coach's numbers means, and what research says about technique, rhythm and the force curve: Kleshnev's *The Biomechanics of Rowing* (2nd edition, 2020), and the review ["Over 50 Years of Researching Force Profiles in Rowing"](https://doi.org/10.1007/s40279-018-0992-3) (Warmenhoven and others, Sports Medicine, 2018): after fifty years of research there is no one ideal force curve, and every rower's curve has a stable signature of its own, so Claude describes your curve and compares it with your earlier sessions, but never grades it.
+- **A static rower is not a boat**: figures measured on the water are a guide, not a norm, on a rower that stands still on the floor.
+- **Training physiology**: heart-rate drift at the same Easy power, W' and critical power, efforts that step up or down.
+- **Coaching practice**: what went well first, then what to work on; a small measured change after a cue counts as real progress.
+
+A figure from research always comes with its source, as orientation, not as a target. Claude only uses the session's own numbers and the background it is given: it never invents a number or a trend, and it gives no medical advice.
+
+- **Set up**: an Anthropic API key, entered on the Settings page (checked with Anthropic before it is saved), or `python -m oarlink --setup-claude`.
+- **What leaves the Pi**: the session's totals and the coach's analysis, heart rate included. No force curves, strokes or beat-to-beat intervals.
+- **Cost**: about 2 cents a session with Claude Opus 5.5 at the default effort (measured on a 15-minute row).
+- **When it fails** (credit used up, key refused, no connection): the session is saved and uploaded without it; the page says why, and opening the session later tries again.
+
+## What you need
+
+**Required**
+
+- A Raspberry Pi with Bluetooth and Wi-Fi, running **Raspberry Pi OS trixie** (Python 3.11 or newer). Tested on a **Raspberry Pi 3B**; other models should work but have not been tried.
+- A rower Oarlink can read: a SmartRow pulley, a WaterRower S4 monitor (USB cable to the Pi), or an FTMS rower.
+
+**Recommended**
+
+- A **Bluetooth 5 USB dongle** (tested: TP-Link UB500). With a dongle, each Bluetooth output is a device of its own and the Pi's built-in radio is left for the rower and the strap. Without one, the Pi's radio offers one output at a time (a setting).
+- A **second dongle** if you use many apps at once. One dongle has room for about three apps; a second one takes the bike and the copies for the SmartRow and Quiske apps, so the first keeps its room for the rowing apps.
+- An **ANT+ USB stick** (Dynastream ANTUSB2 or ANTUSB-m) for Garmin watches over ANT+, ANT+ straps and the temperature sensor.
+- A **heart-rate strap**, ANT+ or Bluetooth. For HRV: a Bluetooth strap that sends beat-to-beat intervals, such as a Polar H10.
+
+**For the coach**
+
+- A **force curve**: today that means a SmartRow pulley. Without one, the coach stays quiet.
+- Optional, a **seat sensor**: a TF-Luna lidar behind the rails (USB serial), or a Quiske pod (an MbientLab MetaWear board) on the seat.
+
+## Install
+
+On the Pi, from a checkout of the repository:
+
+```sh
+sudo apt install git
+git clone https://github.com/oarlink/oarlink.git
+cd oarlink
+sudo sh deploy/install.sh --enable
+```
+
+The installer:
+
+- creates a service user `oarlink` (no login, no home);
+- installs Oarlink into its own virtual environment in `/opt/oarlink`;
+- writes default settings to `/etc/oarlink/settings.toml` (never overwrites existing ones);
+- keeps saved sessions and workouts in `/var/lib/oarlink`;
+- installs the systemd service, a udev rule for the ANT+ stick and a polkit rule so the web page can restart and shut down the Pi;
+- with `--enable`, starts Oarlink now and at every boot.
+
+Without `--enable` it installs but does not start: `sudo systemctl enable --now oarlink` starts it later.
+
+Oarlink takes the Bluetooth dongle and the ANT+ stick for itself: stop other bridges (PiRowFlo, SmartRowBridge) before enabling it.
+
+When it runs, open **http://\<your-pi's-name\>.local/** on a phone or tablet on the same Wi-Fi.
+
+## First setup
+
+The first visit to the web page sets Oarlink up step by step, all in the browser:
+
+1. **A PIN** of 6 to 12 digits. It protects the settings and the session controls. A device stays logged in for six months, also across restarts.
+2. **The rower**: automatic, or a specific one.
+3. **Apps and watches**: which outputs to offer.
+4. **Heart rate**: ANT+, Bluetooth, or both; optionally one specific strap.
+5. **The coach**: FTP, W' and heart-rate zones, or taken from intervals.icu.
+6. **Links**: intervals.icu, Strava and Claude, each optional.
+
+Everything can be changed later on the Settings page.
+
+## Connecting apps and watches
+
+Start rowing or just turn the rower on; then, in the app, look for the device below.
+
+| App or device | What to pick | Notes |
+|---|---|---|
+| Zwift, Kinomap, EXR and other rowing apps | **Oarlink** (FTMS rower) | Oarlink takes an app's targets (distance, time, energy, heart-rate zone time, stroke rate, power, heart rate, pace) and shows them on the live page. Resistance and inclination are declined. |
+| ErgData, ErgZone and other Concept2 apps | **PM5 \<serial\> Row** | Just Row and workouts these apps program: distance, time, calories, intervals with rests, splits. A heart-rate strap the app passes on reaches Oarlink too. |
+| Garmin watch with ANT+ FE-C | the rower in the watch's sensor list (ANT+) | Heart rate goes over ANT+ as well. |
+| Bike apps, bike computers, watches without FTMS or FE-C (Garmin Venu, Vivoactive, Instinct) | **Oarlink Bike** | Off by default: turn on the FTMS bike, Cycling Power (CPS) and/or Speed and Cadence (CSC) in Settings. Speed comes from your pace, cadence is your stroke rate. Set the watch's wheel size to the one in Settings (2096 mm by default). |
+| SmartRow app | the pulley's own name (the copy) | Needs a dongle. The app keeps working while Oarlink reads the pulley. |
+| Quiske app | **\<pod's name\> Oarlink** | With the pod as seat sensor and a dongle. The pod takes one app at a time; through the copy, the app's commands reach the pod and its data reach the app untouched, while Oarlink reads along. |
+
+## Sensors
+
+### Heart rate
+
+- **ANT+ strap**: any number of devices can listen; no limit on connections.
+- **Bluetooth strap**: gives beat-to-beat intervals (HRV) when the strap sends them, such as a Polar H10. The strap needs a free Bluetooth connection: an H10 takes two, so a watch and a phone app already on it leave none for Oarlink.
+- Oarlink takes a Bluetooth strap it used before at any signal, and a new one only close by (-80 dBm or stronger), so it won't pick up a passer-by's watch. A strap named in Settings is the only one it takes.
+- While heart rate comes another way, Oarlink quietly tries the Bluetooth strap every 30 seconds.
+- Heart rate can also come from a Concept2 app (passed on to the PM5) or from the rower's monitor (an S4, or an FTMS rower that sends it).
+
+### Room temperature
+
+An ANT+ temperature sensor beside the rower (such as a Garmin Tempe). The temperature goes into the session, the FIT file and the coach's report.
+
+### Seat sensor
+
+For the coach's stroke timing and technique measures:
+
+- a **TF-Luna lidar** behind the rails, on a USB serial adapter;
+- a **Quiske pod** (an MbientLab MetaWear board) on the seat. Worked out on a recording of a row; not yet tried in a live session.
+
+### Phone on the handle
+
+For rowers without a SmartRow: a phone strapped to the handle sends its motion, which Oarlink puts on its own clock and saves with the session. In the web page's menu, **Phone on handle** shows a QR code; the phone opens the page over https (Oarlink's own certificate, accepted once) and taps Start. The free phyphox app works too (setting `handle.phyphox`). Timing the stroke from the phone comes after a recording of real rowing with it.
+
+## Sessions and uploads
+
+Every session is saved on the Pi. A running session is written every minute.
+
+- **Files**: FIT (the coach's efforts as laps, the Rowing Data Standard's per-stroke fields such as force curve, drive length and work, and beat-to-beat intervals from a strap that sends them) or TCX: `python -m oarlink --fit ID OUT`, `--tcx ID OUT`.
+- **intervals.icu**: as an activity with the coach's efforts as its intervals; or, when the row reaches intervals.icu from Strava, as a note in the calendar. Link it on the Settings page with your API key, or `python -m oarlink --setup-intervals`.
+- **Strava**: with your own Strava API application, whose callback domain is the Pi's address. Link it on the Settings page, or `python -m oarlink --setup-strava`.
+- **TrainingPeaks**: no direct upload (TrainingPeaks only takes uploads from approved partners), but FitnessSyncer can pass activities on from intervals.icu. Tested with a free account: distance, time, pace, calories, power, heart rate, stroke rate (as cadence), temperature and laps arrived.
+- **Concept2 Logbook**: not possible; it only accepts results rowed on Concept2 machines.
+- **Drills**: mark the session being rowed as drills, and it is saved and uploaded without the coach's analysis. You can also discard it, or finish it so it is uploaded at once.
+
+## The web page
+
+Port 80, on any phone or tablet on the same Wi-Fi. SmartRowBridge's page, ported, with Oarlink's additions (technique tiles, an app's targets, Claude's report and the Settings page).
+
+- **Live**: one layout for the whole row. A banner says what you row now (warming up, Easy, interval 2, recovery, or a workout's step with its target); watts, rate, pace and time stay in their places; a table lists the intervals (time, watts, pace, rate, heart rate, shape). Power and heart-rate zones, and with the coach the force curve over your Easy shape, the cue and each effort's summary.
+- **Saved sessions**: the session over time (watts and heart rate, the efforts shaded), intervals and rests as a table, what the coach saw, pictures for Strava.
+- **Progress**: over weeks, with bests so far (fastest 500 m to 5 km, best 1-, 5- and 20-minute power, anywhere inside a row) and a steadiness score for Easy rowing.
+- **Settings** (behind the PIN): every setting, restarting Oarlink and shutting down the Pi.
+- **Alerts**: what needs you (a radio missing, a card full) shows in a red bar until it is solved.
+
+## MQTT and Home Assistant
+
+Off by default. Oarlink publishes `<topic>/metrics`, `<topic>/status` (with a last will) and `<topic>/batteries` (retained) to your broker, `oarlink` as topic by default. Set the broker in Settings; save its password with `python -m oarlink --setup-mqtt`. TLS is supported.
+
+## Batteries
+
+The heart-rate strap, the seat pod and the ANT+ temperature sensor report their battery. Settings lists them; the page shows a bar for a low one (20 % or less) before and after rowing, and while rowing only for a nearly empty one (10 % or less); the session's findings name the low ones. The pod is read at the start of each session.
+
+**WaterRower S4**: it reports no battery and stays on while its USB cable is in, even after Oarlink lets go of it, so its batteries run down. Pull the USB cable from the S4 after rowing, and put it back before the next session.
+
+## Upkeep
+
+| Task | Command |
+|---|---|
+| Logs | `journalctl -u oarlink -f` |
+| Restart | `sudo systemctl restart oarlink` (or Settings on the page) |
+| Health check (changes nothing) | `sudo bash deploy/health_check.sh` |
+| Backup of sessions, workouts and settings (no keys, tokens or PIN hash) | `sudo bash deploy/backup.sh` |
+| Update | `git pull && sudo sh deploy/install.sh` |
+| Hold it off without uninstalling | `sudo touch /etc/oarlink/disabled` |
+| Uninstall (keeps settings) | `sudo sh deploy/install.sh --uninstall` |
+| Uninstall everything | `sudo sh deploy/install.sh --uninstall --purge` |
+
+**Updates without sudo's password**: `sudo sh deploy/allow_user.sh <user>` lets one user restart Oarlink and install a new wheel (put in `/var/tmp/oarlink-update`, then `sudo oarlink-update`) without typing a password. It is limited to those commands; read the script's header for what it gives away. `--undo <user>` takes it back.
+
+## When something fails
+
+Oarlink keeps running where it can:
+
+- An output that won't start (a dongle in use) is left out; the rest runs.
+- A session that can't be written (SD card full or read-only) is kept in memory and written as soon as it can; the page says it is not saved. Each write is on the card before it replaces the last.
+- A damaged settings file is kept as `settings.toml.bad`, and what still reads in it (the PIN first) is used.
+- A radio named in the settings that isn't there gives way to the automatic choice.
+- A background job (the strap, the uploads, the phone on the handle) that fails is started again; a refused Bluetooth scan is tried again.
+
+**Common questions**
+
+- *The app doesn't see Oarlink.* Check the page's red bar and `journalctl -u oarlink`. With one dongle and many apps, the dongle may be full: add a second dongle or turn off outputs you don't use.
+- *No heart rate from my Bluetooth strap.* A watch or phone app may hold its connections. Use ANT+, or disconnect one of them.
+- *A Garmin watch doesn't find the bike.* Turn on CPS and CSC in Settings; they are off by default.
+
+## Privacy and security
+
+- Everything stays on the Pi unless you link a service. Uploads go only to intervals.icu, Strava and Anthropic (Claude's report), each only once you set it up.
+- Keys and tokens are stored in `/etc/oarlink`, readable only by the service user. The PIN is stored as a scrypt hash.
+- The service runs as its own user, with only the capabilities it needs (Bluetooth radios and port 80) and a read-only system.
+- The web page is plain http on your own network; the phone-on-handle page uses https with Oarlink's own certificate (browsers only give motion sensors to secure pages).
+
+## Settings
+
+All settings live in `/etc/oarlink/settings.toml` and can be changed on the Settings page. The sections:
+
+| Section | What it holds |
+|---|---|
+| `source` | the rower: `auto`, `smartrow`, `s4` or `ftms`; optionally one rower's address |
+| `heart_rate` | ANT+ and Bluetooth strap on or off; one specific strap |
+| `temperature` | the ANT+ temperature sensor |
+| `outputs` | FTMS, PM5, ANT+, bike (FTMS bike, CPS, CSC), wheel size, the SmartRow and pod copies, the device name |
+| `radio` | which radio is for the rower and strap, which for the apps, and the second dongle (`auto` by default) |
+| `web` | the page's port and the PIN hash |
+| `handle` | the phone on the handle, its https port, phyphox |
+| `sessions` | saving sessions and where |
+| `uploads` | intervals.icu (as activity or note) and Strava |
+| `coach` | on or off, FTP, W', heart-rate zones, cue sensitivity, workouts folder, seat sensor, technique level |
+| `mqtt` | broker, port, TLS, user, topic |
+| `claude` | on or off, model, effort, language |
+
+## Command line
+
+Run as the service user, for example `sudo -u oarlink /opt/oarlink/venv/bin/python -m oarlink ...`:
+
+| Option | What it does |
+|---|---|
+| `--set-pin` | choose the web page PIN |
+| `--setup-intervals`, `--setup-strava` | link intervals.icu or Strava |
+| `--setup-claude` | save an Anthropic API key |
+| `--setup-mqtt` | save the MQTT broker's password |
+| `--upload ID` | send a saved session to every linked service |
+| `--fit ID OUT`, `--tcx ID OUT` | write a saved session as a FIT or TCX file |
+| `--source KIND` | use this rower for this run |
+| `--replay FILE --replay-kind KIND` | play back a capture (with `--speed`, `--loop`) |
+| `--s4-capture FILE` | with the S4: also write every S4 line to a file |
+| `--no-web` | run without the web page |
+| `--config FILE` | another settings file |
+| `-v`, `--version` | more logging; the version |
+
+## Status and help wanted
+
+Oarlink is being tested on one setup: a Raspberry Pi 3B with a WaterRower, read by a SmartRow pulley, the S4 monitor or the ComModule. It is meant for everyone, and some setups aren't in the author's home. If you have one of these, a short report in an issue helps a lot (what you used, what worked, and the log from `journalctl -u oarlink`):
+
+- **MQTT with a real broker** (Home Assistant's Mosquitto add-on, Node-RED). Tried only against a test broker.
+- **Other Raspberry Pi models** than the 3B, and Bluetooth dongles other than the TP-Link UB500.
+- **Other rowers**: FTMS rowers other than the WaterRower ComModule, and S4 monitors that show no "WR" product text over USB.
+- **Watches**: Garmins without ANT+ FE-C (Venu, Vivoactive, Instinct) on Oarlink Bike, and watches of other brands.
+- **Bike apps and bike computers** on Oarlink Bike: TrainerRoad, Rouvy, MyWhoosh, Garmin Edge, Wahoo. Does yours take FTMS, CPS and CSC together, or only one?
+
+## Development
+
+```sh
+python -m venv .venv
+.venv/bin/pip install -e .[dev]
+.venv/bin/pytest
+.venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/mypy
+```
+
+Optional extras: `ble`, `ant`, `s4`, `web`, `claude` (the installer takes all of them).
+
+**Layout**
+
+```
+src/oarlink/
+  metrics.py          shared data model: Sample, StrokeEvent, Metrics, Capabilities
+  session.py          session manager: totals, reset, rollover, standstill, heart rate
+  coach.py            interval coach: efforts, live cues, summaries from the force curve
+  coach_history.py    what the coach learns from saved rows (Easy stroke, usual finish)
+  coach_report.py     the coach's report as text, for the uploads
+  rhythm.py, phases.py, steps.py, seat.py, workout.py
+                      rhythm, stroke parts, ladders and W' balance, seat sensor, planned workouts
+  technique.py        the technique measures per stroke
+  seat_pod.py         the pod on the seat as seat sensor
+  handle.py           a phone on the handle
+  claude_report.py    Claude's report
+  recording.py        saved sessions
+  session_views.py    saved sessions as the web page reads them
+  fit.py, tcxfile.py, activity.py
+                      FIT and TCX files, and the laps they share
+  uploads.py          intervals.icu and Strava
+  sources/            the rowers and sensors
+  protocols/          pure encoders and decoders, no radio or USB (FTMS, PM5, cycling, MQTT, SmartRow, S4)
+  outputs/            the apps' radio and each output (FTMS, PM5, bike, CPS/CSC, MQTT, coach, copies)
+  web/                the web pages
+deploy/               installer, service, udev and polkit rules, upkeep scripts
+spikes/               experiments on the Pi
+tests/                unit and replay tests
+```
+
+Pull requests are welcome. Please run the tests and checks above first; the CI runs the same.
+
+## Credits
+
+Oarlink stands on the work of others, ported or rewritten with thanks:
+
+- [SmartRowBridge](https://github.com/madooroy/SmartRowBridge): the SmartRow protocol, the coach and the web page.
+- [PiRowFlo](https://github.com/inonoob/pirowflo): the FTMS rower input and the ANT+ outputs (after [FortiusANT](https://github.com/WouterJD/FortiusANT)).
+- [Open Rowing Monitor](https://github.com/JaapvanEkris/openrowingmonitor): the PM5 interface, cycling profiles, MQTT and session ideas.
+- [qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift): SmartRow identifiers.
+- Libraries: [Bumble](https://github.com/google/bumble), [bleak](https://github.com/hbldh/bleak), [openant](https://github.com/Tigge/openant), [aiohttp](https://github.com/aio-libs/aiohttp), [segno](https://github.com/heuer/segno), [pyserial](https://github.com/pyserial/pyserial), [anthropic](https://github.com/anthropics/anthropic-sdk-python).
+
+[`NOTICE.md`](NOTICE.md) lists where each part comes from, file by file.
+
+## Licence
+
+GPL-3.0-only. See [`LICENSE`](LICENSE) and [`NOTICE.md`](NOTICE.md).
