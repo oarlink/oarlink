@@ -59,22 +59,11 @@ The coach on the Pi is SmartRowBridge's coach, ported, with Oarlink's own additi
 
 ### Claude's report after each session (optional)
 
-Off by default. After each session Claude (Anthropic's API) reads the coach's numbers and writes a short report: what went well, what to watch, and a suggestion for the next session. It goes on the session's page and into the uploads' description, in the language you choose.
+Off by default. After each session Claude (Anthropic's API) reads the coach's numbers and writes a short report in your language: what went well, what to watch, and a suggestion for the next session. It puts the numbers in context: your own earlier sessions (up to eight, from the last six weeks), rowing research (Kleshnev, 2020; Warmenhoven and others, 2018), what sets a static rower apart from a boat, and training physiology such as heart-rate drift and W'. There is no ideal force curve, so Claude describes yours and compares it with your earlier rows, without grading it. It uses only the session's numbers, never invents one, names its sources, and gives no medical advice.
 
-Claude does not just repeat the numbers; it puts them in context:
-
-- **Your own history**: short summaries of up to eight earlier sessions from the last six weeks, so it can name progress against your own earlier numbers rather than against a norm.
-- **Rowing biomechanics**: what each of the coach's numbers means, and what research says about technique, rhythm and the force curve: Kleshnev's *The Biomechanics of Rowing* (2nd edition, 2020), and the review ["Over 50 Years of Researching Force Profiles in Rowing"](https://doi.org/10.1007/s40279-018-0992-3) (Warmenhoven and others, Sports Medicine, 2018): after fifty years of research there is no one ideal force curve, and every rower's curve has a stable signature of its own, so Claude describes your curve and compares it with your earlier sessions, but never grades it.
-- **A static rower is not a boat**: figures measured on the water are a guide, not a norm, on a rower that stands still on the floor.
-- **Training physiology**: heart-rate drift at the same Easy power, W' and critical power, efforts that step up or down.
-- **Coaching practice**: what went well first, then what to work on; a small measured change after a cue counts as real progress.
-
-A figure from research always comes with its source, as orientation, not as a target. Claude only uses the session's own numbers and the background it is given: it never invents a number or a trend, and it gives no medical advice.
-
-- **Set up**: an Anthropic API key, entered on the Settings page (checked with Anthropic before it is saved), or `python -m oarlink --setup-claude`.
-- **What leaves the Pi**: the session's totals and the coach's analysis, heart rate included. No force curves, strokes or beat-to-beat intervals.
-- **Cost**: about 2 cents a session with Claude Opus 5.5 at the default effort (measured on a 15-minute row).
-- **When it fails** (credit used up, key refused, no connection): the session is saved and uploaded without it; the page says why, and opening the session later tries again.
+- **Set up**: an Anthropic API key on the Settings page, or `python -m oarlink --setup-claude`.
+- **What leaves the Pi**: the session's totals and the coach's analysis, heart rate included; no force curves, strokes or beat-to-beat intervals.
+- **Cost**: about 2 cents a session (Claude Opus 5.5, default effort). If a report fails, the session is still saved and uploaded, and the report is tried again later.
 
 ## What you need
 
