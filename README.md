@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.svg" alt="Oarlink logo" width="160"></p>
+
 # Oarlink
 
 **Your rowing machine, in every app.** Oarlink runs on a Raspberry Pi beside your rower. It reads the rower, your heart-rate strap and optional sensors, and passes the data on to training apps, watches and platforms, at the same time. A built-in coach looks at your stroke while you row, Claude can write you a report on each session, and every session is saved and uploaded for you.
