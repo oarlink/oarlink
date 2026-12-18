@@ -277,6 +277,7 @@ Oarlink is being tested on one setup: a Raspberry Pi 3B with a WaterRower, read 
 - **MQTT with a real broker** (Home Assistant's Mosquitto add-on, Node-RED). Tried only against a test broker.
 - **Other Raspberry Pi models** than the 3B, and Bluetooth dongles other than the TP-Link UB500.
 - **Other rowers**: FTMS rowers other than the WaterRower ComModule, and S4 monitors that show no "WR" product text over USB.
+- **A Concept2 PM5** (RowErg, SkiErg or BikeErg). Oarlink can't read a Concept2 yet: the plan is to read the PM5 over Bluetooth, force curve included, so the coach works on it too, and later the PM3 and PM4 over USB. A recording is what helps most: open [pm5-dump](https://ergarcade.github.io/pm5-dump) in Chrome on a computer, connect it to your PM5, select all messages (the force curve too), row a few minutes with some harder strokes, and attach the JSON file and the PM5's firmware version to an issue.
 - **Watches**: Garmins without ANT+ FE-C (Venu, Vivoactive, Instinct) on Oarlink Bike, and watches of other brands.
 - **Bike apps and bike computers** on Oarlink Bike: TrainerRoad, Rouvy, MyWhoosh, Garmin Edge, Wahoo. Does yours take FTMS, CPS and CSC together, or only one?
 
