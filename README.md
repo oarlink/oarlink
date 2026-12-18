@@ -4,7 +4,7 @@
 
 **Your rowing machine, in every app.** Oarlink runs on a Raspberry Pi beside your rower. It reads the rower, your heart-rate strap and optional sensors, and passes the data on to training apps, watches and platforms, at the same time. A built-in coach looks at your stroke while you row, Claude can write you a report on each session, and every session is saved and uploaded for you.
 
-Code: [github.com/oarlink/oarlink](https://github.com/oarlink/oarlink) · Licence: GPL-3.0
+Website: [oarlink.nl](https://oarlink.nl) · Code: [github.com/oarlink/oarlink](https://github.com/oarlink/oarlink) · Licence: GPL-3.0
 
 > **Status: being tested, not released yet.** Oarlink runs every day on the author's Raspberry Pi 3B with a WaterRower, and each part is tried at the rower with the apps and watches named below. Settings and file formats may still change. The code is not in this repository yet: it follows at the first release. See [Status and help wanted](#status-and-help-wanted).
 
