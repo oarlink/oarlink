@@ -29,6 +29,7 @@ Website: [oarlink.nl](https://oarlink.nl) · Code: [github.com/oarlink/oarlink](
 - [Status and help wanted](#status-and-help-wanted)
 - [Development](#development)
 - [Credits](#credits)
+- [Sources](#sources)
 - [Licence](#licence)
 
 ## What it does
@@ -61,7 +62,7 @@ The coach on the Pi is SmartRowBridge's coach, ported, with Oarlink's own additi
 
 ### Claude's report after each session (optional)
 
-Off by default. After each session Claude (Anthropic's API) reads the coach's numbers and writes a short report in your language: what went well, what to watch, and a suggestion for the next session. It puts the numbers in context: your own earlier sessions (up to eight, from the last six weeks), rowing research (Kleshnev, 2020; Warmenhoven and others, 2018), what sets a static rower apart from a boat, and training physiology such as heart-rate drift and W'. There is no ideal force curve, so Claude describes yours and compares it with your earlier rows, without grading it. It uses only the session's numbers, never invents one, names its sources, and gives no medical advice.
+Off by default. After each session Claude (Anthropic's API) reads the coach's numbers and writes a short report in your language: what went well, what to watch, and a suggestion for the next session. It puts the numbers in context: your own earlier sessions (up to eight, from the last six weeks), rowing research ([Kleshnev, 2020; Warmenhoven and others, 2018](#sources)), what sets a static rower apart from a boat, and training physiology such as heart-rate drift and W'. There is no ideal force curve, so Claude describes yours and compares it with your earlier rows, without grading it. It uses only the session's numbers, never invents one, names its sources, and gives no medical advice.
 
 - **Set up**: an Anthropic API key on the Settings page, or `python -m oarlink --setup-claude`.
 - **What leaves the Pi**: the session's totals and the coach's analysis, heart rate included; no force curves, strokes or beat-to-beat intervals.
@@ -336,6 +337,13 @@ Oarlink stands on the work of others, ported or rewritten with thanks:
 - Libraries: [Bumble](https://github.com/google/bumble), [bleak](https://github.com/hbldh/bleak), [openant](https://github.com/Tigge/openant), [aiohttp](https://github.com/aio-libs/aiohttp), [segno](https://github.com/heuer/segno), [pyserial](https://github.com/pyserial/pyserial), [anthropic](https://github.com/anthropics/anthropic-sdk-python).
 
 [`NOTICE.md`](NOTICE.md) lists where each part comes from, file by file.
+
+## Sources
+
+The coach and Claude's report draw on:
+
+- Kleshnev, V. (2020). *The Biomechanics of Rowing* (2nd edition). The Crowood Press. [Amazon](https://www.amazon.com/dp/1785007777)
+- Warmenhoven, J., Cobley, S., Draper, C. and Smith, R. (2018). Over 50 years of researching force profiles in rowing: what do we know? *Sports Medicine*, 48, 2703-2714. [doi:10.1007/s40279-018-0992-3](https://doi.org/10.1007/s40279-018-0992-3)
 
 ## Licence
 
