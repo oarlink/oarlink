@@ -67,11 +67,15 @@ if ! id oarlink >/dev/null 2>&1; then
     useradd --system --home-dir /nonexistent --no-create-home --shell /usr/sbin/nologin oarlink
 fi
 usermod -a -G dialout,plugdev oarlink
+# a flywheel sensor: /dev/gpiochip* belongs to the group gpio on Raspberry Pi OS
+! getent group gpio >/dev/null || usermod -a -G gpio oarlink
 
 say "Installing Oarlink into $PREFIX"
 [ -d "$PREFIX/venv" ] || python3 -m venv "$PREFIX/venv"
 "$PREFIX/venv/bin/pip" install --quiet --upgrade pip
 EXTRAS=ble,ant,s4,web,claude  # claude: optional reports, off until set up
+# flywheel: gpiod for a sensor on a GPIO pin; PyPI has its wheels for 64-bit systems only
+case "$(uname -m)" in aarch64 | x86_64) EXTRAS="$EXTRAS,flywheel" ;; esac
 if [ -n "${OARLINK_VERSION:-}" ]; then
     case "$OARLINK_VERSION" in *[!0-9.]*) die "unexpected version $OARLINK_VERSION" ;; esac
     "$PREFIX/venv/bin/pip" install --quiet "oarlink[$EXTRAS]==$OARLINK_VERSION"  # from PyPI

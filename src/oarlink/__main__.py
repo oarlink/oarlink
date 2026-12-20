@@ -68,7 +68,7 @@ log = logging.getLogger("oarlink")
 ANT_CHECK_S = 1.0  # how often a lost ANT+ stick is looked for
 ANT_BACK_CHECKS = 5  # seen this many times in a row before it counts as back
 
-SOURCES = ("auto", "smartrow", "ftms", "s4", "replay")
+SOURCES = ("auto", "smartrow", "ftms", "s4", "flywheel", "replay")
 RESTART_EXIT_CODE = 75  # systemd (Restart=always) starts Oarlink again
 
 
@@ -87,7 +87,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--tcx", nargs=2, metavar=("ID", "OUT"), help="write a saved session's TCX file and exit")
     p.add_argument("--source", choices=SOURCES, help="override the rower for this run")
     p.add_argument("--replay", type=Path, help="capture to play back with --source replay")
-    p.add_argument("--replay-kind", choices=("smartrow", "ftms", "s4"), help="capture format")
+    p.add_argument(
+        "--replay-kind",
+        choices=("smartrow", "ftms", "s4", "flywheel"),
+        help="capture format (flywheel: an Open Rowing Monitor recording, with [flywheel] profile)",
+    )
     p.add_argument("--speed", type=float, default=1.0, help="replay speed")
     p.add_argument("--loop", action="store_true", help="replay over and over")
     p.add_argument("--s4-capture", type=Path, help="with the S4: also write every S4 line to this file")
@@ -449,6 +453,20 @@ class Runtime:
         central = plan.central.name if plan.central else None
 
         def make(kind: str, address: str | None) -> Source:
+            if kind == "flywheel":
+                from .flywheel.profiles import parse_settings, rower_settings
+                from .sources.flywheel_gpio import FlywheelSource
+
+                fw = s.flywheel
+                return FlywheelSource(
+                    rower_settings(fw.profile, parse_settings(fw.rower_settings)),
+                    chip=fw.gpio_chip,
+                    pin=fw.gpio_pin,
+                    flank=fw.flank,
+                    debounce_us=fw.debounce_us,
+                    profile=fw.profile,
+                    capture=Path(fw.capture) if fw.capture else None,
+                )
             if kind == "s4":
                 from .sources.s4_usb import S4Source
 
@@ -477,6 +495,17 @@ class Runtime:
             replay_kind = args.replay_kind or (
                 "smartrow" if "smartrow" in name else "s4" if "s4" in name else "ftms"
             )
+            if replay_kind == "flywheel":
+                from .flywheel.profiles import parse_settings, rower_settings
+
+                fw = s.flywheel
+                return ReplaySource(
+                    "flywheel",
+                    args.replay,
+                    speed=args.speed,
+                    loop=args.loop,
+                    rower_settings=rower_settings(fw.profile, parse_settings(fw.rower_settings)),
+                )
             return ReplaySource(replay_kind, args.replay, speed=args.speed, loop=args.loop)
         if kind != "auto":
             return make(kind, address)

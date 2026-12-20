@@ -6,16 +6,19 @@ Used by the tests, and to try outputs and apps without rowing (`--source replay-
 Capture formats:
 - SmartRow: a SmartRowBridge sniff log ("  4.136  0x000C 1236  len=17  78 40 ... |...|");
 - FTMS: Rower Data lines ("19:59:19 DATA flags=0x0f2c 2c0f...");
-- S4: lines as `--s4-capture` writes them ("12.345 IDD055012C").
+- S4: lines as `--s4-capture` writes them ("12.345 IDD055012C");
+- flywheel: an Open Rowing Monitor recording, one time between impulses per line ("0.0123"),
+  through the flywheel physics with the given rower settings.
 """
 
 from __future__ import annotations
 
 import asyncio
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from ..metrics import Capabilities
 from ..protocols import ftms, s4, smartrow
@@ -75,10 +78,19 @@ class ReplaySource:
     """
 
     def __init__(
-        self, kind: str, path: Path, speed: float = 1.0, loop: bool = False, capture_time: bool = False
+        self,
+        kind: str,
+        path: Path,
+        speed: float = 1.0,
+        loop: bool = False,
+        capture_time: bool = False,
+        rower_settings: Mapping[str, Any] | None = None,
     ) -> None:
-        if kind not in ("smartrow", "ftms", "s4"):
+        if kind not in ("smartrow", "ftms", "s4", "flywheel"):
             raise ValueError(f"unknown capture kind {kind!r}")
+        if kind == "flywheel" and rower_settings is None:
+            raise ValueError("a flywheel recording needs the rower's settings")
+        self.rower_settings = rower_settings
         self.kind = kind
         self.path = path
         self.speed = speed
@@ -96,6 +108,10 @@ class ReplaySource:
             return smartrow.CAPABILITIES
         if self.kind == "s4":
             return s4.CAPABILITIES
+        if self.kind == "flywheel":
+            from .flywheel_gpio import CAPABILITIES
+
+            return CAPABILITIES
         caps = self._ftms.capabilities()
         if not caps.counters:  # nothing decoded yet: learn from the first record
             for _, raw in read_ftms(self.path):
@@ -110,6 +126,9 @@ class ReplaySource:
 
     async def run(self, emit: Emit) -> None:
         clock = asyncio.get_running_loop().time
+        if self.kind == "flywheel":
+            await self._run_flywheel(emit, clock)
+            return
         while True:
             reader = {"smartrow": read_smartrow, "ftms": read_ftms, "s4": read_s4}[self.kind]
             records = list(reader(self.path))
@@ -130,6 +149,34 @@ class ReplaySource:
                     sample = self._ftms.feed(raw, now)
                     if sample is not None:
                         emit(sample)
+            self._connected = False
+            if not self.loop:
+                return
+
+    async def _run_flywheel(self, emit: Emit, clock: Any) -> None:
+        from .flywheel_gpio import FlywheelDecoder, read_flywheel
+
+        assert self.rower_settings is not None
+        while True:
+            records = list(read_flywheel(self.path))
+            if not records:
+                raise ValueError(f"no impulses in {self.path}")
+            decoder = FlywheelDecoder(self.rower_settings)
+            self._connected = True
+            start = clock()
+            for t, dt in records:
+                delay = start + t / self.speed - clock()
+                if delay > 0:
+                    await asyncio.sleep(delay)
+                now = t if self.capture_time else start + t
+                for msg in decoder.feed(dt, now):
+                    emit(msg)
+            last = records[-1][0]
+            end = (last if self.capture_time else start + last) + self.rower_settings[
+                "maximumStrokeTimeBeforePause"
+            ]
+            for msg in decoder.idle(end):  # the flywheel has stopped
+                emit(msg)
             self._connected = False
             if not self.loop:
                 return

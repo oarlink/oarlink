@@ -13,6 +13,8 @@
 # files elsewhere or run anything as root.
 set -eu
 EXTRAS=ble,ant,s4,web,claude
+# flywheel: gpiod for a sensor on a GPIO pin; PyPI has its wheels for 64-bit systems only
+case "$(uname -m)" in aarch64 | x86_64) EXTRAS="$EXTRAS,flywheel" ;; esac
 MODE=${1:-}
 case "$MODE" in
     "") DIR=/var/tmp/oarlink-update ;;

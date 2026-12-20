@@ -21,15 +21,29 @@ from typing import Any
 log = logging.getLogger(__name__)
 
 DEFAULT_PATH = Path("/etc/oarlink/settings.toml")
-SOURCE_KINDS = ("auto", "s4", "smartrow", "ftms")
+SOURCE_KINDS = ("auto", "s4", "smartrow", "ftms", "flywheel")
+FLYWHEEL_FLANKS = ("rising", "falling", "both")
 ONE_RADIO_PROFILES = ("ftms", "pm5", "cps", "csc", "bike")
 COACH_SENSITIVITIES = ("low", "normal", "high")
 
 
 @dataclass
 class SourceSettings:
-    kind: str = "auto"  # auto (SmartRow, S4, FTMS) | smartrow | s4 | ftms
+    kind: str = "auto"  # auto (SmartRow, S4, FTMS) | smartrow | s4 | ftms | flywheel (a sensor on a GPIO pin)
     rower_address: str = ""  # only this rower (MAC); empty: the first one found
+
+
+@dataclass
+class FlywheelSettings:
+    # A reed or Hall sensor at the flywheel, wired to a GPIO pin (source.kind = "flywheel"); the
+    # physics and the rowers' settings are Open Rowing Monitor's (docs/rower_settings.md there)
+    profile: str = "DEFAULT"  # an ORM rower profile, e.g. Concept2_RowErg, Sportstech_WRX700
+    rower_settings: str = ""  # own values on top, with ORM's names: "flywheelInertia=0.1, dragFactor=110"
+    gpio_chip: str = "/dev/gpiochip0"
+    gpio_pin: int = 17  # the BCM number, as ORM's gpioPin
+    flank: str = "rising"  # rising | falling | both: which edge is an impulse (ORM: Up)
+    debounce_us: int = 50  # an edge must hold this long (ORM's gpioMinimumPulseLength)
+    capture: str = ""  # a file to write every impulse's time to, as ORM records them; empty: off
 
 
 @dataclass
@@ -151,6 +165,7 @@ class ClaudeSettings:
 @dataclass
 class Settings:
     source: SourceSettings = field(default_factory=SourceSettings)
+    flywheel: FlywheelSettings = field(default_factory=FlywheelSettings)
     heart_rate: HeartRateSettings = field(default_factory=HeartRateSettings)
     temperature: TemperatureSettings = field(default_factory=TemperatureSettings)
     outputs: OutputSettings = field(default_factory=OutputSettings)
@@ -168,6 +183,16 @@ class Settings:
             raise ValueError(
                 f"source.kind must be one of {', '.join(SOURCE_KINDS)}, not {self.source.kind!r}"
             )
+        from .flywheel.profiles import parse_settings, rower_settings
+
+        fw = self.flywheel
+        rower_settings(fw.profile, parse_settings(fw.rower_settings))  # ValueError if unknown or wrong
+        if fw.flank not in FLYWHEEL_FLANKS:
+            raise ValueError(f"flywheel.flank must be one of {', '.join(FLYWHEEL_FLANKS)}")
+        if not 0 <= fw.gpio_pin <= 63 or not 0 <= fw.debounce_us <= 100_000:
+            raise ValueError("flywheel.gpio_pin must be 0-63 and flywheel.debounce_us 0-100000")
+        if not fw.gpio_chip.startswith("/dev/gpiochip"):
+            raise ValueError("flywheel.gpio_chip must be a /dev/gpiochipN device")
         if self.outputs.one_radio_profile not in ONE_RADIO_PROFILES:
             raise ValueError(f"outputs.one_radio_profile must be one of {', '.join(ONE_RADIO_PROFILES)}")
         if not 500 <= self.outputs.wheel_mm <= 3000:
