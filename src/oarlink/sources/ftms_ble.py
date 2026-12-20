@@ -2,7 +2,8 @@
 """Any FTMS rower over Bluetooth, such as the WaterRower ComModule or a CityRow.
 
 Ported from PiRowFlo's ftmsreader.py (GPL-3.0): found by the FTMS service in its
-advertisement, not by name; devices that announce another machine type are skipped, and
+advertisement, or, for rowers that leave it out, by the names qdomyos-zwift knows them by;
+devices that announce another machine type are skipped, and
 so are Oarlink's own devices. Rower Data is read, and the Heart Rate Measurement when the
 rower has a Heart Rate service (the ComModule does).
 
@@ -36,11 +37,25 @@ SERVICE_UUID = "00001826-0000-1000-8000-00805f9b34fb"
 ROWER_DATA_UUID = "00002ad1-0000-1000-8000-00805f9b34fb"
 
 
-def is_ftms_rower(_device: BLEDevice, adv: AdvertisementData) -> bool:
-    if SERVICE_UUID not in (u.lower() for u in adv.service_uuids):
-        return False
-    service_data = next((bytes(v) for k, v in adv.service_data.items() if k.lower() == SERVICE_UUID), None)
-    return ftms.is_rower(service_data)
+# FTMS rowers that may leave the FTMS service out of their advertisement, by the start of their
+# name (upper case), as qdomyos-zwift (GPL-3.0, src/devices/bluetooth.cpp, Dec 2026) knows them.
+FTMS_ROWER_NAMES = (
+    "CR 00", "KAYAKPRO", "WHIPR", "H-181-", "YOSUDA-RM", "FEIER-RM", "NICEDAY-RM", "YSD-RM", "S4 COMMS",
+    "KS-WLT", "KS-HT-", "KS-WM10", "KS-ZJ-WM10PRO", "KS-MK-WM10PRO", "KS-JD-BRW01", "KS-JD-KRW01",
+    "KS-MST-RW01", "I-ROWER", "FIT-RW-", "YS_R1PLUS", "YS_R1_", "MRK-CRYDN-", "MRK-R06-", "MRK-R15-",
+    "MRK-R11S-", "YOROTO-RW-", "SF-RW", "SMARTROWER", "NORDLYS", "ROWER ", "COACH 2", "ROGUE CONSOLE ",
+    "DFIT-L-R", "AIRBORNE-",
+)  # fmt: skip
+
+
+def is_ftms_rower(device: BLEDevice, adv: AdvertisementData) -> bool:
+    if SERVICE_UUID in (u.lower() for u in adv.service_uuids):
+        service_data = next(
+            (bytes(v) for k, v in adv.service_data.items() if k.lower() == SERVICE_UUID), None
+        )
+        return ftms.is_rower(service_data)
+    name = (adv.local_name or device.name or "").upper()
+    return name.startswith(FTMS_ROWER_NAMES)
 
 
 class FtmsSource:

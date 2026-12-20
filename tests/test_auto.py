@@ -178,6 +178,18 @@ def test_a_concept2_pm_on_usb():
     assert asyncio.run(src.choose()) == ("pm_usb", None)
 
 
+def test_an_ftms_rower_known_by_its_name():
+    from oarlink.sources.ftms_ble import is_ftms_rower
+
+    named = SimpleNamespace(service_uuids=[], service_data={}, local_name="KS-HT-WMX-Ultra")
+    assert is_ftms_rower(dev("KS:01"), named)
+    other = SimpleNamespace(service_uuids=[], service_data={}, local_name="KS-H1 bike")
+    assert not is_ftms_rower(dev("KS:02"), other)
+    bike = adv(FTMS, sd={FTMS: bytes.fromhex("012000")})  # FTMS, but a bike
+    bike.local_name = "ROWER bike?"
+    assert not is_ftms_rower(dev("KS:03"), bike)
+
+
 def test_own_devices_and_no_radio():
     async def go():
         src = make(exclude=lambda: {"F2:C0:57:00:00:10"}, grace_s=0.05)
