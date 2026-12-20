@@ -68,7 +68,10 @@ log = logging.getLogger("oarlink")
 ANT_CHECK_S = 1.0  # how often a lost ANT+ stick is looked for
 ANT_BACK_CHECKS = 5  # seen this many times in a row before it counts as back
 
-SOURCES = ("auto", "smartrow", "ftms", "pm5", "pm_usb", "s4", "flywheel", "replay")
+SOURCES = (
+    "auto", "smartrow", "ftms", "pm5", "pm_usb", "s4", "flywheel", *settings_mod.BRAND_KINDS, "kettler",
+    "nordictrack", "replay",
+)  # fmt: skip
 RESTART_EXIT_CODE = 75  # systemd (Restart=always) starts Oarlink again
 
 
@@ -471,12 +474,28 @@ class Runtime:
                 from .sources.pm_usb import PmUsbSource
 
                 return PmUsbSource()
+            if kind == "kettler":
+                from .sources.kettler_rfcomm import KettlerSource
+
+                return KettlerSource(s.source.rower_address.strip(), s.source.rfcomm_channel)
+            if kind == "nordictrack":
+                from .sources.nordictrack_ifit import NordicTrackSource
+
+                return NordicTrackSource(s.source.rower_address)
             if kind == "s4":
                 from .sources.s4_usb import S4Source
 
                 return S4Source(capture=args.s4_capture)
             if central is None:
                 raise RuntimeError(f"a {kind} rower needs a second Bluetooth radio (USB dongle)")
+            if kind in settings_mod.BRAND_KINDS:
+                from .rowers import by_id
+                from .sources.brand_ble import BrandRowerSource
+
+                chosen = None if kind == "ble_rower" else [by_id(kind)]
+                return BrandRowerSource(
+                    central, hub=hub, address=address, exclude=self.own_addresses, protocols=chosen
+                )
             if kind == "pm5":
                 from .sources.pm5_ble import Pm5Source
 

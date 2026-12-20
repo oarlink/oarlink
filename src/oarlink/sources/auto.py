@@ -27,6 +27,7 @@ from bleak.backends.scanner import AdvertisementData
 from ..metrics import Capabilities
 from ..protocols import smartrow
 from . import Emit, Source
+from .brand_ble import is_brand_rower
 from .ftms_ble import is_ftms_rower
 from .pm5_ble import is_pm5
 from .scan import ScanHub
@@ -107,7 +108,9 @@ class AutoSource:
 
     async def _find_ble(self) -> tuple[str, str | None]:
         assert self.hub is not None
-        either = self._wanted(lambda d, a: is_smartrow(d, a) or is_pm5(d, a) or is_ftms_rower(d, a))
+        either = self._wanted(
+            lambda d, a: is_smartrow(d, a) or is_pm5(d, a) or is_brand_rower(d, a) or is_ftms_rower(d, a)
+        )
         device, adv = await self.hub.find(either)
         if is_smartrow(device, adv):
             return "smartrow", device.address
@@ -115,8 +118,11 @@ class AutoSource:
             return found
         if await self.s4_present():
             return "s4", None
-        # a PM5 that also offers FTMS is read as a PM5: that brings the force curve
-        return ("pm5" if is_pm5(device, adv) else "ftms"), device.address
+        # a PM5 that also offers FTMS is read as a PM5 (that brings the force curve), and a rower with
+        # its own protocol through that protocol, as qdomyos-zwift does
+        if is_pm5(device, adv):
+            return "pm5", device.address
+        return ("ble_rower" if is_brand_rower(device, adv) else "ftms"), device.address
 
     async def choose(self) -> tuple[str, str | None]:
         log.info(

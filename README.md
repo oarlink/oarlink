@@ -17,6 +17,7 @@ Website: [oarlink.nl](https://oarlink.nl) · Code: [github.com/oarlink/oarlink](
 - [First setup](#first-setup)
 - [Connecting apps and watches](#connecting-apps-and-watches)
 - [A Concept2](#a-concept2)
+- [Rowers with their own protocol](#rowers-with-their-own-protocol)
 - [A rower without electronics](#a-rower-without-electronics)
 - [Sensors](#sensors)
 - [Sessions and uploads](#sessions-and-uploads)
@@ -38,7 +39,7 @@ Website: [oarlink.nl](https://oarlink.nl) · Code: [github.com/oarlink/oarlink](
 
 | | |
 |---|---|
-| **Rowers** (one at a time, found automatically or chosen) | SmartRow pulley over Bluetooth · WaterRower S4 monitor over USB · Concept2 PM5 over Bluetooth, or a PM3, PM4 or PM5 over USB (RowErg, SkiErg, BikeErg) · any FTMS rower over Bluetooth (such as the WaterRower ComModule) · a rower without electronics, by a sensor at its flywheel on the Pi's GPIO (as [Open Rowing Monitor](https://github.com/JaapvanEkris/openrowingmonitor) reads it) |
+| **Rowers** (one at a time, found automatically or chosen) | SmartRow pulley over Bluetooth · WaterRower S4 monitor over USB · Concept2 PM5 over Bluetooth, or a PM3, PM4 or PM5 over USB (RowErg, SkiErg, BikeErg) · any FTMS rower over Bluetooth (such as the WaterRower ComModule) · rowers with their own protocol: Domyos, Echelon, Sportstech, Sports Plus, Merach, FitShow, Pafers, iConsole, ProForm and NordicTrack, Kettler Coach S · a rower without electronics, by a sensor at its flywheel on the Pi's GPIO (as [Open Rowing Monitor](https://github.com/JaapvanEkris/openrowingmonitor) reads it) |
 | **Apps and watches** (several at once) | Bluetooth FTMS rower (Zwift, Kinomap, EXR and others) · Bluetooth PM5 for Concept2 apps (ErgData, ErgZone) · ANT+ FE-C and heart rate (Garmin watches) · your rowing as a bike for bike apps and watches (FTMS bike, Cycling Power, Speed and Cadence) · a copy of the SmartRow pulley for the SmartRow app · MQTT (Home Assistant) |
 | **Sensors** (optional, several at once) | heart rate from an ANT+ or Bluetooth strap (with beat-to-beat intervals for HRV from a Polar H10) · room temperature from an ANT+ sensor · a seat sensor for the coach (a TF-Luna lidar or a Quiske pod) · a phone on the handle |
 | **Coach** | finds your harder efforts on its own, cues during them, sums each one up, and writes findings on the whole row; with a seat sensor it also times each part of the stroke and grades your technique; optionally Claude writes a report on each session, with a suggestion for the next one |
@@ -163,6 +164,29 @@ Whether a PM5 lets an app on a phone stay connected while Oarlink reads it is no
 A **PM3, PM4 or PM5 on a USB cable** works too: plug the PM's USB cable into the Pi and choose **Concept2 PM3, PM4 or PM5 (USB cable)**, or leave it on automatic. Oarlink asks the PM ten times a second for the same numbers and the force curve (CSAFE, as Concept2 describes it for the PM3, PM4 and PM5). The installer adds a udev rule that lets Oarlink use the PM; after installing, plug the PM in again if it was already in.
 
 Neither has been tried on a real PM yet: the PM5 over Bluetooth was tried against Oarlink's own PM5, the USB route against the examples in Concept2's definition. See [Status and help wanted](#status-and-help-wanted).
+
+## Rowers with their own protocol
+
+Many rowers don't speak FTMS but a protocol of their maker's. Oarlink reads the ones [qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) reads, ported from it:
+
+| Rower | Recognised by | Chosen how |
+|---|---|---|
+| FTMS rowers that don't say so in their advertisement (KingSmith, Yosuda, Merach, Yesoul, Kayakpro, Sportstech PROwer and others) | their names | automatically, as an FTMS rower |
+| Domyos (older consoles; newer Decathlon rowers are FTMS) | `DOMYOS-ROW`, `DOMYOS-WR` | automatically |
+| Echelon | `ECH-ROW`, `ROWSPORT`, `ROW-7S-`, `ROW-S` | automatically |
+| Sportstech | `EW-ST-` | automatically |
+| Sports Plus | `CARE...`, `VMAX...` | automatically |
+| Merach R28, R02 (FitPlus) | `MRK-R28-`, `MRK-R02-`, `XWROW-` | automatically |
+| ProForm and NordicTrack on iFit Bluetooth | `I_RW` | automatically (the usual model); the Sport RL, 750R and Sport RL PFRW48120 in Settings |
+| FitShow | `FS-` (shared with bikes and treadmills) | in Settings |
+| Pafers | `PAFERS_` (shared with treadmills) | in Settings |
+| iConsole and Merach NovaRow R50 | `I-CONSOLE+`, `MRK-R11S-` | in Settings (automatically, the R50 is read as FTMS) |
+| Kettler Coach S (classic Bluetooth) | its address | in Settings: pair it with the Pi once (`bluetoothctl`: pair, trust), put its address under Rower address |
+| NordicTrack with an iFit tablet in the console | iFit's log | in Settings: the tablet's IP address with ADB debugging on (needs `sudo apt install adb`), or the QZ Companion app on the tablet sending to the Pi |
+
+These rowers send fewer numbers than a SmartRow or a Concept2: where a rower leaves out distance, strokes or calories, Oarlink counts them from speed, stroke rate and power over time, and works out power from pace (or pace from power) the way Concept2 does, as qdomyos-zwift does. Oarlink never changes a rower's resistance. Newer Echelon rowers ask for an answer to a challenge before they send anything; Oarlink answers it as qdomyos-zwift does (the method was found by Christian Emerson).
+
+None of these has been tried by Oarlink on a real rower yet; the decoding is checked against qdomyos-zwift's own tests and captures where it has them. See [Status and help wanted](#status-and-help-wanted).
 
 ## A rower without electronics
 
@@ -292,7 +316,7 @@ All settings live in `/etc/oarlink/settings.toml` and can be changed on the Sett
 
 | Section | What it holds |
 |---|---|
-| `source` | the rower: `auto`, `smartrow`, `s4`, `pm5` (Bluetooth), `pm_usb` (PM3, PM4 or PM5 on USB), `ftms` or `flywheel`; optionally one rower's address |
+| `source` | the rower: `auto`, `smartrow`, `s4`, `pm5` (Bluetooth), `pm_usb` (PM3, PM4 or PM5 on USB), `ftms`, `flywheel`, or one of the [rowers with their own protocol](#rowers-with-their-own-protocol) (`ble_rower` for any found automatically, `domyos`, `echelon`, `sportstech`, `sportsplus`, `fitplus`, `proform`, `proform_sport_rl`, `proform_750r`, `proform_pfrw48120`, `fitshow`, `pafers`, `iconsole`, `kettler`, `nordictrack`); optionally one rower's address; the Kettler's RFCOMM channel |
 | `flywheel` | with a flywheel sensor: the rower's profile, own values, the GPIO pin and edge, a recording of the pulses |
 | `heart_rate` | ANT+ and Bluetooth strap on or off; one specific strap |
 | `temperature` | the ANT+ temperature sensor |
@@ -334,7 +358,7 @@ Oarlink is being tested on one setup: a Raspberry Pi 3B with a WaterRower, read 
 - **Other rowers**: FTMS rowers other than the WaterRower ComModule, and S4 monitors that show no "WR" product text over USB.
 - **A Concept2 PM5** (RowErg, SkiErg or BikeErg). Oarlink reads a PM5 over Bluetooth, force curve included (see [A Concept2](#a-concept2)), built on Concept2's interface definition and tried only against Oarlink's own PM5. A PM3, PM4 or PM5 on a USB cable is read too, tried only against Concept2's examples. Tell us how it went on a real one, with the PM's model and firmware version (Oarlink logs them). For the PM5, a recording also helps a lot: open [pm5-dump](https://ergarcade.github.io/pm5-dump) in Chrome on a computer, connect it to your PM5, select all messages (the force curve too), row a few minutes with some harder strokes, and attach the JSON file and the PM5's firmware version to an issue.
 - **A rower with a flywheel sensor** (a reed or Hall sensor with a magnet on the flywheel, as [Open Rowing Monitor](https://github.com/JaapvanEkris/openrowingmonitor) uses: Concept2 Model B to E, NordicTrack RX800, Schwinn Windrigger, Merach R50, Sportstech WRX700 and others). Oarlink reads it on the Pi's GPIO (see [A rower without electronics](#a-rower-without-electronics)), tested so far only with Open Rowing Monitor's recordings. If you have one wired up, tell us how it went, with your rower's make and model and a recording of the pulses (`[flywheel] capture`).
-- **Rowers with their own Bluetooth protocol**: Domyos/Decathlon, Echelon, Kettler, NordicTrack and ProForm, Sportstech, FitShow and others that don't speak FTMS. Oarlink plans to support the same rowers as [qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift). If you have one, tell us the make and model in an issue; we'll then ask for a short recording.
+- **Rowers with their own protocol** (Domyos, Echelon, Sportstech, Sports Plus, Merach, FitShow, Pafers, iConsole, ProForm and NordicTrack, Kettler Coach S; see [Rowers with their own protocol](#rowers-with-their-own-protocol)): read as qdomyos-zwift reads them, not yet tried on a real one. Tell us how it went, with the make and model and the log from `journalctl -u oarlink`.
 - **Watches**: Garmins without ANT+ FE-C (Venu, Vivoactive, Instinct) on Oarlink Bike, and watches of other brands.
 - **Bike apps and bike computers** on Oarlink Bike: TrainerRoad, Rouvy, MyWhoosh, Garmin Edge, Wahoo. Does yours take FTMS, CPS and CSC together, or only one?
 
@@ -386,7 +410,7 @@ Oarlink stands on the work of others, ported or rewritten with thanks:
 - [SmartRowBridge](https://github.com/madooroy/SmartRowBridge): the SmartRow protocol, the coach and the web page.
 - [PiRowFlo](https://github.com/inonoob/pirowflo): the FTMS rower input and the ANT+ outputs (after [FortiusANT](https://github.com/WouterJD/FortiusANT)).
 - [Open Rowing Monitor](https://github.com/JaapvanEkris/openrowingmonitor): the physics of a flywheel and the rower profiles, the PM5 interface, cycling profiles, MQTT and session ideas.
-- [qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift): SmartRow identifiers.
+- [qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift): SmartRow identifiers, and the protocols of the rowers with their own (Domyos, Echelon, Sportstech, Sports Plus, Merach, FitShow, Pafers, iConsole, ProForm, NordicTrack, Kettler); Christian Emerson for Echelon's challenge.
 - [PyRow](https://github.com/wemakewaves/PyRow) and [Py3Row](https://github.com/droogmic/Py3Row): reading a Concept2 PM over USB.
 - Libraries: [Bumble](https://github.com/google/bumble), [bleak](https://github.com/hbldh/bleak), [openant](https://github.com/Tigge/openant), [aiohttp](https://github.com/aio-libs/aiohttp), [segno](https://github.com/heuer/segno), [pyserial](https://github.com/pyserial/pyserial), [libgpiod](https://git.kernel.org/pub/scm/libs/libgpiod/libgpiod.git), [anthropic](https://github.com/anthropics/anthropic-sdk-python).
 

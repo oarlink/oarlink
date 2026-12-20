@@ -21,7 +21,14 @@ from typing import Any
 log = logging.getLogger(__name__)
 
 DEFAULT_PATH = Path("/etc/oarlink/settings.toml")
-SOURCE_KINDS = ("auto", "s4", "smartrow", "ftms", "pm5", "pm_usb", "flywheel")
+BRAND_KINDS = (
+    "ble_rower",  # any rower with its own Bluetooth protocol that can be found automatically
+    "domyos", "echelon", "sportstech", "sportsplus", "fitplus", "proform", "fitshow", "pafers", "iconsole",
+    "proform_sport_rl", "proform_750r", "proform_pfrw48120",
+)  # fmt: skip
+SOURCE_KINDS = (
+    "auto", "s4", "smartrow", "ftms", "pm5", "pm_usb", "flywheel", *BRAND_KINDS, "kettler", "nordictrack",
+)  # fmt: skip
 FLYWHEEL_FLANKS = ("rising", "falling", "both")
 ONE_RADIO_PROFILES = ("ftms", "pm5", "cps", "csc", "bike")
 COACH_SENSITIVITIES = ("low", "normal", "high")
@@ -32,7 +39,10 @@ class SourceSettings:
     # auto (SmartRow, S4, Concept2, FTMS) | smartrow | s4 | pm5 (Bluetooth) | pm_usb (PM3, PM4 or PM5 on
     # USB) | ftms | flywheel (a sensor on a GPIO pin)
     kind: str = "auto"
-    rower_address: str = ""  # only this rower (MAC); empty: the first one found
+    # only this rower (MAC); empty: the first one found. Kettler: its address (needed); NordicTrack:
+    # the iFit tablet's IP address, to read its log with adb (empty: UDP from QZ Companion only)
+    rower_address: str = ""
+    rfcomm_channel: int = 0  # Kettler Coach S: its Serial Port channel; 0: looked up, else 1
 
 
 @dataclass
@@ -195,6 +205,10 @@ class Settings:
             raise ValueError("flywheel.gpio_pin must be 0-63 and flywheel.debounce_us 0-100000")
         if not fw.gpio_chip.startswith("/dev/gpiochip"):
             raise ValueError("flywheel.gpio_chip must be a /dev/gpiochipN device")
+        if self.source.kind == "kettler" and not self.source.rower_address.strip():
+            raise ValueError("source.rower_address must hold the Kettler Coach S's Bluetooth address")
+        if not 0 <= self.source.rfcomm_channel <= 30:
+            raise ValueError("source.rfcomm_channel must be 0-30")
         if self.outputs.one_radio_profile not in ONE_RADIO_PROFILES:
             raise ValueError(f"outputs.one_radio_profile must be one of {', '.join(ONE_RADIO_PROFILES)}")
         if not 500 <= self.outputs.wheel_mm <= 3000:

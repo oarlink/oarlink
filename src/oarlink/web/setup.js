@@ -62,7 +62,7 @@ function fill(s) {
 
 function copyRow() {  // the SmartRow app's copy only means something with a SmartRow
   const kind = (document.querySelector("input[name=rower]:checked") || {}).value;
-  $("w-copy-row").hidden = kind === "s4" || kind === "ftms" || kind === "pm5" || kind === "pm_usb";
+  $("w-copy-row").hidden = kind !== "auto" && kind !== "smartrow";
 }
 for (const el of document.querySelectorAll("input[name=rower]")) el.addEventListener("change", copyRow);
 
