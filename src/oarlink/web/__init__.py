@@ -280,6 +280,10 @@ class WebServer:
         app.router.add_get("/coach.css", self._file("coach.css", "text/css"))
         app.router.add_get("/sw.js", self._file("sw.js", "text/javascript"))
         app.router.add_get("/icon-192.png", self._file("icon-192.png", "image/png"))
+        # the tab's icon: a plainer logo that still reads at 16 to 32 px
+        app.router.add_get("/favicon.svg", self._file("favicon.svg", "image/svg+xml"))
+        app.router.add_get("/favicon-32.png", self._file("favicon-32.png", "image/png"))
+        app.router.add_get("/favicon.ico", self._file("favicon-32.png", "image/png"))
         app.router.add_get("/icon-512.png", self._file("icon-512.png", "image/png"))
         app.router.add_get("/manifest.webmanifest", self._manifest)
         app.router.add_get("/status.json", self._page_status)

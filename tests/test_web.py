@@ -73,6 +73,20 @@ def test_status_is_open_and_page_has_security_headers(tmp_path):
     run(scenario, tmp_path)
 
 
+def test_the_tab_icon_is_served_and_linked(tmp_path):
+    """A plainer logo for the browser tab, 16 to 32 px (20 Dec 2026)."""
+
+    async def scenario(client, origin):
+        svg = await client.get("/favicon.svg")
+        assert svg.status == 200 and svg.headers["Content-Type"].startswith("image/svg+xml")
+        assert (await client.get("/favicon-32.png")).status == 200
+        assert (await client.get("/favicon.ico")).status == 200
+        for page in ("/", "/settings"):
+            assert 'href="/favicon.svg"' in await (await client.get(page)).text()
+
+    run(scenario, tmp_path)
+
+
 def test_changes_need_a_login(tmp_path):
     async def scenario(client, origin):
         h = {"Origin": origin}
