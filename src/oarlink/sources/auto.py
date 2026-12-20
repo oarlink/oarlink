@@ -127,7 +127,7 @@ class AutoSource:
     async def choose(self) -> tuple[str, str | None]:
         log.info(
             "Looking for a rower: %s",
-            "SmartRow, S4 or Concept2 PM on USB, PM5 or FTMS rower"
+            "SmartRow, S4 or Concept2 PM on USB, PM5, rower with its own protocol or FTMS rower"
             if self.hub
             else "S4 or Concept2 PM on USB",
         )
