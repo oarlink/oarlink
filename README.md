@@ -6,7 +6,7 @@
 
 Website: [oarlink.nl](https://oarlink.nl) · Code: [github.com/oarlink/oarlink](https://github.com/oarlink/oarlink) · Licence: GPL-3.0
 
-> **Status: being tested, not released yet.** Oarlink runs every day on the author's Raspberry Pi 3B with a WaterRower, and each part is tried at the rower with the apps and watches named below. Settings and file formats may still change. Releases on PyPI follow; until then, install from this repository. See [Status and help wanted](#status-and-help-wanted).
+> **Status: early releases (0.1.x), being tested.** Oarlink runs every day on the author's Raspberry Pi 3B with a WaterRower, and each part is tried at the rower with the apps and watches named below. Settings and file formats may still change between versions. Install it from PyPI (see Install); updates then come through Settings. See [Status and help wanted](#status-and-help-wanted).
 
 ## Contents
 
