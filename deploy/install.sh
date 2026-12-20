@@ -1,5 +1,10 @@
 #!/bin/sh
-# Install Oarlink on Raspberry Pi OS (trixie). Run from a checkout of the repository:
+# Install Oarlink on Raspberry Pi OS (trixie). From PyPI, through oarlink-setup (setup_pi.py),
+# which runs this script from the installed package with OARLINK_VERSION set:
+#
+#   sudo ~/oarlink-setup/bin/oarlink-setup --enable
+#
+# or from a checkout of the repository:
 #
 #   sudo sh deploy/install.sh            install or update; the service is not started
 #   sudo sh deploy/install.sh --enable   ... and start it now and at every boot
@@ -10,7 +15,7 @@
 # before enabling it.
 set -eu
 
-REPO="$(cd "$(dirname "$0")/.." && pwd)"
+HERE="$(cd "$(dirname "$0")" && pwd)"  # this script's folder: the service files are beside it
 PREFIX=/opt/oarlink
 CONF=/etc/oarlink
 UNIT=/etc/systemd/system/oarlink.service
@@ -67,7 +72,12 @@ say "Installing Oarlink into $PREFIX"
 [ -d "$PREFIX/venv" ] || python3 -m venv "$PREFIX/venv"
 "$PREFIX/venv/bin/pip" install --quiet --upgrade pip
 EXTRAS=ble,ant,s4,web,claude  # claude: optional reports, off until set up
-"$PREFIX/venv/bin/pip" install --quiet "$REPO[$EXTRAS]"
+if [ -n "${OARLINK_VERSION:-}" ]; then
+    case "$OARLINK_VERSION" in *[!0-9.]*) die "unexpected version $OARLINK_VERSION" ;; esac
+    "$PREFIX/venv/bin/pip" install --quiet "oarlink[$EXTRAS]==$OARLINK_VERSION"  # from PyPI
+else
+    "$PREFIX/venv/bin/pip" install --quiet "$(cd "$HERE/.." && pwd)[$EXTRAS]"  # the checkout
+fi
 # the venv is the service user's own: oarlink-update installs updates into it as oarlink
 chown -R oarlink:oarlink "$PREFIX/venv"
 
@@ -90,18 +100,18 @@ if ! grep -q '^pin_hash = "scrypt' "$CONF/settings.toml"; then
     fi
 fi
 
-install -m 0644 "$REPO/deploy/70-oarlink.rules" "$UDEV"
-install -m 0644 "$REPO/deploy/50-oarlink.rules" "$POLKIT"
-install -m 0644 "$REPO/deploy/oarlink.service" "$UNIT"
+install -m 0644 "$HERE/70-oarlink.rules" "$UDEV"
+install -m 0644 "$HERE/50-oarlink.rules" "$POLKIT"
+install -m 0644 "$HERE/oarlink.service" "$UNIT"
 # The Wi-Fi watchdog (wifi_watchdog.sh): reconnects Wi-Fi when the router stops answering
-install -m 0755 "$REPO/deploy/wifi_watchdog.sh" "$WATCHDOG"
+install -m 0755 "$HERE/wifi_watchdog.sh" "$WATCHDOG"
 for unit in oarlink-wifi-watchdog.service oarlink-wifi-watchdog.timer; do
-    install -m 0644 "$REPO/deploy/$unit" "/etc/systemd/system/$unit"
+    install -m 0644 "$HERE/$unit" "/etc/systemd/system/$unit"
 done
 # Updates from Settings (selfupdate.py): the helper, and the unit that runs it when asked
-install -m 0755 -o root -g root "$REPO/deploy/oarlink-update" "$UPDATER"
+install -m 0755 -o root -g root "$HERE/oarlink-update" "$UPDATER"
 for unit in oarlink-update.path oarlink-update.service; do
-    install -m 0644 "$REPO/deploy/$unit" "/etc/systemd/system/$unit"
+    install -m 0644 "$HERE/$unit" "/etc/systemd/system/$unit"
 done
 udevadm control --reload
 udevadm trigger --subsystem-match=usb --attr-match=idVendor=0fcf || true

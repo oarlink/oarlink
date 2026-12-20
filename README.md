@@ -89,7 +89,18 @@ Off by default. After each session Claude (Anthropic's API) reads the coach's nu
 
 ## Install
 
-On the Pi, from a checkout of the repository:
+On the Pi, from PyPI:
+
+```sh
+sudo apt install python3-venv
+python3 -m venv ~/oarlink-setup
+~/oarlink-setup/bin/pip install oarlink
+sudo ~/oarlink-setup/bin/oarlink-setup --enable
+```
+
+`~/oarlink-setup` holds only the installer; Oarlink itself goes into `/opt/oarlink`. Later updates come through Settings (**Updates**).
+
+Or from a checkout of the repository (for development):
 
 ```sh
 sudo apt install git
@@ -98,7 +109,7 @@ cd oarlink
 sudo sh deploy/install.sh --enable
 ```
 
-The installer:
+The installer (`oarlink-setup` runs the same `deploy/install.sh`, shipped in the package):
 
 - creates a service user `oarlink` (no login, no home);
 - installs Oarlink into its own virtual environment in `/opt/oarlink`;
@@ -208,8 +219,8 @@ The heart-rate strap, the seat pod and the ANT+ temperature sensor report their 
 | Update | Settings, **Updates**: Oarlink looks on PyPI once a day and shows a new version with what's new; **Install** puts it in and restarts, **Back to** returns to the version before. From a checkout instead: `git pull && sudo sh deploy/install.sh` |
 | Wi-Fi watchdog (installed with Oarlink, on with `--enable`) | pings the router once a minute and reconnects Wi-Fi after two silent minutes: a Pi can drop off a mesh network without noticing |
 | Hold it off without uninstalling | `sudo touch /etc/oarlink/disabled` |
-| Uninstall (keeps settings) | `sudo sh deploy/install.sh --uninstall` |
-| Uninstall everything | `sudo sh deploy/install.sh --uninstall --purge` |
+| Uninstall (keeps settings) | `sudo ~/oarlink-setup/bin/oarlink-setup --uninstall` (from a checkout: `sudo sh deploy/install.sh --uninstall`) |
+| Uninstall everything | the same with `--uninstall --purge` |
 
 **Updates without sudo's password**: `sudo sh deploy/allow_user.sh <user>` lets one user restart Oarlink and install a new wheel (put in `/var/tmp/oarlink-update`, then `sudo oarlink-update`) without typing a password. It is limited to those commands; read the script's header for what it gives away. `--undo <user>` takes it back.
 
