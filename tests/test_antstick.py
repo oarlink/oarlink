@@ -141,10 +141,7 @@ def test_the_runtime_restarts_once_the_stick_is_back(monkeypatch):
         # from the stick's own thread, as AntStick.on_lost calls it; the second report is ignored
         await asyncio.to_thread(runtime.ant_lost, loop)
         await asyncio.to_thread(runtime.ant_lost, loop)
-        for _ in range(1000):
-            if restarts and not runtime._lost_tasks:
-                break
-            await asyncio.sleep(0)
+        await _until(lambda: restarts and not runtime._lost_tasks)
         return restarts
 
     assert asyncio.run(go()) == [1]
@@ -176,13 +173,21 @@ def test_a_stick_that_bounces_is_not_back_until_it_stays(monkeypatch):
         restarts = []
         runtime.restart = lambda: (restarts.append(len(checks)), setattr(runtime, "restart_requested", True))
         runtime.ant_lost(asyncio.get_running_loop())
-        for _ in range(1000):
-            if restarts and not runtime._lost_tasks:
-                break
-            await asyncio.sleep(0)
+        await _until(lambda: restarts and not runtime._lost_tasks)
         return restarts
 
     assert asyncio.run(go()) == [6 + main.ANT_BACK_CHECKS]
+
+
+async def _until(done, timeout_s=10.0):
+    """Let the loop and the stick's threads run until done() or the timeout, by the clock: a fixed
+    number of turns was sometimes too few on a busy CI runner (19 Dec 2026)."""
+    import asyncio
+    import time
+
+    end = time.monotonic() + timeout_s
+    while not done() and time.monotonic() < end:
+        await asyncio.sleep(0)
 
 
 def _fast_sleep(real):

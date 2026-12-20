@@ -35,7 +35,7 @@ from pathlib import Path
 from typing import Any
 
 from . import rhythm
-from .metrics import Metrics
+from .metrics import Metrics, SessionState
 from .settings import sync_dir
 
 log = logging.getLogger(__name__)
@@ -92,6 +92,33 @@ def write_json(path: Path, data: Any) -> None:
         os.fsync(f.fileno())  # on the card before it replaces the old file: a power cut leaves one of the two
     os.replace(tmp, path)
     sync_dir(path.parent)
+
+
+def trim_cut_off(path: Path) -> bool:
+    """A readings file (seat, handle) the power cut off: the card may hold NUL bytes where the last
+    lines were still on their way (19 Dec 2026: 2794 of them). Keep the whole lines before them.
+    Returns whether the file was changed."""
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return False
+    if b"\0" not in data:
+        return False
+    kept = data.replace(b"\0", b"")
+    kept = kept[: kept.rfind(b"\n") + 1]  # a line cut in half goes too
+    tmp = path.with_name(path.name + ".tmp")
+    try:
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "wb") as f:
+            f.write(kept)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except OSError as exc:
+        log.warning("Could not tidy %s after the power cut: %s", path.name, exc)
+        return False
+    log.info("%s: dropped what the power cut left unwritten (%d bytes)", path.name, len(data) - len(kept))
+    return True
 
 
 def why_not_saved(exc: OSError) -> str:
@@ -168,6 +195,8 @@ class Recorder:
         self._base: Metrics | None = None  # the totals just before the session's first stroke
         self._previous: Metrics | None = None
         self._started_wall = 0.0
+        self._paused_s = 0.0  # the session's pauses so far (wall clock), for the page's TIME
+        self._paused_since: float | None = None
         self._last_stroke_time = 0.0  # monotonic, Metrics.time
         self._first_stroke_time = 0.0
         self._last_write = 0.0
@@ -197,6 +226,8 @@ class Recorder:
             record["interrupted"] = True
             if not self._save(session_id, record):
                 return
+            for suffix in (".seat.csv", ".handle.csv"):
+                trim_cut_off(self.directory / f"{session_id}{suffix}")
             log.info(
                 "Session %s was cut off (Oarlink stopped before it ended); kept as last saved: %s m",
                 session_id,
@@ -226,6 +257,7 @@ class Recorder:
             self._retry()
         prev = self._previous
         self._previous = m
+        self._track_pause(m)
         if prev is not None and (m.strokes < prev.strokes or m.distance_m < prev.distance_m - 1):
             self._close()  # a reset: what follows is a new session
             prev = None
@@ -332,6 +364,7 @@ class Recorder:
         self._temperatures = []
         self._written = False
         self._started_wall = self.wall_clock()
+        self._paused_s, self._paused_since = 0.0, None
         self._last_write = before.time
         self.id = self._new_id(self._started_wall)
         self.drill, self._drill_next = self._drill_next, False
@@ -432,12 +465,26 @@ class Recorder:
             summary = as_drill(summary)
         return {"coach": summary} if summary else {}
 
+    def _track_pause(self, m: Metrics) -> None:
+        """TIME stands still while the rower pauses (David, 20 Dec 2026), as on a PM5."""
+        if self.id is None:
+            return
+        if m.state is SessionState.PAUSED:
+            if self._paused_since is None:  # the pause began at the last stroke, not when it was noticed
+                self._paused_since = self.wall_clock() - max(0.0, m.time - self._last_stroke_time)
+        elif self._paused_since is not None:
+            self._paused_s += self.wall_clock() - self._paused_since
+            self._paused_since = None
+
     def so_far(self) -> tuple[float, float] | None:
-        """The session being recorded, up to now: (seconds since its first stroke, metres)."""
+        """The session being recorded, up to now: (seconds rowed since its first stroke, pauses
+        left out; metres)."""
         if self.id is None or self._base is None or self._previous is None:
             return None
+        now = self.wall_clock()
+        paused = self._paused_s + (now - self._paused_since if self._paused_since is not None else 0.0)
         return (
-            round(self.wall_clock() - self._started_wall, 1),
+            round(max(0.0, now - self._started_wall - paused), 1),
             round(self._previous.distance_m - self._base.distance_m, 1),
         )
 

@@ -292,3 +292,45 @@ def test_a_session_cut_off_by_a_power_loss_is_finished_at_the_next_start(tmp_pat
     assert saved == [session_id] and data["complete"] and data["interrupted"]
     asyncio.run(Recorder(tmp_path, on_saved=saved.append, wall_clock=clock).start())
     assert saved == [session_id]  # once
+
+
+def test_a_readings_file_cut_off_by_a_power_loss_loses_its_nul_bytes(tmp_path):
+    """19 Dec 2026: the seat file of the cut-off session ended in 2794 NUL bytes."""
+    clock = Clock()
+    rec = Recorder(tmp_path, wall_clock=clock, refresh_s=10)
+    rec.update(m(0.0, 0, 0.0, SessionState.WAITING))
+    row(rec, clock, 60)
+    (session_id,) = recording.list_ids(tmp_path)
+    seat = tmp_path / f"{session_id}.seat.csv"
+    seat.write_bytes(b"t,cm,strength\n0.000,40,900\n0.010,41,9" + b"\0" * 2794)
+    handle = tmp_path / f"{session_id}.handle.csv"
+    handle.write_bytes(b"t,ax,ay,az\n0.000,1,2,3\n")
+
+    asyncio.run(Recorder(tmp_path, wall_clock=clock).start())
+    assert seat.read_bytes() == b"t,cm,strength\n0.000,40,900\n"
+    assert handle.read_bytes() == b"t,ax,ay,az\n0.000,1,2,3\n"  # untouched
+
+
+def test_trim_cut_off_leaves_a_whole_file_alone(tmp_path):
+    path = tmp_path / "x.seat.csv"
+    assert not recording.trim_cut_off(path)  # missing
+    path.write_bytes(b"t,cm,strength\n")
+    assert not recording.trim_cut_off(path)
+
+
+def test_time_stands_still_while_the_rower_pauses(tmp_path):
+    """David, 20 Dec 2026: TIME on the page went on during a pause; it should stand still."""
+    clock = Clock()
+    rec = Recorder(tmp_path, wall_clock=clock)
+    rec.update(m(0.0, 0, 0.0, SessionState.WAITING))
+    t = row(rec, clock, 10)  # 25 s
+    rowed = rec.so_far()[0]
+    clock.t += 30
+    rec.update(m(t + 30, 10, 100.0, SessionState.PAUSED))
+    clock.t += 30
+    rec.update(m(t + 60, 10, 100.0, SessionState.PAUSED))
+    assert rec.so_far()[0] == rowed  # paused since the last stroke: no time added
+    clock.t += 15  # still paused, no update yet
+    assert rec.so_far()[0] == rowed
+    row(rec, clock, 4, start_t=t + 75, start_strokes=10, start_d=100.0)  # first stroke back, then 3 x 2.5 s
+    assert rec.so_far()[0] == rowed + 7.5  # counted from the first stroke back, as from the first stroke
