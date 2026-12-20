@@ -30,6 +30,8 @@ details.now { margin: 1rem 0; }
 button.primary { font-weight: 600; background: #2e7d32; color: #fff; border: 0; border-radius: 8px; padding: .6rem 1.2rem; }
 button.danger { color: #c62828; border-color: #c62828; }
 #pi-actions { margin-top: 4rem; padding-top: 1rem; border-top: 1px solid #ddd; }
+#upd-notes { white-space: pre-wrap; max-width: 40rem; font: inherit; background: #f4f4f4; padding: .5rem; }
+#upd-result.bad { color: #b00020; }
 input[type=number] { width: 8rem; padding: .35rem; }
 @media (prefers-color-scheme: dark) {
   body { background: #000; color: #eee; }
@@ -40,6 +42,8 @@ input[type=number] { width: 8rem; padding: .35rem; }
   button.primary { background: #2e7d32; color: #fff; }
   a { color: #8ab4f8; }
   .muted { color: #999; }
+  #upd-notes { background: #1a1a1a; }
+  #upd-result.bad { color: #ff8a80; }
 }
 
 .warn { color: #c62828; margin: .2rem 0 .6rem; }

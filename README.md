@@ -205,7 +205,7 @@ The heart-rate strap, the seat pod and the ANT+ temperature sensor report their 
 | Restart | `sudo systemctl restart oarlink` (or Settings on the page) |
 | Health check (changes nothing) | `sudo bash deploy/health_check.sh` |
 | Backup of sessions, workouts and settings (no keys, tokens or PIN hash) | `sudo bash deploy/backup.sh` |
-| Update | `git pull && sudo sh deploy/install.sh` |
+| Update | Settings, **Updates**: Oarlink looks on PyPI once a day and shows a new version with what's new; **Install** puts it in and restarts, **Back to** returns to the version before. From a checkout instead: `git pull && sudo sh deploy/install.sh` |
 | Wi-Fi watchdog (installed with Oarlink, on with `--enable`) | pings the router once a minute and reconnects Wi-Fi after two silent minutes: a Pi can drop off a mesh network without noticing |
 | Hold it off without uninstalling | `sudo touch /etc/oarlink/disabled` |
 | Uninstall (keeps settings) | `sudo sh deploy/install.sh --uninstall` |
@@ -234,6 +234,7 @@ Oarlink keeps running where it can:
 - Everything stays on the Pi unless you link a service. Uploads go only to intervals.icu, Strava and Anthropic (Claude's report), each only once you set it up.
 - Keys and tokens are stored in `/etc/oarlink`, readable only by the service user. The PIN is stored as a scrypt hash.
 - The service runs as its own user, with only the capabilities it needs (Bluetooth radios and port 80) and a read-only system.
+- Updates from Settings only install a release from PyPI, after checking the download against the SHA-256 PyPI lists for it, and only when someone with the PIN asks; Oarlink never installs one by itself. The service can't change its own installation: a small systemd unit (`oarlink-update.path`) installs the checked file into Oarlink's venv as the service user and restarts it.
 - The web page is plain http on your own network; the phone-on-handle page uses https with Oarlink's own certificate (browsers only give motion sensors to secure pages).
 
 ## Settings

@@ -23,19 +23,16 @@ if [ "${1:-}" = "--undo" ]; then UNDO=1; shift; fi
 USER_NAME=${1:-}
 [ -n "$USER_NAME" ] && id "$USER_NAME" >/dev/null 2>&1 || die "name an existing user"
 case "$USER_NAME" in *[!a-z0-9_-]*) die "unexpected user name";; esac
-HERE=$(cd "$(dirname "$0")" && pwd)
 RULE=/etc/sudoers.d/oarlink-$USER_NAME
 RADIO=$(getent passwd "$USER_NAME" | cut -d: -f6)/oarlink-spike/bin/python3-radio
 
 if [ "$UNDO" -eq 1 ]; then
-    rm -f "$RULE" "$RADIO" /usr/local/sbin/oarlink-update
+    rm -f "$RULE" "$RADIO"
     echo "allow_user: $USER_NAME needs sudo's password again for Oarlink"
     exit 0
 fi
 
-[ -d /opt/oarlink/venv ] || die "install Oarlink first (sudo sh deploy/install.sh)"
-chown -R oarlink:oarlink /opt/oarlink/venv
-install -m 0755 -o root -g root "$HERE/oarlink-update" /usr/local/sbin/oarlink-update
+[ -x /usr/local/sbin/oarlink-update ] || die "install Oarlink first (sudo sh deploy/install.sh)"
 install -d -m 0775 -o "$USER_NAME" -g oarlink /var/tmp/oarlink-update
 
 TMP=$(mktemp)

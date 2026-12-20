@@ -1,16 +1,62 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
-# Install the Oarlink wheel put in /var/tmp/oarlink-update and restart the service. Installed as
-# /usr/local/sbin/oarlink-update by allow_user.sh, which lets one user run it with sudo without a
-# password. It takes no arguments: pip runs as the service user oarlink (who owns the venv), into
-# the venv only, so it can't put files elsewhere or run anything as root.
+# Install a new Oarlink wheel and restart the service. Installed as /usr/local/sbin/oarlink-update
+# by install.sh. Two ways in, no other arguments:
+#
+#   oarlink-update        the newest wheel in /var/tmp/oarlink-update (put there by a developer;
+#                         allow_user.sh lets one user run this with sudo without a password)
+#   oarlink-update web    the wheel Oarlink downloaded from PyPI and checked, in
+#                         /var/lib/oarlink/update, when Settings asked for it (started by
+#                         oarlink-update.path); how it went goes to result.json there
+#
+# pip runs as the service user oarlink (who owns the venv), into the venv only, so it can't put
+# files elsewhere or run anything as root.
 set -eu
-DIR=/var/tmp/oarlink-update
 EXTRAS=ble,ant,s4,web,claude
+MODE=${1:-}
+case "$MODE" in
+    "") DIR=/var/tmp/oarlink-update ;;
+    web) DIR=/var/lib/oarlink/update ;;
+    *) echo "oarlink-update: no options, or 'web'" >&2; exit 2 ;;
+esac
+
+result() {  # web: tell the page (as oarlink, so the service can read and replace it)
+    [ "$MODE" = web ] || return 0
+    printf '{"ok": %s, "version": "%s", "message": "%s", "time": %s}\n' "$1" "$2" "$3" "$(date +%s)" |
+        runuser -u oarlink -- sh -c "cat > '$DIR/result.json.tmp' && mv '$DIR/result.json.tmp' '$DIR/result.json'"
+}
+
+if [ "$MODE" = web ]; then
+    [ -f "$DIR/request" ] || exit 0  # nothing asked for
+    rm -f "$DIR/request"
+fi
 WHEEL=$(ls -t "$DIR"/oarlink-*.whl 2>/dev/null | head -n 1)
-[ -n "$WHEEL" ] || { echo "oarlink-update: no wheel in $DIR" >&2; exit 1; }
+if [ -z "$WHEEL" ]; then
+    result false "" "no wheel was found"
+    echo "oarlink-update: no wheel in $DIR" >&2
+    exit 1
+fi
+NAME=$(basename "$WHEEL")
+VERSION=$(printf '%s' "$NAME" | sed -n 's/^oarlink-\([0-9][0-9.]*\)-py3-none-any\.whl$/\1/p')
+if [ -z "$VERSION" ]; then
+    result false "" "unexpected file name"
+    echo "oarlink-update: unexpected file $NAME" >&2
+    exit 1
+fi
+
 cd /tmp
-runuser -u oarlink -- /opt/oarlink/venv/bin/pip install --no-cache-dir --quiet "$WHEEL[$EXTRAS]"
-runuser -u oarlink -- /opt/oarlink/venv/bin/pip install --no-cache-dir --quiet --no-deps --force-reinstall "$WHEEL"
-systemctl restart oarlink
-echo "oarlink-update: installed $(basename "$WHEEL"); Oarlink $(systemctl is-active oarlink)"
+LOG=$(mktemp)
+if runuser -u oarlink -- /opt/oarlink/venv/bin/pip install --no-cache-dir --quiet "$WHEEL[$EXTRAS]" >"$LOG" 2>&1 &&
+    runuser -u oarlink -- /opt/oarlink/venv/bin/pip install --no-cache-dir --quiet --no-deps --force-reinstall "$WHEEL" >>"$LOG" 2>&1; then
+    rm -f "$LOG"
+    result true "$VERSION" "installed"
+    systemctl restart oarlink
+    echo "oarlink-update: installed $NAME; Oarlink $(systemctl is-active oarlink)"
+else
+    WHY=$(tail -n 1 "$LOG" | tr -d '"\\' | cut -c1-200)
+    cat "$LOG" >&2
+    rm -f "$LOG"
+    result false "$VERSION" "pip failed: $WHY"
+    echo "oarlink-update: installing $NAME failed; Oarlink left as it was" >&2
+    exit 1
+fi

@@ -18,6 +18,8 @@ UDEV=/etc/udev/rules.d/70-oarlink.rules
 POLKIT=/etc/polkit-1/rules.d/50-oarlink.rules
 WATCHDOG=/usr/local/sbin/oarlink-wifi-watchdog
 WATCHDOG_UNITS="/etc/systemd/system/oarlink-wifi-watchdog.service /etc/systemd/system/oarlink-wifi-watchdog.timer"
+UPDATER=/usr/local/sbin/oarlink-update
+UPDATE_UNITS="/etc/systemd/system/oarlink-update.path /etc/systemd/system/oarlink-update.service"
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'install.sh: %s\n' "$*" >&2; exit 1; }
@@ -35,8 +37,8 @@ for arg in "$@"; do
 done
 
 if [ "$UNINSTALL" -eq 1 ]; then
-    systemctl disable --now oarlink.service oarlink-wifi-watchdog.timer 2>/dev/null || true
-    rm -f "$UNIT" "$UDEV" "$POLKIT" "$WATCHDOG" $WATCHDOG_UNITS
+    systemctl disable --now oarlink.service oarlink-wifi-watchdog.timer oarlink-update.path 2>/dev/null || true
+    rm -f "$UNIT" "$UDEV" "$POLKIT" "$WATCHDOG" $WATCHDOG_UNITS "$UPDATER" $UPDATE_UNITS
     systemctl daemon-reload
     udevadm control --reload
     rm -rf "$PREFIX"
@@ -66,8 +68,8 @@ say "Installing Oarlink into $PREFIX"
 "$PREFIX/venv/bin/pip" install --quiet --upgrade pip
 EXTRAS=ble,ant,s4,web,claude  # claude: optional reports, off until set up
 "$PREFIX/venv/bin/pip" install --quiet "$REPO[$EXTRAS]"
-# after allow_user.sh the venv is the service user's own (oarlink-update installs into it as oarlink)
-[ -x /usr/local/sbin/oarlink-update ] && chown -R oarlink:oarlink "$PREFIX/venv"
+# the venv is the service user's own: oarlink-update installs updates into it as oarlink
+chown -R oarlink:oarlink "$PREFIX/venv"
 
 install -d -m 0750 -o oarlink -g oarlink "$CONF"
 # Planned workouts for the coach: FIT workout files put here (sudo install -o oarlink W.fit ...)
@@ -96,9 +98,15 @@ install -m 0755 "$REPO/deploy/wifi_watchdog.sh" "$WATCHDOG"
 for unit in oarlink-wifi-watchdog.service oarlink-wifi-watchdog.timer; do
     install -m 0644 "$REPO/deploy/$unit" "/etc/systemd/system/$unit"
 done
+# Updates from Settings (selfupdate.py): the helper, and the unit that runs it when asked
+install -m 0755 -o root -g root "$REPO/deploy/oarlink-update" "$UPDATER"
+for unit in oarlink-update.path oarlink-update.service; do
+    install -m 0644 "$REPO/deploy/$unit" "/etc/systemd/system/$unit"
+done
 udevadm control --reload
 udevadm trigger --subsystem-match=usb --attr-match=idVendor=0fcf || true
 systemctl daemon-reload
+systemctl enable --now oarlink-update.path  # waits for a request from Settings; does nothing until then
 
 if [ "$ENABLE" -eq 1 ]; then
     systemctl enable oarlink.service

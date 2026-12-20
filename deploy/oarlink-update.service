@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Started by oarlink-update.path; see /usr/local/sbin/oarlink-update.
+[Unit]
+Description=Install an Oarlink update chosen on the web page
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/oarlink-update web

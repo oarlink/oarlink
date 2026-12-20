@@ -794,6 +794,13 @@ class Runtime:
 
                 background.append(save_handle)
 
+        updater = None
+        if s.web.enabled and not args.no_web:
+            from .selfupdate import Updater
+
+            updater = Updater(Path(s.sessions.directory).parent)  # the state dir, as batteries.json
+            background.append(updater.run)
+
         self.app = App(source, outputs, session=session, status_path=args.status_file, background=background)
 
         web_server = None
@@ -820,6 +827,7 @@ class Runtime:
                 claude=reporter,
                 settings_problem=self.settings_problem,
                 batteries=self.batteries.all,
+                updater=updater,
                 problems=lambda: [
                     *self.problems,
                     *(

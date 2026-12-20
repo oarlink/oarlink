@@ -239,7 +239,9 @@ class WebServer:
         settings_problem: str | None = None,
         problems: Callable[[], list[str]] | None = None,
         batteries: Callable[[], list[dict[str, Any]]] | None = None,
+        updater: Any = None,  # selfupdate.Updater: Settings' Updates
     ) -> None:
+        self.updater = updater
         self.settings_problem = settings_problem  # the settings file was unusable at start
         self.problems = problems  # other problems to show until solved (a radio, the ANT+ stick)
         self.batteries = batteries  # the sensors' batteries (battery.Batteries.all)
@@ -302,6 +304,9 @@ class WebServer:
         app.router.add_post("/api/forget-rower", self._forget_rower)
         app.router.add_post("/api/restart", self._restart)
         app.router.add_post("/api/shutdown", self._shutdown)
+        app.router.add_get("/api/update", self._update_status)
+        app.router.add_post("/api/update/check", self._update_check)
+        app.router.add_post("/api/update/install", self._update_install)
         app.router.add_post("/api/session", self._session_action)
         app.router.add_get("/setup", self._file("setup.html", "text/html"))
         app.router.add_get("/setup.js", self._file("setup.js", "text/javascript"))
@@ -683,6 +688,40 @@ class WebServer:
         if code != 0:
             return self._json({"error": f"shutting down failed ({code})"}, 500)
         return self._json({"ok": True})
+
+    # ------------------------------------------------------------------ updates (selfupdate.py)
+
+    async def _update_status(self, request: web.Request) -> web.Response:
+        if (refused := self._need_login(request)) is not None:
+            return refused
+        if self.updater is None:
+            return self._json({"error": "updates are not available here"}, 404)
+        return self._json(self.updater.status())
+
+    async def _update_check(self, request: web.Request) -> web.Response:
+        if (refused := self._need_login(request)) is not None:
+            return refused
+        if self.updater is None:
+            return self._json({"error": "updates are not available here"}, 404)
+        await self.updater.check()
+        return self._json(self.updater.status())
+
+    async def _update_install(self, request: web.Request) -> web.Response:
+        """Install the version asked for (a newer one, or the one that ran before)."""
+        if (refused := self._need_login(request)) is not None:
+            return refused
+        if self.updater is None:
+            return self._json({"error": "updates are not available here"}, 404)
+        version = str((await self._body(request)).get("version", ""))
+        from ..selfupdate import parse_version
+
+        if parse_version(version) is None:
+            return self._json({"error": "a version number, please"}, 400)
+        log.info("Update to %s asked for (web page)", version)
+        why_not = await self.updater.install(version)
+        if why_not is not None:
+            return self._json({"error": why_not}, 409)
+        return self._json({"ok": True, "installing": version})
 
     async def _session_action(self, request: web.Request) -> web.Response:
         """The coach page's Drills, Discard and Done (session_control.py)."""

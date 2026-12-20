@@ -37,6 +37,7 @@ def run(scenario, tmp_path, **kw):
         return 0
 
     clock = kw.pop("clock", None)
+    updater = kw.pop("updater", None)
     server = WebServer(
         status=lambda: {
             "source": {"name": "SmartRow", "connected": True},
@@ -47,6 +48,7 @@ def run(scenario, tmp_path, **kw):
         settings_path=path,
         restart=restart,
         run_command=run_command,
+        updater=updater,
         **({"clock": clock} if clock else {}),
     )
 
@@ -269,3 +271,37 @@ def test_links_and_a_bad_setting_need_care(tmp_path):
 
     _, events, _ = run(scenario, tmp_path)
     assert events["restarts"] == 0
+
+
+def test_updates_need_a_login_and_a_version_number(tmp_path):
+    class FakeUpdater:
+        def __init__(self):
+            self.asked = []
+
+        def status(self):
+            return {"current": "0.1.0", "latest": "0.2.0", "newer": True}
+
+        async def check(self):
+            self.asked.append("check")
+
+        async def install(self, version):
+            self.asked.append(version)
+            return None if version == "0.2.0" else "not on PyPI"
+
+    fake = FakeUpdater()
+
+    async def scenario(client, origin):
+        h = {"Origin": origin}
+        assert (await client.get("/api/update")).status == 401
+        assert (await client.post("/api/update/install", json={"version": "0.2.0"}, headers=h)).status == 401
+        await client.post("/api/login", json={"pin": PIN}, headers=h)
+        assert (await (await client.get("/api/update")).json())["latest"] == "0.2.0"
+        assert (await client.post("/api/update/check", json={}, headers=h)).status == 200
+        r = await client.post("/api/update/install", json={"version": "0.2; rm -rf /"}, headers=h)
+        assert r.status == 400
+        assert (await client.post("/api/update/install", json={"version": "9.9"}, headers=h)).status == 409
+        r = await client.post("/api/update/install", json={"version": "0.2.0"}, headers=h)
+        assert (await r.json()) == {"ok": True, "installing": "0.2.0"}
+
+    run(scenario, tmp_path, updater=fake)
+    assert fake.asked == ["check", "9.9", "0.2.0"]

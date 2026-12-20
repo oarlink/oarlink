@@ -223,6 +223,18 @@
 <!-- Away from "Save and restart" (20 Dec 2026: the two buttons sat close together) -->
 <section id="pi-actions" hidden>
   <h2>Oarlink and the Pi</h2>
+  <h3>Updates</h3>
+  <p id="upd-text">Not checked yet.</p>
+  <p id="upd-result" hidden></p>
+  <pre id="upd-notes" hidden></pre>
+  <p><a id="upd-link" hidden target="_blank" rel="noopener noreferrer">What's new</a></p>
+  <p>
+    <button type="button" id="upd-install" class="primary" hidden>Install</button>
+    <button type="button" id="upd-back" hidden>Back</button>
+    <button type="button" id="upd-check">Check now</button>
+  </p>
+  <p class="muted">Oarlink looks for a new version once a day and never installs one by itself.</p>
+  <h3>Restart and shut down</h3>
   <button type="button" id="restart">Restart Oarlink</button>
   <p class="muted">Shut down the Pi before you take its power off.</p>
   <button type="button" id="shutdown" class="danger">Shut down the Pi</button>

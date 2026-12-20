@@ -144,6 +144,7 @@ async function refresh() {
     }
   } catch (e) {
     show("source", "Oarlink does not answer (restarting?)");
+    if (updateWatch) { updateWatch = null; restartWatch = { since: Date.now(), down: true }; }
     if (restartWatch) { restartWatch.down = true; say("Oarlink is restarting…"); }
   }
 }
@@ -153,8 +154,55 @@ function loggedIn(yes) {
   $("login").hidden = yes;
   $("settings").hidden = !yes;
   $("pi-actions").hidden = !yes;
-  if (yes && !formFilled) fillForm();
+  if (yes && !formFilled) { fillForm(); loadUpdate(); }
   if (!yes) formFilled = false;
+}
+
+// Updates (selfupdate.py): Oarlink checks PyPI; installing hands a checked wheel to a helper,
+// which installs it and restarts Oarlink. While that runs the banner says so; a failure comes
+// back from the helper as the result.
+let updateWatch = null, update = null;
+function drawUpdate(u) {
+  update = u;
+  const checked = u.checked_at ? `, checked ${ago(u.checked_at)}` : "";
+  show("upd-text", u.error ? `Running Oarlink ${u.current}. ${u.error[0].toUpperCase()}${u.error.slice(1)}.`
+    : !u.latest ? `Running Oarlink ${u.current}. Not checked yet.`
+    : u.newer ? `Oarlink ${u.latest} is available. Running ${u.current}${checked}.`
+    : `Oarlink ${u.current} is the newest${checked}.`);
+  $("upd-notes").hidden = !u.notes;
+  $("upd-notes").textContent = u.notes || "";
+  $("upd-link").hidden = !u.newer;
+  if (u.notes_url) $("upd-link").href = u.notes_url;
+  $("upd-install").hidden = !u.newer || u.pending;
+  $("upd-install").textContent = `Install ${u.latest}`;
+  $("upd-back").hidden = !u.back || u.pending;
+  $("upd-back").textContent = `Back to ${u.back}`;
+  const r = u.result;
+  $("upd-result").hidden = !r;
+  if (r) {
+    $("upd-result").className = r.ok ? "" : "bad";
+    $("upd-result").textContent = r.ok ? `Last update: Oarlink ${r.version} installed, ${ago(r.time)}.`
+      : `The update to ${r.version || "a new version"} failed: ${r.message}. Oarlink was left as it was.`;
+    if (updateWatch && !r.ok) { updateWatch = null; say(`The update failed: ${r.message}`); }
+  }
+}
+async function loadUpdate(check) {
+  try {
+    drawUpdate(await api(check ? "/api/update/check" : "/api/update", check ? {} : undefined));
+  } catch (e) {
+    show("upd-text", `Updates: ${e.message}`);
+  }
+}
+async function install(version, question) {
+  if (!confirm(question)) return;
+  try {
+    await api("/api/update/install", { version });
+    updateWatch = { version, since: Date.now() };
+    say(`Installing Oarlink ${version}. This takes a minute or two; then Oarlink restarts.`);
+    loadUpdate();
+  } catch (e) {
+    say(e.message);
+  }
 }
 
 let sessionRunning = false;
@@ -372,6 +420,12 @@ $("settings").addEventListener("submit", (event) => {
 });
 $("forget").addEventListener("click", () => act("/api/forget-rower"));
 $("restart").addEventListener("click", () => act("/api/restart", {}, "Restart Oarlink?"));
+$("upd-check").addEventListener("click", () => { show("upd-text", "Checking…"); loadUpdate(true); });
+$("upd-install").addEventListener("click", () => install(update.latest,
+  `Install Oarlink ${update.latest}? Oarlink restarts when it is done; don't do this while rowing.`));
+$("upd-back").addEventListener("click", () => install(update.back,
+  `Go back to Oarlink ${update.back}? Oarlink restarts when it is done.`));
+setInterval(() => { if (!$("pi-actions").hidden) loadUpdate(); }, 3000);  // local: PyPI only once a day or on Check now
 $("shutdown").addEventListener("click", () =>
   act("/api/shutdown", {}, "Shut down the Pi? Oarlink stops until the Pi gets power again."));
 $("logout").addEventListener("click", async () => { await act("/api/logout"); refresh(); });

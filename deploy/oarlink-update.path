@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Settings' Updates button: Oarlink leaves a checked wheel and a request in /var/lib/oarlink/update;
+# this starts oarlink-update.service to install it (Oarlink may not change its own installation).
+[Unit]
+Description=Install an Oarlink update chosen on the web page
+
+[Path]
+PathExists=/var/lib/oarlink/update/request
+Unit=oarlink-update.service
+
+[Install]
+WantedBy=multi-user.target
