@@ -8,7 +8,9 @@ when its status says low; critical at CRITICAL_PCT or below, or status critical.
 is logged once as a warning. The page shows low batteries before rowing and critical ones while
 rowing; the session's findings say which were low at the end. What each sensor last said is
 kept in a small file (written only when it changes), so a restart doesn't forget a sensor that
-reports rarely: a Tempe sends its battery page about every 15 minutes.
+reports rarely: a Tempe sends its battery page about every 15 minutes. A sensor not heard for
+STALE_S is shown as not seen since then and no longer warned about; after FORGET_S it is dropped
+(18 Dec 2026: a strap's old name stayed in the list).
 """
 
 from __future__ import annotations
@@ -25,6 +27,8 @@ from typing import Any
 log = logging.getLogger(__name__)
 
 LOW_PCT = 20
+STALE_S = 2 * 86400  # not heard for two days: probably not in use now
+FORGET_S = 7 * 86400  # not heard for a week: dropped
 CRITICAL_PCT = 10
 LEVELS = ("ok", "low", "critical")
 # ANT+ battery status (common page 82, bits 4-6 of the descriptive byte)
@@ -56,13 +60,14 @@ class Battery:
             return f"{self.name} battery{amount} is nearly empty: replace or charge it."
         return f"{self.name} battery{amount} is low: replace or charge it soon."
 
-    def as_dict(self) -> dict[str, Any]:
+    def as_dict(self, now: float | None = None) -> dict[str, Any]:
         return {
             "name": self.name,
             "percent": self.percent,
             "status": self.status,
             "level": self.level,
             "time": round(self.time),
+            "stale": now is not None and now - self.time >= STALE_S,
         }
 
 
@@ -93,7 +98,7 @@ class Batteries:
             return
         try:
             tmp = self.path.with_name(self.path.name + ".tmp")
-            tmp.write_text(json.dumps(self.all()), encoding="utf-8")
+            tmp.write_text(json.dumps([b.as_dict() for b in self._known.values()]), encoding="utf-8")
             tmp.replace(self.path)
         except OSError as exc:
             log.warning("Could not save the batteries: %s", exc)
@@ -121,11 +126,29 @@ class Batteries:
         elif first:
             log.info("%s battery: %s", name, said)
 
+    def _forget_old(self, now: float) -> None:
+        old = [name for name, b in self._known.items() if now - b.time >= FORGET_S]
+        for name in old:
+            del self._known[name]
+            self._warned.pop(name, None)
+            log.info("%s battery not heard for a week; no longer listed", name)
+        if old:
+            self._save()
+
     def all(self) -> list[dict[str, Any]]:
-        return [b.as_dict() for b in sorted(self._known.values(), key=lambda b: b.name)]
+        now = self.clock()
+        self._forget_old(now)
+        return [b.as_dict(now) for b in sorted(self._known.values(), key=lambda b: b.name)]
 
     def low(self) -> list[Battery]:
-        return [b for b in sorted(self._known.values(), key=lambda b: b.name) if b.level != "ok"]
+        """Low batteries of the sensors heard lately."""
+        now = self.clock()
+        self._forget_old(now)
+        return [
+            b
+            for b in sorted(self._known.values(), key=lambda b: b.name)
+            if b.level != "ok" and now - b.time < STALE_S
+        ]
 
     def notes(self) -> list[str]:
         """For the session's findings: each low battery in a sentence."""

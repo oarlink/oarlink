@@ -106,7 +106,7 @@ async function refresh() {
     show("power", m.power_w != null ? `${Math.round(m.power_w)} W` : "–");
     show("batteries", (s.batteries || []).map((b) =>
       `${b.name} ${b.percent != null ? b.percent + "%" : b.status}${b.level !== "ok" ? ` (${b.level})` : ""}` +
-      (b.time ? `, ${ago(b.time)}` : ""))
+      (b.time ? (b.stale ? `, not seen for ${ago(b.time).replace(" ago", "")}` : `, ${ago(b.time)}`) : ""))
       .join(", ") || "– (none reported yet)");
     show("hr", m.heart_rate_bpm ? `${m.heart_rate_bpm} bpm (${m.heart_rate_source})` : "–");
     show("outputs", Object.entries(s.outputs || {}).map(([key, value]) =>

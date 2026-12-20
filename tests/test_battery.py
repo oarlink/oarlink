@@ -147,3 +147,22 @@ def test_what_the_sensors_said_is_kept_over_a_restart(tmp_path, caplog):
     assert "is low" not in caplog.text
     path.write_text("not json")
     assert Batteries(path=path).all() == []  # a damaged file: start afresh
+
+
+def test_a_sensor_not_heard_for_days_is_marked_then_dropped(tmp_path):
+    """18 Dec 2026: the strap's old name stayed in Settings beside its new one."""
+    from oarlink import battery
+
+    now = [1000.0]
+    path = tmp_path / "batteries.json"
+    b = Batteries(clock=lambda: now[0], path=path)
+    b.report("ANT+ strap", 15, "low")
+    b.report("ANT+ strap 50392", 60, "ok")
+    now[0] += battery.STALE_S
+    b.report("ANT+ strap 50392", 60, "ok")
+    listed = {d["name"]: d["stale"] for d in b.all()}
+    assert listed == {"ANT+ strap": True, "ANT+ strap 50392": False}
+    assert b.low() == []  # not heard for days: no warning on the page or in the findings
+    now[0] += battery.FORGET_S - battery.STALE_S
+    assert [d["name"] for d in b.all()] == ["ANT+ strap 50392"]
+    assert [d["name"] for d in Batteries(clock=lambda: now[0], path=path).all()] == ["ANT+ strap 50392"]

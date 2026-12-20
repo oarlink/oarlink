@@ -2571,9 +2571,9 @@ function showProblems(list) {
 }
 
 // Low batteries (battery.py): before and after rowing every low one; while rowing only the nearly
-// empty ones, so the bar doesn't distract.
+// empty ones, so the bar doesn't distract. Sensors not heard for days are left out.
 function showBatteries(list, rowing) {
-  const shown = (list || []).filter((b) => b.level === "critical" || (b.level === "low" && !rowing));
+  const shown = (list || []).filter((b) => !b.stale && (b.level === "critical" || (b.level === "low" && !rowing)));
   const text = shown.map((b) => `${b.name} battery${b.percent != null ? ` ${b.percent}%` : ""}: ` +
     (b.level === "critical" ? "nearly empty, replace or charge it." : "low, replace or charge it soon.")).join(" ");
   const el = $("batteries");

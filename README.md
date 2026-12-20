@@ -193,7 +193,7 @@ Off by default. Oarlink publishes `<topic>/metrics`, `<topic>/status` (with a la
 
 ## Batteries
 
-The heart-rate strap, the seat pod and the ANT+ temperature sensor report their battery. Settings lists them; the page shows a bar for a low one (20 % or less) before and after rowing, and while rowing only for a nearly empty one (10 % or less); the session's findings name the low ones. The pod is read at the start of each session.
+The heart-rate strap, the seat pod and the ANT+ temperature sensor report their battery. Settings lists them; the page shows a bar for a low one (20 % or less) before and after rowing, and while rowing only for a nearly empty one (10 % or less); the session's findings name the low ones. The pod is read at the start of each session. An ANT+ strap is listed with its device number. A sensor not heard for two days is shown as not seen and gives no warning; after a week it leaves the list.
 
 **WaterRower S4**: it reports no battery and stays on while its USB cable is in, even after Oarlink lets go of it, so its batteries run down. Pull the USB cable from the S4 after rowing, and put it back before the next session.
 

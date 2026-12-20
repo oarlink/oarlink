@@ -677,12 +677,13 @@ class Runtime:
             if s.heart_rate.ant_strap:
                 from .sources.heartrate_ant import AntHeartRateStrap
 
-                AntHeartRateStrap(
-                    stick,
-                    on_heart_rate,
-                    device_number=s.heart_rate.ant_strap_number,
-                    on_battery=lambda pct, status: self.batteries.report("ANT+ strap", pct, status),
-                ).start()
+                ant_strap = AntHeartRateStrap(
+                    stick, on_heart_rate, device_number=s.heart_rate.ant_strap_number
+                )
+                ant_strap.on_battery = lambda pct, status: self.batteries.report(
+                    f"ANT+ strap {ant_strap.found}" if ant_strap.found else "ANT+ strap", pct, status
+                )  # with its number: a strap heard over Bluetooth too is then seen to be the same one
+                ant_strap.start()
             if s.temperature.ant:
                 from .sources.temperature_ant import AntTemperature
 
