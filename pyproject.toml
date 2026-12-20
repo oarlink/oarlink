@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "oarlink"
-version = "0.0.1"
+version = "0.1.0"
 description = "Bridge rowing machine data (WaterRower S4, SmartRow, FTMS rowers) to apps, watches and platforms via BLE FTMS and ANT+"
 readme = "README.md"
 license = "GPL-3.0-only"
