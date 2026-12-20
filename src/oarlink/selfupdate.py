@@ -10,7 +10,9 @@ sees the request and runs /usr/local/sbin/oarlink-update web: pip installs the w
 as the service user, and the service restarts. The helper writes how it went to result.json,
 which the page shows. The version that was running is remembered, for one button back.
 
-Only final releases (numbers and dots) count, and only versions not yanked on PyPI.
+Only final releases (numbers and dots) count, and only versions not yanked on PyPI. Nothing older
+than FIRST_WITH_UPDATES is offered: a version without this page has no way back (20 Dec 2026:
+going back to 0.1.0 left Settings without its Updates).
 """
 
 from __future__ import annotations
@@ -34,6 +36,7 @@ PYPI_JSON = f"https://pypi.org/pypi/{PROJECT}/json"
 RELEASE_NOTES = "https://api.github.com/repos/oarlink/oarlink/releases/tags/v{version}"
 RELEASE_PAGE = "https://github.com/oarlink/oarlink/releases/tag/v{version}"
 FILE_HOST = "https://files.pythonhosted.org/"
+FIRST_WITH_UPDATES = (0, 1, 1)
 CHECK_EVERY_S = 24 * 3600
 FIRST_CHECK_S = 120  # after the start, once the radios are up
 RECHECK_BEFORE_INSTALL_S = 600
@@ -53,6 +56,12 @@ def parse_version(text: str) -> tuple[int, ...] | None:
     if not re.fullmatch(r"\d+(?:\.\d+)*", text):
         return None
     return tuple(int(part) for part in text.split("."))
+
+
+def has_updates(version: str) -> bool:
+    """Whether that version has Settings' Updates, so one can come back from it."""
+    parsed = parse_version(version)
+    return parsed is not None and parsed >= FIRST_WITH_UPDATES
 
 
 def releases(pypi: dict[str, Any]) -> dict[str, dict[str, str]]:
@@ -185,6 +194,8 @@ class Updater:
             return f"version {version} is not on PyPI (or was withdrawn)"
         if version == self.current:
             return f"Oarlink {version} is already running"
+        if not has_updates(version):
+            return f"Oarlink {version} has no Updates in Settings, so there would be no way back from it"
         async with self._lock:
             self._busy = f"downloading {version}"
             try:
@@ -232,7 +243,10 @@ class Updater:
         previous = installed.get("previous")
         back = (
             previous
-            if isinstance(previous, str) and previous != self.current and previous in self._releases
+            if isinstance(previous, str)
+            and previous != self.current
+            and previous in self._releases
+            and has_updates(previous)
             else None
         )
         latest = self._latest

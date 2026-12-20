@@ -32,7 +32,7 @@ def pypi(*versions, wheel=WHEEL, yanked=(), sha=None):
     return {"releases": {v: files(v) for v in versions}}
 
 
-def updater(tmp_path, index, current="0.1.0", notes="Faster."):
+def updater(tmp_path, index, current="0.1.1", notes="Faster."):
     asked = []
 
     async def fetch_json(url):
@@ -83,12 +83,12 @@ def test_pypi_out_of_reach_is_said_not_raised(tmp_path):
 
 
 def test_install_hands_a_checked_wheel_to_the_helper(tmp_path):
-    u, _ = updater(tmp_path, pypi("0.1.0", "0.2.0"))
+    u, _ = updater(tmp_path, pypi("0.1.1", "0.2.0"))
     assert asyncio.run(u.install("0.2.0")) is None
     d = tmp_path / "update"
     assert (d / "oarlink-0.2.0-py3-none-any.whl").read_bytes() == WHEEL
     assert (d / "request").read_text() == "0.2.0\n"
-    assert json.loads((d / "installed.json").read_text()) == {"previous": "0.1.0", "to": "0.2.0"}
+    assert json.loads((d / "installed.json").read_text()) == {"previous": "0.1.1", "to": "0.2.0"}
     assert u.status()["pending"]
     assert asyncio.run(u.install("0.2.0")) == "an update is already under way"
 
@@ -100,21 +100,21 @@ def test_a_wheel_that_does_not_match_pypis_checksum_is_not_handed_over(tmp_path)
 
 
 def test_only_versions_on_pypi(tmp_path):
-    u, _ = updater(tmp_path, pypi("0.1.0", "0.2.0"))
+    u, _ = updater(tmp_path, pypi("0.1.1", "0.2.0"))
     assert "not on PyPI" in asyncio.run(u.install("9.9.9"))
-    assert "already running" in asyncio.run(u.install("0.1.0"))
+    assert "already running" in asyncio.run(u.install("0.1.1"))
 
 
 def test_after_the_update_the_result_and_the_way_back(tmp_path):
-    first, _ = updater(tmp_path, pypi("0.1.0", "0.2.0"))
+    first, _ = updater(tmp_path, pypi("0.1.1", "0.2.0"))
     asyncio.run(first.install("0.2.0"))
     d = tmp_path / "update"
     (d / "request").unlink()  # what oarlink-update does
     (d / "result.json").write_text('{"ok": true, "version": "0.2.0", "message": "installed", "time": 5}')
-    after, _ = updater(tmp_path, pypi("0.1.0", "0.2.0"), current="0.2.0")
+    after, _ = updater(tmp_path, pypi("0.1.1", "0.2.0"), current="0.2.0")
     asyncio.run(after.check())
     st = after.status()
-    assert st["result"]["ok"] and st["back"] == "0.1.0" and not st["newer"] and not st["pending"]
+    assert st["result"]["ok"] and st["back"] == "0.1.1" and not st["newer"] and not st["pending"]
 
 
 def test_the_check_runs_once_a_day(monkeypatch, tmp_path):
@@ -140,3 +140,13 @@ def test_release_notes_as_plain_text():
     )
     assert selfupdate.plain_notes(md) == "Faster.\n\nSee the README, deploy/install.sh."
     assert selfupdate.plain_notes("x" * 4000).endswith(" …")
+
+
+def test_no_way_back_to_a_version_without_updates(tmp_path):
+    """20 Dec 2026: Back to 0.1.0 worked, and left Settings without its Updates."""
+    u, _ = updater(tmp_path, pypi("0.1.0", "0.1.1", "0.2.0"), current="0.2.0")
+    asyncio.run(u.check())
+    assert "no way back" in asyncio.run(u.install("0.1.0"))
+    (tmp_path / "update").mkdir()
+    (tmp_path / "update" / "installed.json").write_text('{"previous": "0.1.0", "to": "0.2.0"}')
+    assert u.status()["back"] is None
