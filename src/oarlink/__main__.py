@@ -68,7 +68,7 @@ log = logging.getLogger("oarlink")
 ANT_CHECK_S = 1.0  # how often a lost ANT+ stick is looked for
 ANT_BACK_CHECKS = 5  # seen this many times in a row before it counts as back
 
-SOURCES = ("auto", "smartrow", "ftms", "s4", "flywheel", "replay")
+SOURCES = ("auto", "smartrow", "ftms", "pm5", "s4", "flywheel", "replay")
 RESTART_EXIT_CODE = 75  # systemd (Restart=always) starts Oarlink again
 
 
@@ -473,6 +473,10 @@ class Runtime:
                 return S4Source(capture=args.s4_capture)
             if central is None:
                 raise RuntimeError(f"a {kind} rower needs a second Bluetooth radio (USB dongle)")
+            if kind == "pm5":
+                from .sources.pm5_ble import Pm5Source
+
+                return Pm5Source(central, hub=hub, address=address, exclude=self.own_addresses)
             if kind == "ftms":
                 from .sources.ftms_ble import FtmsSource
 

@@ -157,6 +157,19 @@ def test_ftms_alone_after_the_grace_time():
     assert asyncio.run(go()) == ("ftms", "CC:01")
 
 
+def test_a_concept2_pm5_is_read_as_a_pm5():
+    pm5 = "ce060000-43e5-11e4-916c-0800200c9a66"
+
+    async def go():
+        src = make(grace_s=0.1)
+        task = asyncio.create_task(src.choose())
+        await asyncio.sleep(0.02)
+        FakeScanner.last.callback(dev("C2:01"), adv(pm5))
+        return await task
+
+    assert asyncio.run(go()) == ("pm5", "C2:01")
+
+
 def test_own_devices_and_no_radio():
     async def go():
         src = make(exclude=lambda: {"F2:C0:57:00:00:10"}, grace_s=0.05)

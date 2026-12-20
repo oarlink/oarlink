@@ -16,6 +16,7 @@ Website: [oarlink.nl](https://oarlink.nl) · Code: [github.com/oarlink/oarlink](
 - [Install](#install)
 - [First setup](#first-setup)
 - [Connecting apps and watches](#connecting-apps-and-watches)
+- [A Concept2](#a-concept2)
 - [A rower without electronics](#a-rower-without-electronics)
 - [Sensors](#sensors)
 - [Sessions and uploads](#sessions-and-uploads)
@@ -37,7 +38,7 @@ Website: [oarlink.nl](https://oarlink.nl) · Code: [github.com/oarlink/oarlink](
 
 | | |
 |---|---|
-| **Rowers** (one at a time, found automatically or chosen) | SmartRow pulley over Bluetooth · WaterRower S4 monitor over USB · any FTMS rower over Bluetooth (such as the WaterRower ComModule) · a rower without electronics, by a sensor at its flywheel on the Pi's GPIO (as [Open Rowing Monitor](https://github.com/JaapvanEkris/openrowingmonitor) reads it) |
+| **Rowers** (one at a time, found automatically or chosen) | SmartRow pulley over Bluetooth · WaterRower S4 monitor over USB · Concept2 PM5 over Bluetooth (RowErg, SkiErg, BikeErg) · any FTMS rower over Bluetooth (such as the WaterRower ComModule) · a rower without electronics, by a sensor at its flywheel on the Pi's GPIO (as [Open Rowing Monitor](https://github.com/JaapvanEkris/openrowingmonitor) reads it) |
 | **Apps and watches** (several at once) | Bluetooth FTMS rower (Zwift, Kinomap, EXR and others) · Bluetooth PM5 for Concept2 apps (ErgData, ErgZone) · ANT+ FE-C and heart rate (Garmin watches) · your rowing as a bike for bike apps and watches (FTMS bike, Cycling Power, Speed and Cadence) · a copy of the SmartRow pulley for the SmartRow app · MQTT (Home Assistant) |
 | **Sensors** (optional, several at once) | heart rate from an ANT+ or Bluetooth strap (with beat-to-beat intervals for HRV from a Polar H10) · room temperature from an ANT+ sensor · a seat sensor for the coach (a TF-Luna lidar or a Quiske pod) · a phone on the handle |
 | **Coach** | finds your harder efforts on its own, cues during them, sums each one up, and writes findings on the whole row; with a seat sensor it also times each part of the stroke and grades your technique; optionally Claude writes a report on each session, with a suggestion for the next one |
@@ -74,7 +75,7 @@ Off by default. After each session Claude (Anthropic's API) reads the coach's nu
 **Required**
 
 - A Raspberry Pi with Bluetooth and Wi-Fi, running **Raspberry Pi OS trixie** (Python 3.11 or newer). Tested on a **Raspberry Pi 3B**; other models should work but have not been tried.
-- A rower Oarlink can read: a SmartRow pulley, a WaterRower S4 monitor (USB cable to the Pi), an FTMS rower, or any rower with a reed or Hall sensor at its flywheel wired to the Pi (see [A rower without electronics](#a-rower-without-electronics)).
+- A rower Oarlink can read: a SmartRow pulley, a WaterRower S4 monitor (USB cable to the Pi), a Concept2 with a PM5, an FTMS rower, or any rower with a reed or Hall sensor at its flywheel wired to the Pi (see [A rower without electronics](#a-rower-without-electronics)).
 
 **Recommended**
 
@@ -85,7 +86,7 @@ Off by default. After each session Claude (Anthropic's API) reads the coach's nu
 
 **For the coach**
 
-- A **force curve**: a SmartRow pulley, or a flywheel sensor (worked out from the flywheel's speed). Without one, the coach stays quiet.
+- A **force curve**: a SmartRow pulley, a Concept2 PM5, or a flywheel sensor (worked out from the flywheel's speed). Without one, the coach stays quiet.
 - Optional, a **seat sensor**: a TF-Luna lidar behind the rails (USB serial), or a Quiske pod (an MbientLab MetaWear board) on the seat.
 
 ## Install
@@ -152,6 +153,14 @@ Start rowing or just turn the rower on; then, in the app, look for the device be
 | Apps that take heart rate only from a sensor of their own | **Oarlink HR** | Off by default: turn it on in Settings. Oarlink's heart rate (from any strap) as a Bluetooth heart rate sensor. Most rowing apps don't need it: they read the heart rate from Oarlink or Oarlink Bike. |
 | Garmin watch with a Connect IQ rowing app | in the app: the pulley's copy, or **Oarlink** | Tried with Rower.IQ on a Fenix: pace, stroke rate, distance, work per stroke and force came through; it picks the pulley's copy for the force curve. In Garmin Connect the activity came without its distance (Rower.IQ fills its own fields). |
 | Quiske app | **\<pod's name\> Oarlink** | With the pod as seat sensor and a dongle. The pod takes one app at a time; through the copy, the app's commands reach the pod and its data reach the app untouched, while Oarlink reads along. |
+
+## A Concept2
+
+Oarlink reads a **PM5** over Bluetooth: a RowErg, SkiErg or BikeErg. Choose **Concept2 PM5** as the rower, or leave it on automatic: a PM5 is found by its advertisement. Oarlink reads the PM5's own numbers (time, distance, strokes, pace, power, calories, heart rate from the strap paired with the PM5) and the force curve after each drive, so the coach works on it. Nothing is written to the PM5 but its status rate: workouts are set on the PM5 or by an app.
+
+Whether a PM5 lets an app on a phone stay connected while Oarlink reads it is not known yet. Concept2 apps can take their data from Oarlink's own PM5 instead; they then see two PM5s, the real one and Oarlink's.
+
+A PM3 or PM4 (USB) can't be read yet. The PM5 has been tried only against Oarlink's own PM5, not yet a real one: see [Status and help wanted](#status-and-help-wanted).
 
 ## A rower without electronics
 
@@ -281,7 +290,7 @@ All settings live in `/etc/oarlink/settings.toml` and can be changed on the Sett
 
 | Section | What it holds |
 |---|---|
-| `source` | the rower: `auto`, `smartrow`, `s4`, `ftms` or `flywheel`; optionally one rower's address |
+| `source` | the rower: `auto`, `smartrow`, `s4`, `pm5`, `ftms` or `flywheel`; optionally one rower's address |
 | `flywheel` | with a flywheel sensor: the rower's profile, own values, the GPIO pin and edge, a recording of the pulses |
 | `heart_rate` | ANT+ and Bluetooth strap on or off; one specific strap |
 | `temperature` | the ANT+ temperature sensor |
@@ -321,7 +330,7 @@ Oarlink is being tested on one setup: a Raspberry Pi 3B with a WaterRower, read 
 - **MQTT with a real broker** (Home Assistant's Mosquitto add-on, Node-RED). Tried only against a test broker.
 - **Other Raspberry Pi models** than the 3B, and Bluetooth dongles other than the TP-Link UB500.
 - **Other rowers**: FTMS rowers other than the WaterRower ComModule, and S4 monitors that show no "WR" product text over USB.
-- **A Concept2 PM5** (RowErg, SkiErg or BikeErg). Oarlink can't read a Concept2 yet: the plan is to read the PM5 over Bluetooth, force curve included, so the coach works on it too, and later the PM3 and PM4 over USB. A recording is what helps most: open [pm5-dump](https://ergarcade.github.io/pm5-dump) in Chrome on a computer, connect it to your PM5, select all messages (the force curve too), row a few minutes with some harder strokes, and attach the JSON file and the PM5's firmware version to an issue.
+- **A Concept2 PM5** (RowErg, SkiErg or BikeErg). Oarlink reads a PM5 over Bluetooth, force curve included (see [A Concept2](#a-concept2)), built on Concept2's interface definition and tried only against Oarlink's own PM5. Tell us how it went on a real one, with the PM5's firmware version (Oarlink logs it). The PM3 and PM4 over USB come later. A recording also helps a lot: open [pm5-dump](https://ergarcade.github.io/pm5-dump) in Chrome on a computer, connect it to your PM5, select all messages (the force curve too), row a few minutes with some harder strokes, and attach the JSON file and the PM5's firmware version to an issue.
 - **A rower with a flywheel sensor** (a reed or Hall sensor with a magnet on the flywheel, as [Open Rowing Monitor](https://github.com/JaapvanEkris/openrowingmonitor) uses: Concept2 Model B to E, NordicTrack RX800, Schwinn Windrigger, Merach R50, Sportstech WRX700 and others). Oarlink reads it on the Pi's GPIO (see [A rower without electronics](#a-rower-without-electronics)), tested so far only with Open Rowing Monitor's recordings. If you have one wired up, tell us how it went, with your rower's make and model and a recording of the pulses (`[flywheel] capture`).
 - **Rowers with their own Bluetooth protocol**: Domyos/Decathlon, Echelon, Kettler, NordicTrack and ProForm, Sportstech, FitShow and others that don't speak FTMS. Oarlink plans to support the same rowers as [qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift). If you have one, tell us the make and model in an issue; we'll then ask for a short recording.
 - **Watches**: Garmins without ANT+ FE-C (Venu, Vivoactive, Instinct) on Oarlink Bike, and watches of other brands.
@@ -376,6 +385,7 @@ Oarlink stands on the work of others, ported or rewritten with thanks:
 - [PiRowFlo](https://github.com/inonoob/pirowflo): the FTMS rower input and the ANT+ outputs (after [FortiusANT](https://github.com/WouterJD/FortiusANT)).
 - [Open Rowing Monitor](https://github.com/JaapvanEkris/openrowingmonitor): the physics of a flywheel and the rower profiles, the PM5 interface, cycling profiles, MQTT and session ideas.
 - [qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift): SmartRow identifiers.
+- [pm5-force-logger](https://github.com/jonstraveladventures/pm5-force-logger): how to read a PM5's force curve.
 - Libraries: [Bumble](https://github.com/google/bumble), [bleak](https://github.com/hbldh/bleak), [openant](https://github.com/Tigge/openant), [aiohttp](https://github.com/aio-libs/aiohttp), [segno](https://github.com/heuer/segno), [pyserial](https://github.com/pyserial/pyserial), [libgpiod](https://git.kernel.org/pub/scm/libs/libgpiod/libgpiod.git), [anthropic](https://github.com/anthropics/anthropic-sdk-python).
 
 [`NOTICE.md`](https://github.com/oarlink/oarlink/blob/main/NOTICE.md) lists where each part comes from, file by file.

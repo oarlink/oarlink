@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Automatic choice of the rower: a SmartRow, then an S4 on USB, then any FTMS rower.
+"""Automatic choice of the rower: a SmartRow, then an S4 on USB, then a Concept2 PM5 or any FTMS rower.
 
 - The S4 is recognised only by its USB identity (and confirmed by its "_WR_" answer once
   chosen); no serial port is probed.
-- SmartRow and FTMS rowers are recognised by the service in their advertisement, through
+- SmartRow, PM5 and FTMS rowers are recognised by the service in their advertisement, through
   the shared scanner, and only when there is a radio for them.
 - A SmartRow wins over everything: when an S4 or an FTMS rower shows up first, a SmartRow
   gets a few seconds to show up too, and an FTMS rower is passed over for an S4.
@@ -28,6 +28,7 @@ from ..metrics import Capabilities
 from ..protocols import smartrow
 from . import Emit, Source
 from .ftms_ble import is_ftms_rower
+from .pm5_ble import is_pm5
 from .scan import ScanHub
 
 log = logging.getLogger(__name__)
@@ -100,7 +101,7 @@ class AutoSource:
 
     async def _find_ble(self) -> tuple[str, str | None]:
         assert self.hub is not None
-        either = self._wanted(lambda d, a: is_smartrow(d, a) or is_ftms_rower(d, a))
+        either = self._wanted(lambda d, a: is_smartrow(d, a) or is_pm5(d, a) or is_ftms_rower(d, a))
         device, adv = await self.hub.find(either)
         if is_smartrow(device, adv):
             return "smartrow", device.address
@@ -108,10 +109,13 @@ class AutoSource:
             return found
         if await self.s4_present():
             return "s4", None
-        return "ftms", device.address
+        # a PM5 that also offers FTMS is read as a PM5: that brings the force curve
+        return ("pm5" if is_pm5(device, adv) else "ftms"), device.address
 
     async def choose(self) -> tuple[str, str | None]:
-        log.info("Looking for a rower: %s", "SmartRow, S4 on USB or FTMS rower" if self.hub else "S4 on USB")
+        log.info(
+            "Looking for a rower: %s", "SmartRow, S4 on USB, PM5 or FTMS rower" if self.hub else "S4 on USB"
+        )
         tasks = [asyncio.create_task(self._poll_s4())]
         if self.hub is not None:
             tasks.append(asyncio.create_task(self._find_ble()))
