@@ -45,7 +45,7 @@ Website: [oarlink.nl](https://oarlink.nl) · Code: [github.com/oarlink/oarlink](
 | **Sessions** | saved on the Pi, as FIT or TCX files, uploaded to intervals.icu and Strava |
 | **Web page** | live numbers, the coach and your saved sessions on any phone or tablet on your Wi-Fi; setup and settings in the browser |
 
-Oarlink does not read a Concept2 rower itself: to the apps it only looks like a PM5.
+Oarlink both reads a Concept2 and looks like one: it reads a PM5 over Bluetooth, or a PM3, PM4 or PM5 over USB (see [A Concept2](#a-concept2)), and to Concept2 apps it looks like a PM5 itself, whatever the rower.
 
 ## The coach
 
