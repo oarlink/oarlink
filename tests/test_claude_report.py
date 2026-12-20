@@ -1,0 +1,253 @@
+"""Claude's session reports (claude_report.py) with a fake API client: no network, no key."""
+
+import asyncio
+import json
+import time
+from types import SimpleNamespace as NS
+
+import pytest
+
+from oarlink import claude_report, coach_report, recording, session_views, uploads
+from oarlink.claude_report import ClaudeReporter
+
+REPLY = {
+    "summary": "A steady row with one hard minute.",
+    "went_well": ["Your rhythm stayed calm."],
+    "to_watch": ["The finish faded in the effort."],
+    "next_session": "30 minutes easy at 20 spm, focus on legs stopped.",
+}
+
+
+class FakeMessages:
+    def __init__(self, reply=REPLY, stop="end_turn", fail=None):
+        self.calls, self.reply, self.stop, self.fail = [], reply, stop, fail
+
+    async def create(self, **kw):
+        self.calls.append(kw)
+        if self.fail:
+            raise self.fail
+        content = [NS(type="thinking", thinking=""), NS(type="text", text=json.dumps(self.reply))]
+        usage = NS(input_tokens=1200, output_tokens=300, cache_read_input_tokens=0)
+        return NS(stop_reason=self.stop, content=content, usage=usage, model="claude-opus-5-5")
+
+
+def client(**kw):
+    messages = FakeMessages(**kw)
+    return NS(beta=NS(messages=messages)), messages
+
+
+def save(directory, session_id, started, intervals=(), **extra):
+    record = {
+        "version": 2,
+        "id": session_id,
+        "source": "SmartRow",
+        "started_at": started,
+        "ended_at": started + 1800,
+        "complete": True,
+        "totals": {"distance_m": 6000, "strokes": 600, "avg_power_w": 120, "avg_heart_rate": 135},
+        "columns": recording.COLUMNS,
+        "rows": [[0, 0, 1, 20, 120, 125, 135, 140]],
+        "coach": {
+            "strokes": 600,
+            "steady_curve": list(range(24)),
+            "intervals": list(intervals),
+            "findings": ["Finish faded in I1."],
+            "rhythm": {"easy": {"ratio": 1.9}},
+        },
+        **extra,
+    }
+    recording.write_json(recording.session_path(directory, session_id), record)
+    return record
+
+
+def test_a_report_is_written_once_and_kept_beside_the_session(tmp_path):
+    now = time.time()
+    save(tmp_path, "2026-12-10T090000", now - 2 * 86400)
+    save(
+        tmp_path,
+        "2026-12-12T090000",
+        now,
+        intervals=[{"index": 1, "finish_pct": -7, "curve": list(range(24))}],
+    )
+    fake, messages = client()
+    rep = ClaudeReporter(tmp_path, tmp_path / "claude.json", client=fake, language="Dutch")
+    report = asyncio.run(rep.ensure("2026-12-12T090000"))
+    assert report["summary"] == REPLY["summary"] and report["tokens"]["input"] == 1200
+    assert claude_report.read_report(tmp_path, "2026-12-12T090000")["next_session"] == REPLY["next_session"]
+    assert asyncio.run(rep.ensure("2026-12-12T090000"))["summary"] == REPLY["summary"]
+    assert len(messages.calls) == 1  # from the file the second time
+
+    call = messages.calls[0]
+    assert call["model"] == "claude-opus-5-5" and call["fallbacks"] == "default"
+    assert (
+        call["output_config"]["format"]["type"] == "json_schema"
+        and call["output_config"]["effort"] == "medium"
+    )
+    assert call["system"][0]["cache_control"] == {"type": "ephemeral"}
+    text = call["messages"][0]["content"]
+    assert text.startswith("Language: Dutch")
+    data = json.loads(text.split("\n\n", 1)[1])
+    assert "steady_curve" not in data["session"]["coach"]  # no curves leave the Pi
+    assert "curve" not in data["session"]["coach"]["intervals"][0]
+    assert "rows" not in data["session"]
+    assert data["earlier_sessions"][0]["easy_rhythm_ratio"] == 1.9
+
+
+def test_no_report_for_drills_without_a_coach_or_when_the_api_fails(tmp_path):
+    now = time.time()
+    save(tmp_path, "2026-12-12T080000", now, drill=True)
+    save(tmp_path, "2026-12-12T081000", now, coach=None)
+    save(tmp_path, "2026-12-12T082000", now)
+    fake, messages = client(fail=RuntimeError("no network"))
+    rep = ClaudeReporter(tmp_path, tmp_path / "claude.json", client=fake)
+    assert asyncio.run(rep.ensure("2026-12-12T080000")) is None
+    assert asyncio.run(rep.ensure("2026-12-12T081000")) is None
+    assert asyncio.run(rep.ensure("2026-12-12T082000")) is None and "no report" in rep.last
+    assert (
+        asyncio.run(rep.ensure("2026-12-12T082000")) is None and len(messages.calls) == 1
+    )  # not again within the hour
+    save(tmp_path, "2026-12-12T083000", now)
+    declined, calls = client(stop="refusal")
+    assert (
+        asyncio.run(ClaudeReporter(tmp_path, tmp_path / "k", client=declined).ensure("2026-12-12T083000"))
+        is None
+    )
+    assert len(calls.calls) == 1 and claude_report.read_report(tmp_path, "2026-12-12T083000") is None
+
+
+def test_not_configured_without_a_key(tmp_path):
+    rep = ClaudeReporter(tmp_path, tmp_path / "claude.json")
+    assert not rep.configured()
+    uploads.save_secret(tmp_path / "claude.json", {"api_key": "sk-test"})
+    assert rep.configured()
+
+
+def test_the_report_goes_into_the_description_and_the_session_page(tmp_path):
+    now = time.time()
+    record = save(tmp_path, "2026-12-12T090000", now)
+    fake, _ = client()
+    rep = ClaudeReporter(tmp_path, tmp_path / "claude.json", client=fake)
+    report = asyncio.run(rep.ensure("2026-12-12T090000"))
+    text = coach_report.report({**record, "claude": report})
+    assert "Claude's view (AI" in text and "Next session: 30 minutes easy" in text
+    assert "- The finish faded in the effort." in text
+    page = session_views.SessionViews(tmp_path).session("2026-12-12T090000")
+    assert page["claude"]["went_well"] == REPLY["went_well"]
+
+
+def test_uploads_ask_for_the_report_before_sending(tmp_path):
+    now = time.time()
+    save(tmp_path, "2026-12-12T090000", now)
+    sent = []
+
+    class Dest:
+        key, title = "fake", "Fake"
+
+        def configured(self):
+            return True
+
+        def since(self):
+            return 0.0
+
+        async def send(self, http, record, data):
+            sent.append(uploads._description(record)["description"])
+            return {"activity_id": "1"}
+
+    fake, _ = client()
+    rep = ClaudeReporter(tmp_path, tmp_path / "claude.json", client=fake)
+    up = uploads.Uploader(tmp_path, [Dest()], prepare=rep.ensure)
+    pytest.importorskip("aiohttp")
+    asyncio.run(up.send(None, Dest(), "2026-12-12T090000"))
+    assert "Claude's view" in sent[0]
+
+
+class BadRequestError(Exception):
+    """As the Anthropic SDK names it; the message as the API gives it when the credit is used up."""
+
+
+def test_credit_used_up_is_said_plainly_and_the_report_follows_once_topped_up(tmp_path, monkeypatch):
+    now = time.time()
+    save(tmp_path, "2026-12-13T090000", now)
+    fake, messages = client(
+        fail=BadRequestError("Your credit balance is too low to access the Anthropic API.")
+    )
+    rep = ClaudeReporter(tmp_path, tmp_path / "claude.json", client=fake)
+    assert asyncio.run(rep.ensure("2026-12-13T090000")) is None
+    why = rep.failures["2026-12-13T090000"]
+    assert "credit is used up" in why and "console.anthropic.com" in why
+    assert rep.status()["problem"] == why
+    # topped up: opening the page tries again after RETRY_ASKED_S, not the full hour
+    messages.fail = None
+    assert asyncio.run(rep.ensure("2026-12-13T090000", asked=True)) is None  # too soon
+    rep._failed["2026-12-13T090000"] -= claude_report.RETRY_ASKED_S + 1
+    assert asyncio.run(rep.ensure("2026-12-13T090000")) is None  # not asked: still the hour
+    assert asyncio.run(rep.ensure("2026-12-13T090000", asked=True))["summary"] == REPLY["summary"]
+    assert rep.status()["problem"] is None and "2026-12-13T090000" not in rep.failures
+
+
+def test_failures_in_plain_words():
+    d = claude_report.describe_failure
+    assert "API key" in d(type("AuthenticationError", (Exception,), {})("invalid x-api-key"))
+    assert "no connection" in d(TimeoutError())
+    assert "busy" in d(type("OverloadedError", (Exception,), {})("overloaded"))
+    assert d(RuntimeError("declined")) == "Claude's reply was declined"
+
+
+def test_the_session_page_tries_again_and_shows_the_report_once_written(tmp_path):
+    pytest.importorskip("aiohttp")
+    from aiohttp.test_utils import TestClient, TestServer
+
+    from oarlink import settings as settings_mod
+    from oarlink.web import WebServer
+
+    now = time.time()
+    save(tmp_path, "2026-12-13T100000", now)
+    fake, messages = client(fail=BadRequestError("Your credit balance is too low"))
+    rep = ClaudeReporter(tmp_path, tmp_path / "claude.json", client=fake)
+    asyncio.run(rep.ensure("2026-12-13T100000"))
+    from oarlink.web import hash_pin
+
+    s = settings_mod.Settings()
+    s.web.pin_hash = hash_pin("123456")
+    server = WebServer(
+        status=lambda: {"source": {}, "outputs": {}, "metrics": None},
+        settings=s,
+        settings_path=tmp_path / "s.toml",
+        restart=lambda: None,
+        sessions_dir=tmp_path,
+        claude=rep,
+    )
+    messages.fail = None  # topped up
+    rep._failed["2026-12-13T100000"] -= claude_report.RETRY_ASKED_S + 1
+
+    async def go():
+        async with TestClient(TestServer(server.app)) as c:
+            anonymous = await (await c.get("/session/2026-12-13T100000.json")).json()
+            assert anonymous["claude_pending"] and "credit" in anonymous["claude_problem"]
+            await asyncio.sleep(0.2)
+            calls = len(messages.calls)
+            await asyncio.sleep(0)
+            assert len(messages.calls) == calls == 1, "an anonymous page must not start a (paid) report"
+            origin = str(c.make_url("")).rstrip("/")
+            await c.post("/api/login", json={"pin": "123456"}, headers={"Origin": origin})
+            first = await (await c.get("/session/2026-12-13T100000.json")).json()
+            assert first["claude_pending"] and "credit" in first["claude_problem"]
+            await asyncio.sleep(0.2)  # the second try runs beside the answer
+            again = await (await c.get("/session/2026-12-13T100000.json")).json()
+            assert again["claude"]["summary"] == REPLY["summary"] and "claude_pending" not in again
+
+    asyncio.run(go())
+
+
+def test_claude_gets_the_curves_shape_and_the_background_to_explain_it(tmp_path):
+    curve = [0, 120, 300, 520, 700, 800, 820, 780, 700, 600, 480, 360, 240, 120, 40, 0]
+    effort = {"index": 1, "power_w": 220, "curve": curve, "steady_curve": curve}
+    record = save(tmp_path, "2026-12-13T090000", time.time(), intervals=[effort])
+    record["coach"]["steady_curve"] = curve
+    facts = claude_report.session_facts(record)["coach"]
+    assert facts["easy_shape"]["rise70_pct"] is not None
+    assert facts["intervals"][0]["rise70_pct"] is not None and "curve" not in facts["intervals"][0]
+    assert "steady_curve" not in facts and "curve" in effort  # the record itself is left as it was
+    system = claude_report.SYSTEM
+    assert "Kleshnev" in system and "rise70_pct" in system and "with its source" in system
+    assert "Quiske" not in system

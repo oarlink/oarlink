@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- SPDX-License-Identifier: GPL-3.0-only
+Ported from SmartRowBridge's smartrow_bridge/web/index.html (GPL-3.0, commit 7053228): split into
+coach.html, coach.css and coach.js (Oarlink's page allows no inline script), without the Peloton
+classes view, with Oarlink's wording, and a Settings button to Oarlink's settings page. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<title>Oarlink</title>
+<link rel="stylesheet" href="/coach.css">
+</head>
+<body>
+<!-- Oarlink's header (13 Dec 2026, tried on an iPad): one line that keeps its place while rowing:
+the status, the session's own buttons while a session runs, and a menu for the rest, Discard last
+and apart from Done. -->
+<header>
+  <span class="dot" id="dot"></span>
+  <span id="where">Connecting…</span>
+  <span id="awake" hidden title="This page is keeping the screen on">screen on</span>
+  <span id="note" hidden></span>
+  <button id="close" hidden>Close</button>
+  <button id="drillBtn" hidden title="Mark this session as drills: saved and uploaded, without the coach's analysis">Drills: off</button>
+  <button id="doneBtn" hidden title="Finish this session now: saved and uploaded at once">Done</button>
+  <button id="menuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="menu" title="More">&#9776; Menu</button>
+</header>
+<p id="problems" role="alert" hidden></p>
+<p id="batteries" role="status" hidden></p>
+<nav id="menu" hidden>
+  <button id="sessBtn" hidden title="Saved summaries of your sessions">Sessions</button>
+  <button id="progBtn">Progress</button>
+  <button id="handleBtn" hidden title="Use a phone on the handle as a sensor: scan the code with it">Phone on handle</button>
+  <button id="full" hidden title="Hide the browser's address bar (swipe from the top edge, or tap again, to leave)">Full screen</button>
+  <button id="float" hidden title="Keep the coach in a floating window over other apps">Float</button>
+  <button id="pipShapeBtn" hidden title="The floating window's shape: wide (5:4) or tall (4:5)">Shape: wide</button>
+  <button id="beepBtn" title="Beeps at 3, 2, 1 and at the change of step of a planned workout (on this device)">Beeps: on</button>
+  <a class="btn" id="settingsBtn" href="/settings">Settings</a>
+  <button id="discardBtn" class="danger" hidden title="Discard this session: not uploaded; its files go to the discarded folder on the Pi">Discard this session</button>
+</nav>
+
+<dialog id="handleDlg">
+  <h2>Phone on the handle</h2>
+  <p>Scan this with the phone's camera, open the page and tap <b>Start</b>. The phone asks once
+    whether to trust Oarlink's certificate (Advanced or Show details, then continue).</p>
+  <img id="handleQr" alt="QR code of the handle page" width="246" height="246">
+  <p class="url" id="handleUrl"></p>
+  <p id="handleState">Not sending.</p>
+  <button id="handleClose">Close</button>
+</dialog>
+
+<!-- Log in where it is needed (13 Dec 2026): Done, Drills and Discard ask for the PIN themselves -->
+<dialog id="loginDlg" aria-labelledby="loginTitle">
+  <form id="loginForm" method="dialog">
+    <h2 id="loginTitle">Your PIN</h2>
+    <p class="hint">Needed to finish, mark or discard a session. This tablet stays logged in.</p>
+    <input type="password" id="loginPin" inputmode="numeric" autocomplete="current-password" maxlength="12" aria-label="PIN">
+    <p class="warn" id="loginError" role="alert"></p>
+    <div class="dlgButtons">
+      <button type="button" id="loginCancel">Cancel</button>
+      <button type="submit" id="loginOk" class="primary">Log in</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="layout">
+  <main>
+    <div class="wk" id="wk" hidden></div>
+    <section id="message" class="on">
+      <div class="message"><div class="value" id="msgTitle">Connecting…</div>
+        <div class="label" id="msgText">Looking for Oarlink on this network</div></div>
+    </section>
+
+    <!-- One screen for all of a row (13 Dec 2026): the same four numbers in the same places whether
+    you row Easy, an effort or a workout's step; the banner above says which, and the time tile counts
+    what matters then (the session, the effort, or what is left of the step). -->
+    <section id="rowing">
+      <div class="banner" id="rBanner" hidden><span id="rState"></span><span class="sub" id="rStateSub"></span></div>
+      <div class="grid4">
+        <div class="tile"><div class="label">WATTS</div><div class="value" id="rWatts">–</div><div class="tsub" id="rWattsSub"></div></div>
+        <div class="tile"><div class="label" id="rSpmLabel">STROKES / MIN</div><div class="value" id="rSpm">–</div><div class="tsub" id="rSpmSub"></div></div>
+        <div class="tile"><div class="label" id="rPaceLabel">PACE / 500 M</div><div class="value" id="rPace">–</div><div class="tsub" id="rPaceSub"></div></div>
+        <div class="tile" id="rDistTile"><div class="label" id="rTimeLabel">TIME</div><div class="value" id="rTime">0:00</div><div class="tsub" id="rDist"></div></div>
+      </div>
+      <div class="bandbar" id="rPowBar" hidden></div>
+      <div class="tile curve" id="rCurveTile" hidden><canvas id="rCurve"></canvas><div class="clen" id="rNote"></div></div>
+      <canvas id="rRhythm" hidden></canvas>
+      <div class="tech" id="rTech" hidden></div>
+      <div class="apptargets" id="rAppTargets" hidden></div>
+      <div class="cue none" id="rCue" hidden>…</div>
+      <div class="bandbar" id="rHrBar" hidden></div>
+      <div class="footer" id="rFooter"></div>
+    </section>
+
+    <section id="summary">
+      <div class="sumhead"><div class="label" id="sTitle">INTERVAL</div><div class="value" id="sHead"></div></div>
+      <div class="tile curve"><canvas id="sCurve"></canvas></div>
+      <div class="tiles3">
+        <div class="tile"><div class="label" id="sFinishLabel">FINISH</div><div class="value" id="sFinish"></div>
+          <div class="mini" id="sMini"></div></div>
+        <div class="tile"><div class="label">LENGTH</div><div class="value" id="sLength"></div></div>
+        <div class="tile"><div class="label">PEAK</div><div class="value" id="sPeak"></div></div>
+      </div>
+      <div class="note" id="sNote"></div>
+    </section>
+
+    <section id="session">
+      <div class="sessbar">
+        <button id="back">‹ Live</button>
+        <select id="sessPick" aria-label="Session"></select>
+        <button id="share">Share</button>
+        <button id="toPhotos" title="Pictures for Strava: one for the session and one per effort">Photos</button>
+        <button id="toProgress">Progress</button>
+      </div>
+      <div><div class="sesstitle" id="ssTitle"></div><div class="sesssub" id="ssSub"></div></div>
+      <div class="stats" id="ssStats"></div>
+      <div class="tile" id="ssTimeTile" hidden><div class="label">OVER THE SESSION</div>
+        <canvas id="ssTime"></canvas><div class="hint" id="ssTimeKey"></div></div>
+      <div class="tile" id="ssLapsTile" hidden><div class="label">INTERVALS AND RESTS</div><div id="ssLaps"></div></div>
+      <div class="tile"><div class="label">WHAT THE COACH SAW</div><ul class="findings" id="ssFindings"></ul></div>
+      <div class="tile" id="ssClaudeTile" hidden><div class="label">CLAUDE'S VIEW (AI)</div><div class="claude" id="ssClaude"></div></div>
+      <div class="cards" id="ssCards"></div>
+      <div class="hint" id="ssHint"></div>
+    </section>
+
+    <section id="photos">
+      <div class="sessbar">
+        <button id="phBack">‹ Session</button>
+        <button id="phSave">Save all</button>
+      </div>
+      <div class="hint" id="phHint">Press and hold a picture to save it to your photos (on an iPhone, "Save all" may save only one), then add it to the activity in the Strava app (Strava doesn't let other apps add photos).</div>
+      <div class="photos" id="phList"></div>
+    </section>
+
+    <section id="progress">
+      <div class="sessbar">
+        <button id="pBack">‹ Live</button>
+        <select id="pRange" aria-label="Period">
+          <option value="4">Last 4 weeks</option>
+          <option value="12" selected>Last 12 weeks</option>
+          <option value="26">Last 6 months</option>
+          <option value="">All sessions</option>
+        </select>
+        <button id="toSessions">Sessions</button>
+      </div>
+      <div class="sesstitle">Progress</div>
+      <div class="tile"><div class="label">OVER THIS PERIOD</div><ul class="findings" id="pFindings"></ul></div>
+      <div class="tile" id="pBestsTile" hidden><div class="label" id="pBestsLabel">BESTS SO FAR</div>
+        <div class="bests" id="pBests"></div></div>
+      <div class="charts" id="pCharts"></div>
+      <div class="tile plist"><div class="label">SESSIONS · tap one for its summary</div><div id="pList"></div></div>
+    </section>
+  </main>
+  <aside id="history"></aside>
+</div>
+
+<video id="pipVideo" muted playsinline></video>
+<div id="cd"></div>
+
+<script src="/coach.js"></script>
+</body>
+</html>

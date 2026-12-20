@@ -1,0 +1,110 @@
+#!/bin/sh
+# Install Oarlink on Raspberry Pi OS (trixie). Run from a checkout of the repository:
+#
+#   sudo sh deploy/install.sh            install or update; the service is not started
+#   sudo sh deploy/install.sh --enable   ... and start it now and at every boot
+#   sudo sh deploy/install.sh --uninstall [--purge]
+#
+# Never overwrites /etc/oarlink/settings.toml. Asks for the web page PIN when none is set.
+# Oarlink takes the Bluetooth dongle and the ANT+ stick: stop PiRowFlo and SmartRowBridge
+# before enabling it.
+set -eu
+
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+PREFIX=/opt/oarlink
+CONF=/etc/oarlink
+UNIT=/etc/systemd/system/oarlink.service
+UDEV=/etc/udev/rules.d/70-oarlink.rules
+POLKIT=/etc/polkit-1/rules.d/50-oarlink.rules
+WATCHDOG=/usr/local/sbin/oarlink-wifi-watchdog
+WATCHDOG_UNITS="/etc/systemd/system/oarlink-wifi-watchdog.service /etc/systemd/system/oarlink-wifi-watchdog.timer"
+
+say() { printf '%s\n' "$*"; }
+die() { printf 'install.sh: %s\n' "$*" >&2; exit 1; }
+
+[ "$(id -u)" -eq 0 ] || die "run with sudo"
+
+ENABLE=0; UNINSTALL=0; PURGE=0
+for arg in "$@"; do
+    case "$arg" in
+        --enable) ENABLE=1 ;;
+        --uninstall) UNINSTALL=1 ;;
+        --purge) PURGE=1 ;;
+        *) die "unknown option $arg" ;;
+    esac
+done
+
+if [ "$UNINSTALL" -eq 1 ]; then
+    systemctl disable --now oarlink.service oarlink-wifi-watchdog.timer 2>/dev/null || true
+    rm -f "$UNIT" "$UDEV" "$POLKIT" "$WATCHDOG" $WATCHDOG_UNITS
+    systemctl daemon-reload
+    udevadm control --reload
+    rm -rf "$PREFIX"
+    if [ "$PURGE" -eq 1 ]; then
+        rm -rf "$CONF"
+        userdel oarlink 2>/dev/null || true
+        say "Oarlink removed, settings and user too."
+    else
+        say "Oarlink removed; settings kept in $CONF (--purge removes them)."
+    fi
+    exit 0
+fi
+
+. /etc/os-release 2>/dev/null || true
+[ "${VERSION_CODENAME:-}" = "trixie" ] || say "Note: tested on Raspberry Pi OS trixie, this is ${VERSION_CODENAME:-unknown}."
+python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' || die "Python 3.11 or newer needed"
+python3 -c 'import venv, ensurepip' 2>/dev/null || { say "Installing python3-venv"; apt-get install -y python3-venv; }
+
+if ! id oarlink >/dev/null 2>&1; then
+    say "Creating the service user oarlink"
+    useradd --system --home-dir /nonexistent --no-create-home --shell /usr/sbin/nologin oarlink
+fi
+usermod -a -G dialout,plugdev oarlink
+
+say "Installing Oarlink into $PREFIX"
+[ -d "$PREFIX/venv" ] || python3 -m venv "$PREFIX/venv"
+"$PREFIX/venv/bin/pip" install --quiet --upgrade pip
+EXTRAS=ble,ant,s4,web,claude  # claude: optional reports, off until set up
+"$PREFIX/venv/bin/pip" install --quiet "$REPO[$EXTRAS]"
+# after allow_user.sh the venv is the service user's own (oarlink-update installs into it as oarlink)
+[ -x /usr/local/sbin/oarlink-update ] && chown -R oarlink:oarlink "$PREFIX/venv"
+
+install -d -m 0750 -o oarlink -g oarlink "$CONF"
+# Planned workouts for the coach: FIT workout files put here (sudo install -o oarlink W.fit ...)
+install -d -m 0755 -o oarlink -g oarlink /var/lib/oarlink /var/lib/oarlink/workouts
+if [ ! -f "$CONF/settings.toml" ]; then
+    say "Writing default settings to $CONF/settings.toml"
+    "$PREFIX/venv/bin/python" -c "from pathlib import Path; from oarlink import settings as s; s.save(s.Settings(), Path('$CONF/settings.toml'))"
+fi
+chown oarlink:oarlink "$CONF/settings.toml"
+chmod 0600 "$CONF/settings.toml"
+
+if ! grep -q '^pin_hash = "scrypt' "$CONF/settings.toml"; then
+    if [ -t 0 ]; then
+        say "Choose a PIN for changing settings on the web page."
+        runuser -u oarlink -- "$PREFIX/venv/bin/python" -m oarlink --config "$CONF/settings.toml" --set-pin
+    else
+        say "No PIN set yet: the web page asks for one on the first visit (or: sudo -u oarlink $PREFIX/venv/bin/python -m oarlink --set-pin)"
+    fi
+fi
+
+install -m 0644 "$REPO/deploy/70-oarlink.rules" "$UDEV"
+install -m 0644 "$REPO/deploy/50-oarlink.rules" "$POLKIT"
+install -m 0644 "$REPO/deploy/oarlink.service" "$UNIT"
+# The Wi-Fi watchdog (wifi_watchdog.sh): reconnects Wi-Fi when the router stops answering
+install -m 0755 "$REPO/deploy/wifi_watchdog.sh" "$WATCHDOG"
+for unit in oarlink-wifi-watchdog.service oarlink-wifi-watchdog.timer; do
+    install -m 0644 "$REPO/deploy/$unit" "/etc/systemd/system/$unit"
+done
+udevadm control --reload
+udevadm trigger --subsystem-match=usb --attr-match=idVendor=0fcf || true
+systemctl daemon-reload
+
+if [ "$ENABLE" -eq 1 ]; then
+    systemctl enable oarlink.service
+    systemctl enable --now oarlink-wifi-watchdog.timer
+    systemctl restart oarlink.service
+    say "Oarlink is running: http://$(hostname).local/  (logs: journalctl -u oarlink -f)"
+else
+    say "Installed, not started. Start with:  sudo systemctl enable --now oarlink"
+fi

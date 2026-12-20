@@ -1,0 +1,174 @@
+"""The coach page's data: Oarlink's status and saved sessions laid out as SmartRowBridge's page
+reads them (web.page_status, session_views.py), and the routes that serve them."""
+
+import asyncio
+import json
+from pathlib import Path
+
+import pytest
+from test_coach import Rower
+
+from oarlink import recording, session_views, uploads
+from oarlink.outputs.coach import CoachOutput
+from oarlink.web import COACH_OFF, COACH_WAITING, page_status
+
+WALL = 1_800_000_000.0
+
+
+def rowed_session(directory: Path) -> tuple[str, CoachOutput]:
+    """Easy rowing, one effort, Easy again: saved with the coach's summary."""
+    out = CoachOutput(ftp_w=185, sessions_dir=directory)
+    rec = recording.Recorder(directory, wall_clock=lambda: WALL + r.t, coach_summary=out.summary)
+    r = Rower(out, rec)
+    out.clock = lambda: r.t
+    r.row(200, 105)
+    r.row(30, 150, skew=0.7)
+    r.row(20, 105)
+    asyncio.run(rec.stop())
+    (session_id,) = recording.list_ids(directory)
+    return session_id, out
+
+
+def test_a_session_as_the_page_reads_it(tmp_path):
+    session_id, _ = rowed_session(tmp_path)
+    views = session_views.SessionViews(tmp_path)
+    (entry,) = views.list_sessions()
+    assert entry["id"] == session_id and entry["complete"] and entry["intervals"] == 1
+    assert entry["distance_m"] == 2500 and entry["rowing_s"] > 600
+    s = views.session(session_id)
+    assert s is not None
+    assert s["intervals"][0]["intensity"] == "Moderate" and s["findings"] and s["steady_curve"]
+    assert s["uploads"] == {"intervals_activity": False, "intervals_note": False, "strava": False}
+    strokes = views.strokes(session_id)
+    assert strokes is not None and strokes[0]["t"] == 0 and len(strokes[0]["force_n"]) == 24
+    assert len(strokes) == 250 and strokes[-1]["distance_m"] == 2500
+
+    # An upload noted beside the session shows at once (the cached view is read again).
+    uploads.save_secret(uploads.marks_path(tmp_path, session_id), {"strava": {"activity_id": 7}})
+    s = views.session(session_id)
+    assert s is not None and s["uploads"]["strava"]
+
+    progress = views.progress(weeks=None, now=WALL + 3600)
+    (point,) = progress["sessions"]
+    assert point["intervals"] == 1 and point["easy_length_cm"] == 120.0
+    assert progress["findings"][0].startswith("1 session and 2 km")
+    assert progress["by_week"][0]["sessions"] == 1
+
+
+def test_a_session_without_the_coach(tmp_path):
+    rec = recording.Recorder(tmp_path, wall_clock=lambda: WALL + r.t)
+    r = Rower(rec)
+    r.row(40, 120)
+    asyncio.run(rec.stop())
+    (session_id,) = recording.list_ids(tmp_path)
+    s = session_views.SessionViews(tmp_path).session(session_id)
+    assert s is not None and s["strokes"] == 40 and s["avg_power_w"] == 120 and s["avg_length_cm"] == 120.0
+    assert "intervals" not in s and s["distance_m"] == 400
+
+
+def test_ids_are_checked(tmp_path):
+    views = session_views.SessionViews(tmp_path)
+    assert views.session("../secrets") is None and views.strokes("2026-01-01T000000/../x") is None
+
+
+def status(metrics=None, connected=True, name="SmartRow", made=WALL):
+    return {"time": made, "source": {"name": name, "connected": connected}, "outputs": {}, "metrics": metrics}
+
+
+def test_page_status():
+    m = {
+        "state": "rowing",
+        "distance_m": 1234.6,
+        "strokes": 50,
+        "elapsed_s": 300.2,
+        "stroke_rate_spm": 24.5,
+        "pace_s_per_500m": 121.4,
+        "power_w": 180.4,
+        "heart_rate_bpm": 140,
+        "heart_rate_source": "ble_strap",
+    }
+    st = page_status(status(m), None, now=WALL + 0.25)
+    assert st["stage"] == "connected" and st["pulley"] == "SmartRow" and st["rowing"] and st["age_s"] == 0.2
+    assert st["metrics"] == {
+        "elapsed_s": 300,
+        "distance_m": 1235,
+        "stroke_count": 50,
+        "power_w": 180,
+        "stroke_rate_spm": 24.5,
+        "pace_s_per_500m": 121,
+        "heart_rate_bpm": 140,
+        "temperature_c": None,
+    }
+    assert st["heart_rate"] == {"name": "Bluetooth strap", "connected": True}
+    assert st["coach"] is None and st["coach_note"] == COACH_OFF
+
+    waiting = page_status(status(None, connected=False, name="WaterRower S4"), lambda: None, now=WALL)
+    assert waiting["stage"] == "searching" and waiting["coach_note"] == COACH_WAITING
+    assert waiting["metrics"]["stroke_count"] == 0 and waiting["heart_rate"] is None
+
+
+def test_page_status_with_the_coach_rowing():
+    out = CoachOutput(ftp_w=185)
+    assert out.page_state() is None
+    r = Rower(out)
+    out.clock = lambda: r.t
+    r.row(200, 105)
+    state = out.page_state()
+    assert state is not None and state["mode"] == "steady" and len(state["stroke_curve"]) == 24
+    st = page_status(status(), out.page_state, now=WALL)
+    json.dumps(st)  # what the page gets
+    assert st["coach"]["power_bands"] and st["coach_note"] is None
+
+
+def test_routes(tmp_path):
+    pytest.importorskip("aiohttp")
+    from aiohttp.test_utils import TestClient, TestServer
+
+    from oarlink import settings as settings_mod
+    from oarlink.web import WebServer
+
+    session_id, out = rowed_session(tmp_path)
+    s = settings_mod.Settings()
+    server = WebServer(
+        status=lambda: status(),
+        settings=s,
+        settings_path=tmp_path / "settings.toml",
+        restart=lambda: None,
+        coach=out.page_state,
+        sessions_dir=tmp_path,
+    )
+
+    async def go():
+        async with TestClient(TestServer(server.app)) as client:
+            page = await (await client.get("/")).text()
+            assert '<script src="/coach.js">' in page and 'href="/settings"' in page
+            files = ("/coach.js", "/coach.css", "/sw.js", "/icon-192.png", "/settings.js", "/settings.css")
+            for path in files:
+                assert (await client.get(path)).status == 200, path
+            assert 'src="/settings.js"' in await (await client.get("/settings")).text()
+            manifest = await (await client.get("/manifest.webmanifest")).json(content_type=None)
+            assert manifest["start_url"] == "/"
+            st = await (await client.get("/status.json")).json()
+            assert st["coach"]["mode"] == "steady" and st["stage"] == "connected"
+            (entry,) = await (await client.get("/sessions.json")).json()
+            assert entry["id"] == session_id
+            one = await (await client.get(f"/session/{session_id}.json")).json()
+            assert one["intervals"][0]["intensity"] == "Moderate"
+            assert len(await (await client.get(f"/strokes/{session_id}.json")).json()) == 250
+            assert (await client.get("/session/nope.json")).status == 404
+            progress = await (await client.get("/progress.json?weeks=4000")).json()
+            assert progress["weeks"] is None
+            csp = (await client.get("/")).headers["Content-Security-Policy"]
+            assert "script-src" not in csp and "'unsafe-inline'" in csp.split("style-src")[1].split(";")[0]
+
+    asyncio.run(go())
+
+
+def test_page_status_carries_an_apps_targets():
+    s = status({"state": "rowing"})
+    s["outputs"] = {
+        "Bluetooth": {"devices": [{"label": "FTMS rower", "targets": ["distance 2000 m: 1500 m to go"]}]},
+        "coach": {"mode": "steady"},
+    }
+    assert page_status(s, None, now=WALL)["app_targets"] == ["FTMS rower: distance 2000 m: 1500 m to go"]
+    assert page_status(status({"state": "rowing"}), None, now=WALL)["app_targets"] == []

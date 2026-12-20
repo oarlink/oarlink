@@ -1,0 +1,16 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# Install the Oarlink wheel put in /var/tmp/oarlink-update and restart the service. Installed as
+# /usr/local/sbin/oarlink-update by allow_user.sh, which lets one user run it with sudo without a
+# password. It takes no arguments: pip runs as the service user oarlink (who owns the venv), into
+# the venv only, so it can't put files elsewhere or run anything as root.
+set -eu
+DIR=/var/tmp/oarlink-update
+EXTRAS=ble,ant,s4,web,claude
+WHEEL=$(ls -t "$DIR"/oarlink-*.whl 2>/dev/null | head -n 1)
+[ -n "$WHEEL" ] || { echo "oarlink-update: no wheel in $DIR" >&2; exit 1; }
+cd /tmp
+runuser -u oarlink -- /opt/oarlink/venv/bin/pip install --no-cache-dir --quiet "$WHEEL[$EXTRAS]"
+runuser -u oarlink -- /opt/oarlink/venv/bin/pip install --no-cache-dir --quiet --no-deps --force-reinstall "$WHEEL"
+systemctl restart oarlink
+echo "oarlink-update: installed $(basename "$WHEEL"); Oarlink $(systemctl is-active oarlink)"

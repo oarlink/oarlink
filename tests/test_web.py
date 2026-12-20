@@ -1,0 +1,257 @@
+import asyncio
+
+import pytest
+
+pytest.importorskip("aiohttp")
+
+from aiohttp.test_utils import TestClient, TestServer
+
+from oarlink import settings as settings_mod
+from oarlink.web import WebServer, hash_pin, valid_pin, verify_pin
+
+PIN = "4321"
+HASH = hash_pin(PIN)  # scrypt is slow on purpose: once per test run
+
+
+def test_pin_hashing():
+    assert verify_pin(PIN, HASH) and not verify_pin("1234", HASH)
+    assert not verify_pin(PIN, "garbage") and not verify_pin(PIN, "")
+    assert valid_pin("123456") and not valid_pin("12a456") and not valid_pin("12345")
+
+
+def run(scenario, tmp_path, **kw):
+    path = tmp_path / "settings.toml"
+    if kw.pop("keep", False):
+        s = settings_mod.load(path)
+    else:
+        s = settings_mod.Settings()
+        s.web.pin_hash = kw.pop("pin_hash", HASH)
+        settings_mod.save(s, path)
+    events = {"restarts": 0, "commands": []}
+
+    def restart():
+        events["restarts"] += 1
+
+    async def run_command(cmd):
+        events["commands"].append(cmd)
+        return 0
+
+    clock = kw.pop("clock", None)
+    server = WebServer(
+        status=lambda: {
+            "source": {"name": "SmartRow", "connected": True},
+            "outputs": {"FTMS": {}},
+            "metrics": None,
+        },
+        settings=s,
+        settings_path=path,
+        restart=restart,
+        run_command=run_command,
+        **({"clock": clock} if clock else {}),
+    )
+
+    async def go():
+        async with TestClient(TestServer(server.app)) as client:
+            origin = str(client.make_url("")).rstrip("/")
+            await scenario(client, origin)
+            await asyncio.sleep(0.6)  # actions run after the answer
+
+    asyncio.run(go())
+    return server, events, path
+
+
+def test_status_is_open_and_page_has_security_headers(tmp_path):
+    async def scenario(client, origin):
+        r = await client.get("/api/status")
+        assert r.status == 200 and (await r.json())["source"]["name"] == "SmartRow"
+        page = await client.get("/")
+        assert "Content-Security-Policy" in page.headers and page.headers["X-Frame-Options"] == "DENY"
+        assert (await client.get("/settings.js")).status == 200
+        settings = await (await client.get("/api/settings")).json()
+        assert "pin_hash" not in settings["settings"]["web"] and settings["pin_set"]
+
+    run(scenario, tmp_path)
+
+
+def test_changes_need_a_login(tmp_path):
+    async def scenario(client, origin):
+        h = {"Origin": origin}
+        assert (await client.post("/api/restart", json={}, headers=h)).status == 401
+        assert (await client.post("/api/settings", json={"source": {"kind": "s4"}}, headers=h)).status == 401
+        assert (await client.post("/api/login", json={"pin": "0000"}, headers=h)).status == 401
+
+    _, events, _ = run(scenario, tmp_path)
+    assert events["restarts"] == 0
+
+
+def test_cross_site_posts_are_refused(tmp_path):
+    async def scenario(client, origin):
+        r = await client.post("/api/login", json={"pin": PIN}, headers={"Origin": "http://evil.example"})
+        assert r.status == 403
+        r = await client.post("/api/login", json={"pin": PIN})  # no Origin at all
+        assert r.status == 403
+        r = await client.post("/api/login", data="pin=4321", headers={"Origin": origin})  # a plain form
+        assert r.status == 415
+
+    run(scenario, tmp_path)
+
+
+def test_login_change_settings_and_shutdown(tmp_path):
+    async def scenario(client, origin):
+        h = {"Origin": origin}
+        r = await client.post("/api/login", json={"pin": PIN}, headers=h)
+        assert r.status == 200 and "httponly" in r.headers["Set-Cookie"].lower()
+        r = await client.post(
+            "/api/settings", json={"source": {"kind": "smartrow"}, "outputs": {"name": "Pi"}}, headers=h
+        )
+        assert r.status == 200
+        r = await client.post("/api/settings", json={"web": {"pin_hash": "x"}}, headers=h)
+        assert r.status == 400
+        r = await client.post("/api/settings", json={"sessions": {"directory": "/etc"}}, headers=h)
+        assert r.status == 400
+        r = await client.post("/api/settings", json={"uploads": {"strava": False}}, headers=h)
+        assert r.status == 200
+        r = await client.post("/api/settings", json={"source": {"kind": "bike"}}, headers=h)
+        assert r.status == 400
+        assert (await client.post("/api/shutdown", json={}, headers=h)).status == 200
+        await client.post("/api/logout", json={}, headers=h)
+        assert (await client.post("/api/restart", json={}, headers=h)).status == 401
+
+    _, events, path = run(scenario, tmp_path)
+    saved = settings_mod.load(path)
+    assert saved.source.kind == "smartrow" and saved.outputs.name == "Pi"
+    assert saved.web.pin_hash == HASH  # untouched
+    assert saved.sessions.directory == "/var/lib/oarlink/sessions" and not saved.uploads.strava
+    assert events["restarts"] == 2  # two changes saved, each with a restart
+    assert events["commands"] == [("systemctl", "poweroff")]
+
+
+def test_claude_report_on_and_off_from_the_page(tmp_path):
+    async def scenario(client, origin):
+        h = {"Origin": origin}
+        await client.post("/api/login", json={"pin": PIN}, headers=h)
+        data = await (await client.get("/api/settings")).json()
+        assert data["claude_key_set"] is False and data["settings"]["claude"]["enabled"] is False
+        r = await client.post(
+            "/api/settings", json={"claude": {"enabled": True, "effort": "high"}}, headers=h
+        )
+        assert r.status == 200
+        r = await client.post("/api/settings", json={"claude": {"effort": "max"}}, headers=h)
+        assert r.status == 400
+        advanced = {"strap_address": "A0:9E:1A:12:34:56", "ant_strap_number": 50392}
+        r = await client.post(
+            "/api/settings", json={"heart_rate": advanced, "outputs": {"ant_device_number": 17305}}, headers=h
+        )
+        assert r.status == 200
+        r = await client.post("/api/settings", json={"heart_rate": {"strap_address": "my strap"}}, headers=h)
+        assert r.status == 400
+
+    _, _, path = run(scenario, tmp_path)
+    saved = settings_mod.load(path)
+    assert saved.claude.enabled and saved.claude.effort == "high" and saved.claude.language == "English"
+    assert (
+        saved.heart_rate.strap_address == "A0:9E:1A:12:34:56" and saved.heart_rate.ant_strap_number == 50392
+    )
+    assert saved.outputs.ant_device_number == 17305
+
+
+def test_lockout_after_five_wrong_pins(tmp_path):
+    now = [0.0]
+
+    async def scenario(client, origin):
+        h = {"Origin": origin}
+        for _ in range(5):
+            assert (await client.post("/api/login", json={"pin": "0000"}, headers=h)).status == 401
+        assert (await client.post("/api/login", json={"pin": PIN}, headers=h)).status == 429
+        now[0] = 61.0
+        assert (await client.post("/api/login", json={"pin": PIN}, headers=h)).status == 200
+
+    run(scenario, tmp_path, clock=lambda: now[0])
+
+
+def test_requests_for_another_host_are_refused():
+    from oarlink.web import host_allowed
+
+    names = {"localhost", "oarlink", "oarlink.local"}
+    for ok in (
+        "192.0.2.10",
+        "192.0.2.10:8443",
+        "[fe80::1]:80",
+        "oarlink.local",
+        "OARLINK:80",
+        "localhost",
+    ):
+        assert host_allowed(ok, names), ok
+    for bad in ("evil.example", "evil.example:80", "", "oarlink.evil.example"):
+        assert not host_allowed(bad, names), bad
+
+
+def test_a_rebinding_page_gets_421(tmp_path):
+    async def scenario(client, origin):
+        r = await client.get("/status.json", headers={"Host": "evil.example"})
+        assert r.status == 421
+        r = await client.post(
+            "/api/login", json={"pin": PIN}, headers={"Host": "evil.example", "Origin": "http://evil.example"}
+        )
+        assert r.status == 421
+
+    run(scenario, tmp_path)
+
+
+def test_a_login_survives_a_restart(tmp_path):
+    cookie = {}
+
+    async def first(client, origin):
+        r = await client.post("/api/login", json={"pin": PIN}, headers={"Origin": origin})
+        assert r.status == 200
+        cookie["v"] = r.cookies["oarlink_session"].value
+
+    run(first, tmp_path)
+
+    async def after_restart(client, origin):  # a new server, as after Save and restart
+        client.session.cookie_jar.update_cookies({"oarlink_session": cookie["v"]})
+        assert (await (await client.get("/api/settings")).json())["logged_in"] is True
+        assert (await client.post("/api/logout", json={}, headers={"Origin": origin})).status == 200
+        assert (await (await client.get("/api/settings")).json())["logged_in"] is False
+
+    run(after_restart, tmp_path, keep=True)
+    assert "oarlink_session" not in (tmp_path / "web-logins.json").read_text()  # only hashes are kept
+
+
+def test_the_first_visit_chooses_the_pin(tmp_path):
+    async def scenario(client, origin):
+        h = {"Origin": origin}
+        assert (await client.post("/api/login", json={"pin": "123456"}, headers=h)).status == 403
+        assert (
+            await client.post("/api/setup/pin", json={"pin": "1234"}, headers=h)
+        ).status == 400  # too short
+        r = await client.post("/api/setup/pin", json={"pin": "123456"}, headers=h)
+        assert r.status == 200 and (await (await client.get("/api/settings")).json())["logged_in"]
+        assert (
+            await client.post("/api/setup/pin", json={"pin": "654321"}, headers=h)
+        ).status == 403  # once only
+
+    _, _, path = run(scenario, tmp_path, pin_hash="")
+    assert verify_pin("123456", settings_mod.load(path).web.pin_hash)
+
+
+def test_links_and_a_bad_setting_need_care(tmp_path):
+    async def scenario(client, origin):
+        h = {"Origin": origin}
+        for path in ("/api/link/intervals", "/api/link/claude", "/api/link/strava", "/api/link/forget"):
+            assert (await client.post(path, json={}, headers=h)).status == 401, path
+        await client.post("/api/login", json={"pin": PIN}, headers=h)
+        r = await client.post("/api/link/intervals", json={"api_key": ""}, headers=h)
+        assert r.status == 400 and "API key" in (await r.json())["error"]
+        r = await client.post("/api/link/strava", json={"client_id": "abc", "client_secret": "x"}, headers=h)
+        assert r.status == 400
+        r = await client.post("/api/link/strava", json={"client_id": "123", "client_secret": "x"}, headers=h)
+        url = (await r.json())["url"]
+        assert "state=" in url and "strava%2Fcallback" in url
+        r = await client.get("/strava/callback?state=unknown&code=1", allow_redirects=False)
+        assert r.status == 302 and "strava=expired" in r.headers["Location"]
+        r = await client.post("/api/settings", json={"outputs": {"name": "Row\tcast"}}, headers=h)
+        assert r.status == 400  # a control character: a clear answer, not a crash
+
+    _, events, _ = run(scenario, tmp_path)
+    assert events["restarts"] == 0

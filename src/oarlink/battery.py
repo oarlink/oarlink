@@ -1,0 +1,153 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""The batteries of the sensors Oarlink reads: what each last said, and when one runs low.
+
+Each sensor reports what it can: a Bluetooth sensor its Battery Level (0-100 %), an ANT+ strap
+its percentage and status (common page 82 or the heart rate profile's page 7), another ANT+
+sensor its status only (new, good, ok, low, critical). A battery is low at LOW_PCT or below, or
+when its status says low; critical at CRITICAL_PCT or below, or status critical. Getting worse
+is logged once as a warning. The page shows low batteries before rowing and critical ones while
+rowing; the session's findings say which were low at the end. What each sensor last said is
+kept in a small file (written only when it changes), so a restart doesn't forget a sensor that
+reports rarely: a Tempe sends its battery page about every 15 minutes.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import json
+import logging
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+log = logging.getLogger(__name__)
+
+LOW_PCT = 20
+CRITICAL_PCT = 10
+LEVELS = ("ok", "low", "critical")
+# ANT+ battery status (common page 82, bits 4-6 of the descriptive byte)
+ANT_STATUS = {1: "new", 2: "good", 3: "ok", 4: "low", 5: "critical", 6: "charging"}
+
+BATTERY_SERVICE = "0000180f-0000-1000-8000-00805f9b34fb"
+BATTERY_LEVEL = "00002a19-0000-1000-8000-00805f9b34fb"
+
+
+@dataclass
+class Battery:
+    name: str
+    percent: int | None
+    status: str | None
+    time: float
+
+    @property
+    def level(self) -> str:
+        if self.status == "critical" or (self.percent is not None and self.percent <= CRITICAL_PCT):
+            return "critical"
+        if self.status == "low" or (self.percent is not None and self.percent <= LOW_PCT):
+            return "low"
+        return "ok"
+
+    def text(self) -> str:
+        """What a person reads: 'H10 battery 15%: replace or charge it soon.'"""
+        amount = f" {self.percent}%" if self.percent is not None else ""
+        if self.level == "critical":
+            return f"{self.name} battery{amount} is nearly empty: replace or charge it."
+        return f"{self.name} battery{amount} is low: replace or charge it soon."
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "percent": self.percent,
+            "status": self.status,
+            "level": self.level,
+            "time": round(self.time),
+        }
+
+
+class Batteries:
+    def __init__(self, clock: Callable[[], float] = time.time, path: Path | None = None) -> None:
+        self.clock = clock
+        self.path = path
+        self._known: dict[str, Battery] = {}
+        self._warned: dict[str, str] = {}  # name: the worst level logged
+        self._load()
+
+    def _load(self) -> None:
+        if self.path is None:
+            return
+        try:
+            for d in json.loads(self.path.read_text(encoding="utf-8")):
+                b = Battery(str(d["name"]), d.get("percent"), d.get("status"), float(d["time"]))
+                self._known[b.name] = b
+                if b.level != "ok":
+                    self._warned[b.name] = b.level  # warned before the restart already
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            log.warning("Could not read the saved batteries (%s); starting afresh", exc)
+
+    def _save(self) -> None:
+        if self.path is None:
+            return
+        try:
+            tmp = self.path.with_name(self.path.name + ".tmp")
+            tmp.write_text(json.dumps(self.all()), encoding="utf-8")
+            tmp.replace(self.path)
+        except OSError as exc:
+            log.warning("Could not save the batteries: %s", exc)
+
+    def report(self, name: str, percent: int | None = None, status: str | None = None) -> None:
+        """A sensor's battery: percent 0-100 (None: not known), status as ANT_STATUS (None: not sent)."""
+        if percent is not None and not 0 <= percent <= 100:
+            percent = None  # 0xFF and the like: not known
+        if percent is None and status is None:
+            return
+        b = Battery(name, percent, status, self.clock())
+        before = self._known.get(name)
+        first = before is None
+        self._known[name] = b
+        if before is None or (before.percent, before.status) != (percent, status):
+            self._save()
+        worst = self._warned.get(name, "ok")
+        said = f"{percent}%" if percent is not None else status
+        if LEVELS.index(b.level) > LEVELS.index(worst):
+            log.warning("%s", b.text())
+            self._warned[name] = b.level
+        elif b.level == "ok" and worst != "ok":
+            log.info("%s battery is fine again (%s)", name, said)
+            self._warned.pop(name, None)
+        elif first:
+            log.info("%s battery: %s", name, said)
+
+    def all(self) -> list[dict[str, Any]]:
+        return [b.as_dict() for b in sorted(self._known.values(), key=lambda b: b.name)]
+
+    def low(self) -> list[Battery]:
+        return [b for b in sorted(self._known.values(), key=lambda b: b.name) if b.level != "ok"]
+
+    def notes(self) -> list[str]:
+        """For the session's findings: each low battery in a sentence."""
+        return [b.text() for b in self.low()]
+
+
+def ant_status(descriptive: int) -> str | None:
+    """The status from an ANT+ battery page's descriptive byte; None when unknown or invalid."""
+    return ANT_STATUS.get((descriptive & 0x70) >> 4)
+
+
+async def read_level(client: Any) -> int | None:
+    """A Bluetooth sensor's Battery Level, if it has the Battery service; None otherwise."""
+    try:
+        data = await client.read_gatt_char(BATTERY_LEVEL)
+    except Exception:  # no Battery service, or the read failed: not known
+        return None
+    return int(data[0]) if data else None
+
+
+async def follow_level(client: Any, report: Callable[[int | None], None]) -> None:
+    """Read the Battery Level once, and follow it if the sensor notifies changes."""
+    report(await read_level(client))
+    with contextlib.suppress(Exception):  # read-only on this sensor: one reading per connection will do
+        await client.start_notify(BATTERY_LEVEL, lambda _c, d: report(int(d[0]) if d else None))

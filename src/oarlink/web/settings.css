@@ -1,0 +1,84 @@
+body { font-family: system-ui, sans-serif; max-width: 42rem; margin: 1rem auto; padding: 0 1rem; color: #222; }
+h1 { font-size: 1.4rem; margin-bottom: .2rem; }
+h2 { font-size: 1.1rem; margin-top: 1.6rem; }
+table { border-collapse: collapse; width: 100%; }
+td { padding: .25rem .4rem; border-bottom: 1px solid #eee; }
+td:first-child { color: #666; width: 45%; }
+.big { font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+label { display: block; margin: .5rem 0; }
+input[type=text], input[type=password], select { width: 100%; padding: .35rem; box-sizing: border-box; }
+button { padding: .45rem .9rem; margin: .3rem .3rem .3rem 0; }
+/* The message banner, always in view (20 Dec 2026: "Restarting…" sat at the very bottom, unseen) */
+#message { position: fixed; top: .6rem; left: 50%; transform: translateX(-50%); z-index: 10; max-width: 90%;
+  padding: .6rem 1rem; border-radius: 8px; background: #fff3cd; color: #5a4500; box-shadow: 0 2px 8px #0003; }
+#message:empty { display: none; }
+#message.ok { background: #e6f4ea; color: #1e4620; }
+.muted { color: #777; font-size: .9rem; }
+[hidden] { display: none; }
+/* Settings most people never need, folded away */
+details.advanced { margin: 0.8em 0; }
+details.advanced summary { cursor: pointer; font-weight: 600; margin-bottom: 0.4em; }
+
+.hint { color: #999; font-size: 0.9em; margin: 4px 0 12px; }
+
+/* Groups (13 Dec 2026): one heading per part, fields that depend on a switch shown only with it */
+fieldset { border: 1px solid #ddd; border-radius: 10px; margin: 1rem 0; padding: .4rem 1rem .8rem; }
+legend { font-weight: 600; padding: 0 .4rem; }
+details.now summary, details.advanced summary { cursor: pointer; font-weight: 600; }
+details.now { margin: 1rem 0; }
+.actions { position: sticky; bottom: 0; padding: .6rem 0; background: #fff; border-top: 1px solid #ddd; }
+button.primary { font-weight: 600; background: #2e7d32; color: #fff; border: 0; border-radius: 8px; padding: .6rem 1.2rem; }
+button.danger { color: #c62828; border-color: #c62828; }
+#pi-actions { margin-top: 4rem; padding-top: 1rem; border-top: 1px solid #ddd; }
+input[type=number] { width: 8rem; padding: .35rem; }
+@media (prefers-color-scheme: dark) {
+  body { background: #000; color: #eee; }
+  td { border-bottom-color: #222; } td:first-child { color: #999; }
+  fieldset { border-color: #333; }
+  .actions { background: #000; border-top-color: #333; }
+  input, select, button { background: #1a1a1a; color: #eee; border: 1px solid #444; }
+  button.primary { background: #2e7d32; color: #fff; }
+  a { color: #8ab4f8; }
+  .muted { color: #999; }
+}
+
+.warn { color: #c62828; margin: .2rem 0 .6rem; }
+@media (prefers-color-scheme: dark) { .warn { color: #ef9a9a; } }
+
+/* First-time setup (setup.html): one question per screen, big targets for a tablet (48 px, Android) */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+body.setup { font-size: 1.1rem; }
+.setup-head { margin-bottom: 1rem; }
+.steps { display: flex; flex-wrap: wrap; gap: .3rem .9rem; list-style: none; padding: 0; margin: .4rem 0 0; color: #777; font-size: .95rem; }
+.steps li { counter-increment: step; }
+.steps li::before { content: counter(step) ". "; }
+.steps li[aria-current] { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.steps li.done { color: #2e7d32; }
+fieldset.choices { border: 0; padding: 0; margin: .6rem 0; }
+label.choice { display: grid; grid-template-columns: 2rem 1fr; align-items: start; gap: .1rem .4rem; min-height: 48px;
+  padding: .7rem .8rem; margin: .5rem 0; border: 1px solid #ccc; border-radius: 12px; cursor: pointer; }
+label.choice input { width: 1.4rem; height: 1.4rem; margin: .1rem 0 0; }
+label.choice span { grid-column: 2; color: #666; font-size: .95rem; }
+label.choice:has(input:checked) { border-color: #2e7d32; box-shadow: 0 0 0 2px #2e7d32 inset; }
+.setup input[type=text], .setup input[type=password], .setup input[type=number] { min-height: 48px; font-size: 1.1rem; width: 100%; max-width: 22rem; }
+.setup button { min-height: 48px; min-width: 6rem; font-size: 1.05rem; border-radius: 10px; }
+.setup-actions { position: sticky; bottom: 0; display: flex; justify-content: space-between; gap: 1rem; padding: .8rem 0;
+  background: #fff; border-top: 1px solid #ddd; }
+.setup-actions #next { margin-left: auto; }
+.link { border: 1px solid #ccc; border-radius: 12px; padding: .2rem 1rem .8rem; margin: .8rem 0; }
+.link h3 { margin: .6rem 0 .2rem; }
+.link .state { color: #2e7d32; font-weight: 400; font-size: .95rem; margin-left: .4rem; }
+:focus-visible { outline: 3px solid #1e88e5; outline-offset: 2px; }
+@media (prefers-color-scheme: dark) {
+  label.choice, .link { border-color: #444; }
+  label.choice span, .steps { color: #aaa; }
+  .setup-actions { background: #000; border-top-color: #333; }
+  .steps li.done, .link .state { color: #81c784; }
+}
+.links p { margin: .5rem 0; }
+details.linkform { margin: 0 0 .8rem 1rem; }
+details.linkform summary { cursor: pointer; color: #1565c0; }
+.ok { color: #2e7d32; font-weight: 600; }
+a.btn { display: inline-block; padding: .45rem .9rem; margin: .3rem .3rem .3rem 0; border: 1px solid #999; border-radius: 6px; text-decoration: none; color: inherit; }
+@media (prefers-color-scheme: dark) { details.linkform summary { color: #8ab4f8; } .ok { color: #81c784; } a.btn { border-color: #444; } }
+.setup main > section label:not(.choice) { display: flex; flex-direction: column; gap: .3rem; max-width: 22rem; }

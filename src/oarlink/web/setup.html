@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- SPDX-License-Identifier: GPL-3.0-only
+Oarlink's first-time setup (13 Dec 2026): a few plain questions, one per screen, for someone who
+has just installed Oarlink. Everything here can be changed later on the Settings page. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#000000">
+<title>Set up Oarlink</title>
+<link rel="stylesheet" href="/settings.css">
+</head>
+<body class="setup">
+<header class="setup-head">
+  <h1>Set up Oarlink</h1>
+  <ol class="steps" id="steps" aria-label="Steps"></ol>
+</header>
+
+<main>
+  <!-- 1. PIN: chosen here the first time; later, the PIN to log in -->
+  <section class="step" id="s-pin" data-title="PIN">
+    <h2 id="pin-title">Choose a PIN</h2>
+    <p id="pin-why">With the PIN you change settings and finish or discard a session. Six to twelve digits.
+      This tablet stays logged in.</p>
+    <label>PIN <input type="password" id="pin1" inputmode="numeric" autocomplete="new-password" maxlength="12"></label>
+    <label id="pin2-label">Again <input type="password" id="pin2" inputmode="numeric" autocomplete="new-password" maxlength="12"></label>
+  </section>
+
+  <section class="step" id="s-rower" data-title="Rower">
+    <h2>Which rower do you have?</h2>
+    <fieldset class="choices">
+      <legend class="sr">Rower</legend>
+      <label class="choice"><input type="radio" name="rower" value="auto"> <b>Find it myself</b>
+        <span>Oarlink looks for a SmartRow, then a WaterRower S4 on USB, then a Bluetooth rower.</span></label>
+      <label class="choice"><input type="radio" name="rower" value="smartrow"> <b>SmartRow</b>
+        <span>The SmartRow pulley on a WaterRower (Bluetooth).</span></label>
+      <label class="choice"><input type="radio" name="rower" value="s4"> <b>WaterRower S4 monitor</b>
+        <span>The S4 connected to the Pi with a USB cable.</span></label>
+      <label class="choice"><input type="radio" name="rower" value="ftms"> <b>A Bluetooth rower</b>
+        <span>A rower that apps see as an "FTMS rower", such as a WaterRower with a ComModule.</span></label>
+    </fieldset>
+  </section>
+
+  <section class="step" id="s-apps" data-title="Apps">
+    <h2>What do you want to use while rowing?</h2>
+    <p class="muted">Tick everything you use; Oarlink offers each of them at the same time.</p>
+    <fieldset class="choices">
+      <legend class="sr">Apps and watches</legend>
+      <label class="choice"><input type="checkbox" id="w-ftms"> <b>Rowing apps</b>
+        <span>Zwift, Kinomap, EXR, CityRow and other apps that know a Bluetooth rower.</span></label>
+      <label class="choice"><input type="checkbox" id="w-pm5"> <b>Concept2 apps</b>
+        <span>ErgData, ErgZone and others that only know a Concept2 PM5.</span></label>
+      <label class="choice"><input type="checkbox" id="w-ant"> <b>A Garmin or other ANT+ watch</b>
+        <span>Needs an ANT+ USB stick on the Pi.</span></label>
+      <label class="choice" id="w-copy-row"><input type="checkbox" id="w-copy"> <b>The SmartRow app</b>
+        <span>Keep using the SmartRow app beside Oarlink.</span></label>
+      <label class="choice"><input type="checkbox" id="w-bike"> <b>Bike apps and watches without rowing</b>
+        <span>Your rowing as a bike: Zwift as a cyclist, or a watch that only knows bike sensors.</span></label>
+    </fieldset>
+  </section>
+
+  <section class="step" id="s-body" data-title="Heart rate">
+    <h2>Heart rate and room</h2>
+    <fieldset class="choices">
+      <legend class="sr">Heart-rate strap</legend>
+      <label class="choice"><input type="radio" name="strap" value="both"> <b>Find my strap myself</b>
+        <span>Bluetooth or ANT+, whichever is there.</span></label>
+      <label class="choice"><input type="radio" name="strap" value="ble"> <b>Bluetooth strap</b>
+        <span>Such as a Polar H10: also the beat-to-beat intervals, for HRV.</span></label>
+      <label class="choice"><input type="radio" name="strap" value="ant"> <b>ANT+ strap</b>
+        <span>Needs the ANT+ USB stick.</span></label>
+      <label class="choice"><input type="radio" name="strap" value="none"> <b>No strap</b></label>
+    </fieldset>
+    <label class="choice"><input type="checkbox" id="w-temp"> <b>Room temperature</b>
+      <span>From an ANT+ temperature sensor beside the rower, such as a Garmin Tempe.</span></label>
+  </section>
+
+  <section class="step" id="s-coach" data-title="Coach">
+    <h2>The coach</h2>
+    <label class="choice"><input type="checkbox" id="w-coach"> <b>Coach my intervals</b>
+      <span>Finds your hard efforts, cues during them and sums them up. Needs a SmartRow (its force curve).</span></label>
+    <div id="coach-numbers">
+      <label>Your rowing FTP in watts <span class="muted">(empty: from intervals.icu once linked)</span>
+        <input type="number" id="w-ftp" min="0" max="1000" inputmode="numeric"></label>
+      <label>Your maximum heart rate <span class="muted">(empty: from intervals.icu once linked)</span>
+        <input type="number" id="w-maxhr" min="0" max="230" inputmode="numeric"></label>
+    </div>
+  </section>
+
+  <section class="step" id="s-links" data-title="Uploads">
+    <h2>Where should your sessions go?</h2>
+    <p class="muted">Each one is optional. Your settings are saved first; Oarlink restarts after each link.</p>
+    <div class="link" id="l-intervals">
+      <h3>intervals.icu <span class="state" id="st-intervals"></span></h3>
+      <p class="muted">intervals.icu: Settings, Developer settings, API key.</p>
+      <label>API key <input type="password" id="k-intervals" autocomplete="off"></label>
+      <button type="button" id="b-intervals">Link intervals.icu</button>
+    </div>
+    <div class="link" id="l-strava">
+      <h3>Strava <span class="state" id="st-strava"></span></h3>
+      <p class="muted">Strava needs your own API application: <b>strava.com/settings/api</b>. Set its
+        "Authorization Callback Domain" to <b id="cb-domain"></b>, then enter its Client ID and Client Secret.</p>
+      <label>Client ID <input type="text" id="k-strava-id" inputmode="numeric" autocomplete="off"></label>
+      <label>Client Secret <input type="password" id="k-strava-secret" autocomplete="off"></label>
+      <button type="button" id="b-strava">Link Strava</button>
+    </div>
+    <div class="link" id="l-claude">
+      <h3>Claude's report <span class="state" id="st-claude"></span></h3>
+      <p class="muted">After each session, Claude (AI by Anthropic) writes a few sentences on it, at about
+        2 cents a session. The session's totals and the coach's analysis, heart rate included, go to Anthropic.
+        Key: console.anthropic.com, API keys.</p>
+      <label>API key <input type="password" id="k-claude" autocomplete="off"></label>
+      <button type="button" id="b-claude">Link Claude</button>
+    </div>
+  </section>
+
+  <section class="step" id="s-done" data-title="Done">
+    <h2>Ready to row</h2>
+    <p>Pull the handle to wake the rower. The live screen opens by itself.</p>
+    <p class="muted">Everything here can be changed under Menu, Settings.</p>
+  </section>
+
+  <p id="message" role="status" aria-live="polite"></p>
+  <div class="setup-actions">
+    <button type="button" id="back">Back</button>
+    <button type="button" id="next" class="primary">Next</button>
+  </div>
+</main>
+<script src="/setup.js"></script>
+</body>
+</html>

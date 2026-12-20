@@ -1,0 +1,44 @@
+# Oarlink: rowing machine data to apps, watches and platforms.
+# Installed by deploy/install.sh. Hold it off without uninstalling: touch /etc/oarlink/disabled
+[Unit]
+Description=Oarlink rowing data bridge
+Documentation=https://github.com/oarlink/oarlink
+After=bluetooth.service network-online.target
+Wants=bluetooth.service
+ConditionPathExists=!/etc/oarlink/disabled
+
+[Service]
+Type=exec
+User=oarlink
+Group=oarlink
+SupplementaryGroups=dialout plugdev
+ExecStart=/opt/oarlink/venv/bin/python -m oarlink --config /etc/oarlink/settings.toml
+Restart=always
+RestartSec=3
+
+# /run/oarlink for the status file; /var/lib/oarlink for the saved sessions;
+# /etc/oarlink for the settings the web page saves and the upload keys.
+RuntimeDirectory=oarlink
+StateDirectory=oarlink
+ReadWritePaths=/etc/oarlink
+
+# Radios (taking the dongle from BlueZ, Bumble's HCI channel) and port 80, nothing more.
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+ProtectClock=yes
+ProtectHostname=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_BLUETOOTH AF_NETLINK
+SystemCallArchitectures=native
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

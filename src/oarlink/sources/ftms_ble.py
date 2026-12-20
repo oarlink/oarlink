@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Any FTMS rower over Bluetooth, such as the WaterRower ComModule or a CityRow.
+
+Ported from PiRowFlo's ftmsreader.py (GPL-3.0): found by the FTMS service in its
+advertisement, not by name; devices that announce another machine type are skipped, and
+so are Oarlink's own devices. Rower Data is read, and the Heart Rate Measurement when the
+rower has a Heart Rate service (the ComModule does).
+
+Some devices offer more than one Fitness Machine service with Rower Data (the SmartRow app has one
+that only ever sends zeros and one with the real data): all are subscribed, and the first that sends
+a non-zero value is used from then on. After PiRowFlo 1b8779c (GPL-3.0, Dec 2026).
+
+Nothing is written to the rower's control point: the ComModule only sends.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from collections.abc import Callable
+from typing import Any
+
+from bleak import BleakClient
+from bleak.backends.device import BLEDevice
+from bleak.backends.scanner import AdvertisementData
+
+from ..metrics import Capabilities, Sample
+from ..protocols import ftms, heartrate
+from . import Emit
+from .ble_link import BleLink
+from .scan import ScanHub
+
+log = logging.getLogger(__name__)
+
+SERVICE_UUID = "00001826-0000-1000-8000-00805f9b34fb"
+ROWER_DATA_UUID = "00002ad1-0000-1000-8000-00805f9b34fb"
+
+
+def is_ftms_rower(_device: BLEDevice, adv: AdvertisementData) -> bool:
+    if SERVICE_UUID not in (u.lower() for u in adv.service_uuids):
+        return False
+    service_data = next((bytes(v) for k, v in adv.service_data.items() if k.lower() == SERVICE_UUID), None)
+    return ftms.is_rower(service_data)
+
+
+class FtmsSource:
+    def __init__(
+        self,
+        adapter: str,
+        hub: ScanHub | None = None,
+        address: str | None = None,
+        exclude: Callable[[], set[str]] = set,
+    ) -> None:
+        self.name = "FTMS rower"
+        self.link = BleLink("FTMS rower", adapter, hub or ScanHub(adapter), is_ftms_rower, address, exclude)
+        self.decoder = ftms.FtmsDecoder()
+        self.heart_rate_errors = 0
+        self.rower_chars = 0  # Rower Data characteristics on the connected rower
+        self._active: int | None = None  # the handle of the one passed on; None: not chosen yet
+
+    @property
+    def capabilities(self) -> Capabilities:
+        return self.decoder.capabilities()
+
+    @property
+    def connected(self) -> bool:
+        return self.link.connected
+
+    def on_rower_data(self, emit: Emit, data: bytes, handle: int | None = None) -> None:
+        if handle is not None and self.rower_chars > 1:
+            if self._active is None and any(data[2:]):
+                self._active = handle  # the first that sends real data: from now on only this one
+                log.info("Using the Rower Data characteristic at handle %d (it sends data)", handle)
+            elif self._active is not None and handle != self._active:
+                return
+        sample = self.decoder.feed(data, asyncio.get_running_loop().time())
+        if sample is not None:
+            emit(sample)
+
+    def on_heart_rate(self, emit: Emit, data: bytes) -> None:
+        try:
+            m = heartrate.parse(data)
+        except ValueError:
+            self.heart_rate_errors += 1
+            return
+        if heartrate.usable(m):
+            emit(Sample(time=asyncio.get_running_loop().time(), heart_rate_bpm=m.bpm))
+
+    async def run(self, emit: Emit) -> None:
+        async def subscribe(client: BleakClient) -> None:
+            chars = [
+                c
+                for s in client.services
+                if s.uuid.lower() == SERVICE_UUID
+                for c in s.characteristics
+                if c.uuid.lower() == ROWER_DATA_UUID
+            ]
+            self.rower_chars, self._active = len(chars), None
+            if len(chars) > 1:
+                log.info(
+                    "The rower has %d Rower Data characteristics: using the first that sends data", len(chars)
+                )
+            targets: list[Any] = list(chars) or [ROWER_DATA_UUID]  # (none listed: by uuid, as before)
+            for c in targets:
+                await client.start_notify(
+                    c, lambda ch, d: self.on_rower_data(emit, bytes(d), getattr(ch, "handle", None))
+                )
+            if client.services.get_characteristic(heartrate.MEASUREMENT_UUID) is not None:
+                await client.start_notify(
+                    heartrate.MEASUREMENT_UUID, lambda _c, d: self.on_heart_rate(emit, bytes(d))
+                )
+                log.info("The rower relays heart rate too")
+
+        await self.link.run(subscribe)

@@ -1,0 +1,3 @@
+# Oarlink: the ANT+ USB stick (Dynastream ANTUSB2 / ANTUSB-m) for the plugdev group.
+SUBSYSTEM=="usb", ATTR{idVendor}=="0fcf", ATTR{idProduct}=="1008", GROUP="plugdev", MODE="0660"
+SUBSYSTEM=="usb", ATTR{idVendor}=="0fcf", ATTR{idProduct}=="1009", GROUP="plugdev", MODE="0660"

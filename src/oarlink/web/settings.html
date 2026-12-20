@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oarlink settings</title>
+<link rel="stylesheet" href="/settings.css">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+</head>
+<body>
+<p><a href="/">&lsaquo; Live</a></p>
+<h1>Oarlink settings</h1>
+<div id="message" role="status" aria-live="polite"></div>
+<div class="muted" id="source">…</div>
+
+<details class="now">
+<summary>Details</summary>
+<table>
+  <tr><td>State</td><td id="state">–</td></tr>
+  <tr><td>Distance</td><td class="big" id="distance">–</td></tr>
+  <tr><td>Time</td><td class="big" id="elapsed">–</td></tr>
+  <tr><td>Strokes</td><td id="strokes">–</td></tr>
+  <tr><td>Stroke rate</td><td id="rate">–</td></tr>
+  <tr><td>Pace /500 m</td><td id="pace">–</td></tr>
+  <tr><td>Power</td><td id="power">–</td></tr>
+  <tr><td>Heart rate</td><td id="hr">–</td></tr>
+  <tr><td>Batteries</td><td id="batteries">–</td></tr>
+  <tr><td>Outputs</td><td id="outputs">–</td></tr>
+  <tr><td>Session</td><td id="session">–</td></tr>
+  <tr><td>Coach</td><td id="coach">–</td></tr>
+  <tr><td>Uploads</td><td id="uploads">–</td></tr>
+  <tr><td>Claude's report</td><td id="claude">–</td></tr>
+</table>
+</details>
+
+<h2>Settings</h2>
+<p class="ok" id="strava-result" role="status" hidden></p>
+<p class="warn" id="settings-problem" role="alert" hidden></p>
+<div id="login">
+  <p id="no-pin" hidden>No PIN yet. <a href="/setup">Set up Oarlink</a>: a few questions, a PIN, and you can row.</p>
+  <label id="pin-row">PIN <input type="password" id="pin" inputmode="numeric" autocomplete="current-password"></label>
+  <button id="login-button">Log in</button>
+</div>
+<form id="settings" hidden>
+  <fieldset>
+    <legend>Rower</legend>
+    <label>Rower
+      <select id="source-kind">
+        <option value="auto">Automatic (SmartRow, then S4, then FTMS rower)</option>
+        <option value="smartrow">SmartRow</option>
+        <option value="s4">WaterRower S4 (USB)</option>
+        <option value="ftms">FTMS rower (e.g. ComModule)</option>
+      </select>
+    </label>
+    <button type="button" id="forget">Look for another rower</button>
+  </fieldset>
+
+  <fieldset>
+    <legend>Apps and watches</legend>
+    <label>Name the apps see <input type="text" id="name" maxlength="20"></label>
+    <label><input type="checkbox" id="ftms"> Rowing apps: Zwift, Kinomap, EXR, CityRow <span class="muted">(Bluetooth FTMS rower)</span></label>
+    <label><input type="checkbox" id="pm5"> Concept2 apps: ErgData, ErgZone <span class="muted">(Bluetooth PM5)</span></label>
+    <label><input type="checkbox" id="heart_rate_sensor"> Your heart rate for apps that take it only from a sensor, such as CityRow <span class="muted">(Bluetooth heart rate sensor, "<span id="hr-name">Oarlink HR</span>")</span></label>
+    <label><input type="checkbox" id="ant"> Garmin and other watches <span class="muted">(ANT+, needs the USB stick)</span></label>
+    <label><input type="checkbox" id="smartrow_copy"> The SmartRow app beside Oarlink <span class="muted">(a copy of the pulley)</span></label>
+    <label><input type="checkbox" id="seat_pod_copy"> The Quiske app beside Oarlink <span class="muted">(a copy of the seat pod, when the coach uses the pod; pick "Quiske Oarlink" in the app)</span></label>
+    <p class="muted">Your rowing as a bike: one device, "<span id="bike-name">Oarlink Bike</span>", that offers what you turn on here.</p>
+    <label><input type="checkbox" id="ftms-bike"> Bike apps, such as Zwift as a cyclist <span class="muted">(Bluetooth FTMS bike)</span></label>
+    <label><input type="checkbox" id="cps"> Watches without rowing: power as a bike <span class="muted">(Bluetooth cycling power, CPS)</span></label>
+    <label><input type="checkbox" id="csc"> Watches without rowing: cadence and speed <span class="muted">(Bluetooth CSC)</span></label>
+    <label data-show="cps csc">Wheel size for CPS and CSC, in mm (set the watch to the same) <input type="number" id="wheel-mm" min="500" max="3000"></label>
+    <label>Without a Bluetooth dongle, offer only
+      <select id="one-radio-profile">
+        <option value="ftms">FTMS</option>
+        <option value="pm5">PM5</option>
+        <option value="bike">The bike</option>
+      </select>
+    </label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Heart rate and room</legend>
+    <label><input type="checkbox" id="ant-strap"> Heart rate from an ANT+ strap</label>
+    <label><input type="checkbox" id="ble-strap"> Heart rate from a Bluetooth strap (with beat-to-beat intervals for HRV)</label>
+    <label><input type="checkbox" id="ble-beside-ant"> Keep the Bluetooth strap connected while the ANT+ strap gives the heart rate <span class="muted">(for HRV; it takes a connection on the Pi's own radio, which the rower and the seat pod use too)</span></label>
+    <label><input type="checkbox" id="temperature-ant"> Room temperature from an ANT+ sensor beside the rower (such as a Garmin Tempe)</label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Coach</legend>
+    <label><input type="checkbox" id="coach-on"> Interval coach (needs a SmartRow's force curve)</label>
+    <div data-show="coach-on">
+      <label>Coach cues
+        <select id="coach-sensitivity">
+          <option value="low">Fewer</option>
+          <option value="normal">Normal</option>
+          <option value="high">More</option>
+        </select>
+      </label>
+      <label>Rowing FTP in W (0: from intervals.icu, or none) <input type="number" id="coach-ftp" min="0" max="1000"></label>
+      <label>W' in J (0: from intervals.icu, or none) <input type="number" id="coach-w-prime" min="0" max="100000"></label>
+      <label>Maximum heart rate (0: from intervals.icu, or none) <input type="number" id="coach-max-hr" min="0" max="230"></label>
+      <label>Heart-rate zones: each zone's top in bpm, such as 125,140,155,170,185 (empty: from intervals.icu, else from the maximum heart rate)
+        <input type="text" id="coach-hr-zones" autocomplete="off" inputmode="numeric"></label>
+      <p class="hint" id="coach-numbers"></p>
+      <label>Workouts folder (FIT files put here are followed; empty: off) <input type="text" id="coach-workouts"></label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Sensors on the rower</legend>
+    <label>Seat sensor
+      <select id="coach-seat-kind">
+        <option value="auto">A lidar (TF-Luna), found by itself</option>
+        <option value="pod">A Quiske pod on the seat (close the Quiske app)</option>
+        <option value="port">A lidar on a given port</option>
+        <option value="off">None</option>
+      </select>
+    </label>
+    <label data-show-value="coach-seat-kind=port">Port of the lidar <input type="text" id="coach-seat" placeholder="/dev/ttyUSB0" autocomplete="off"></label>
+    <label data-hide-value="coach-seat-kind=off">Technique targets (with the seat sensor)
+      <select id="coach-technique">
+        <option value="easy">Easy</option>
+        <option value="moderate">Moderate</option>
+        <option value="challenging">Challenging</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="handle-on"> A phone on the handle may send its motion (the dashboard's menu: Phone on handle)</label>
+    <label data-show="handle-on">phyphox app on that phone (off; auto: look for it on the network; or its address)
+      <input type="text" id="handle-phyphox" autocomplete="off"></label>
+  </fieldset>
+
+  <fieldset id="uploads">
+    <legend>Sessions and uploads</legend>
+    <label><input type="checkbox" id="save-sessions"> Save sessions</label>
+    <div class="links">
+      <p>intervals.icu: <b id="ln-intervals">–</b> <button type="button" class="forget" data-service="intervals" hidden>Unlink</button></p>
+      <details class="linkform"><summary>Link intervals.icu</summary>
+        <p class="hint">intervals.icu: Settings, Developer settings, API key.</p>
+        <label>API key <input type="password" id="k-intervals" autocomplete="off"></label>
+        <button type="button" id="b-intervals">Link</button></details>
+      <p>Strava: <b id="ln-strava">–</b> <button type="button" class="forget" data-service="strava" hidden>Unlink</button></p>
+      <details class="linkform"><summary>Link Strava</summary>
+        <p class="hint">Make your own API application at strava.com/settings/api, with "Authorization Callback
+          Domain" <b class="cb-domain"></b>. Then its Client ID and Client Secret:</p>
+        <label>Client ID <input type="text" id="k-strava-id" inputmode="numeric" autocomplete="off"></label>
+        <label>Client Secret <input type="password" id="k-strava-secret" autocomplete="off"></label>
+        <button type="button" id="b-strava">Link Strava</button></details>
+    </div>
+    <label><input type="checkbox" id="intervals"> Upload to intervals.icu</label>
+    <label data-show="intervals">Send to intervals.icu as
+      <select id="intervals-mode">
+        <option value="activity">An activity (the FIT file)</option>
+        <option value="note">A note in the calendar (when the row comes there from Strava)</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="strava"> Upload to Strava</label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Claude's report</legend>
+    <label><input type="checkbox" id="claude-on"> Claude's report on each session (AI; sends the session's
+      totals and the coach's analysis, heart rate included, to Anthropic) <span class="hint" id="claude-key"></span></label>
+    <p class="warn" id="claude-problem" hidden></p>
+    <p>Key: <b id="ln-claude">–</b> <button type="button" class="forget" data-service="claude" hidden>Remove</button></p>
+    <details class="linkform"><summary>Enter Claude's key</summary>
+      <p class="hint">console.anthropic.com, API keys. About 2 cents a session.</p>
+      <label>API key <input type="password" id="k-claude" autocomplete="off"></label>
+      <button type="button" id="b-claude">Check and save</button></details>
+    <div data-show="claude-on">
+      <label>Claude model (cost per session, roughly)
+        <select id="claude-model">
+          <option value="claude-opus-5-5">Claude Opus 5.5 (a few cents)</option>
+          <option value="claude-sonnet-5-5">Claude Sonnet 5.5 (about half)</option>
+          <option value="claude-haiku-5-5">Claude Haiku 5.5 (a fraction of a cent)</option>
+        </select>
+      </label>
+      <label>How much Claude thinks (and costs)
+        <select id="claude-effort">
+          <option value="low">Low</option>
+          <option value="medium">Medium</option>
+          <option value="high">High</option>
+        </select>
+      </label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Home Assistant</legend>
+    <label><input type="checkbox" id="mqtt"> Publish to an MQTT broker</label>
+    <div data-show="mqtt">
+      <label>MQTT broker <input type="text" id="mqtt-broker"></label>
+      <label>Port <input type="number" id="mqtt-port" min="1" max="65535"></label>
+      <label><input type="checkbox" id="mqtt-tls"> With TLS</label>
+      <label>User name (password: oarlink --setup-mqtt) <input type="text" id="mqtt-username"></label>
+      <label>Topic <input type="text" id="mqtt-topic"></label>
+    </div>
+  </fieldset>
+
+  <details class="advanced">
+    <summary>Advanced</summary>
+    <label>Only this rower (its address; empty: the first one found) <input type="text" id="rower-address" autocomplete="off"></label>
+    <label>Only this Bluetooth heart rate strap (its address, e.g. A0:9E:1A:12:34:56; empty: the first one heard)
+      <input type="text" id="strap-address" autocomplete="off"></label>
+    <label>Only this Quiske pod as seat sensor (its address, e.g. D8:E2:E9:12:34:56; empty: the first one found)
+      <input type="text" id="seat-pod-address" autocomplete="off"></label>
+    <label>Only this ANT+ heart rate strap (its number; 0: the first one heard)
+      <input type="number" id="ant-strap-number" min="0" max="65535"></label>
+    <label>Only this ANT+ temperature sensor (its number; 0: the first one heard)
+      <input type="number" id="temperature-number" min="0" max="65535"></label>
+    <label>ANT+ number of the rower for watches (0: automatic, a number that stays the same on this Pi)
+      <input type="number" id="ant-device-number" min="0" max="65535"></label>
+  </details>
+
+  <div class="actions">
+    <button type="submit" class="primary">Save and restart</button>
+    <button type="button" id="logout">Log out</button>
+    <a class="btn" href="/setup">Step by step</a>
+  </div>
+</form>
+<!-- Away from "Save and restart" (20 Dec 2026: the two buttons sat close together) -->
+<section id="pi-actions" hidden>
+  <h2>Oarlink and the Pi</h2>
+  <button type="button" id="restart">Restart Oarlink</button>
+  <p class="muted">Shut down the Pi before you take its power off.</p>
+  <button type="button" id="shutdown" class="danger">Shut down the Pi</button>
+</section>
+<script src="/settings.js"></script>
+</body>
+</html>

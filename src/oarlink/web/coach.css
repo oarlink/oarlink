@@ -1,0 +1,278 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+Ported from SmartRowBridge's smartrow_bridge/web/index.html (GPL-3.0, commit 7053228): split into
+coach.html, coach.css and coach.js (Oarlink's page allows no inline script), without the Peloton
+classes view, with Oarlink's wording, and a Settings button to Oarlink's settings page. */
+
+/* Same palette as the Display HAT Mini screens (smartrow_bridge/display/screens.py). */
+:root {
+  --bg: #000; --fg: #f0f0f0; --dim: #878787; --faint: #464646; --tile: #1a1a1a;
+  --green: #46cd5f; --amber: #f5af2d; --red: #eb4b41; --gap: #d7d7d7;
+  --pad: clamp(8px, 1.6vmin, 18px);
+  --big: clamp(40px, 13vmin, 150px);
+  --mid: clamp(28px, 8vmin, 96px);
+  --label: clamp(12px, 2.2vmin, 18px);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+  font-family: "DejaVu Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-user-select: none; user-select: none; }
+body { display: flex; flex-direction: column; padding: var(--pad);
+  padding-top: max(var(--pad), env(safe-area-inset-top)); padding-bottom: max(var(--pad), env(safe-area-inset-bottom));
+  padding-left: max(var(--pad), env(safe-area-inset-left)); padding-right: max(var(--pad), env(safe-area-inset-right));
+  gap: var(--pad); }
+button, a.btn { font: inherit; color: var(--fg); background: var(--tile); border: 1px solid var(--faint);
+  border-radius: 10px; padding: 6px 12px; cursor: pointer; }
+button:active, a.btn:active { background: var(--faint); }
+
+header { display: flex; align-items: center; gap: 10px; font-size: var(--label); color: var(--dim); flex-wrap: nowrap;
+         min-height: 2.6em; }
+header > button { flex: none; }
+#batteries { margin: 4px 0 0; padding: 6px 12px; border-radius: 6px; background: var(--amber); color: #000;
+  font-size: var(--label); font-weight: 600; }
+#problems { margin: 4px 0 0; padding: 8px 12px; border-radius: 6px; background: var(--red); color: #fff;
+  font-size: var(--label); font-weight: 600; }
+header .dot { width: .8em; height: .8em; border-radius: 50%; background: var(--faint); flex: none; }
+header .dot.ok { background: var(--green); } header .dot.warn { background: var(--amber); }
+header .dot.bad { background: var(--red); }
+header #where { flex: 1 1 0; min-width: 6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Discard sits at the far end, apart from Done, so a tap meant for one can't land on the other */
+#menu { position: fixed; z-index: 20; right: max(10px, env(safe-area-inset-right)); top: 3.4em;
+        display: flex; flex-direction: column; gap: 8px; min-width: 14em; padding: 10px;
+        background: var(--bg); border: 1px solid var(--faint); border-radius: 14px;
+        box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6); }
+#menu[hidden] { display: none; }
+#menu > * { text-align: left; }
+#menu #discardBtn { margin-top: 10px; border-color: var(--red); color: var(--red); }
+header #awake { color: var(--dim); white-space: nowrap; }
+
+/* minmax(0, ...) and min(..., 100%): columns and grids may shrink to a phone's width (after SmartRowBridge e5cf63b) */
+#layout { flex: 1; display: grid; gap: var(--pad); min-height: 0; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) and (min-aspect-ratio: 4/3) {
+  #layout.with-history { grid-template-columns: minmax(0, 1fr) clamp(240px, 26vw, 360px); }
+}
+main { display: flex; flex-direction: column; gap: var(--pad); min-height: 0; min-width: 0; }
+section { display: none; flex: 1; flex-direction: column; gap: var(--pad); min-height: 0; min-width: 0; }
+section canvas { max-width: 100%; }  /* a drawn card or chart never widens the page past the screen */
+section.on { display: flex; }
+
+.tile { background: var(--tile); border-radius: 12px; padding: var(--pad); min-width: 0; }
+.label { font-size: var(--label); color: var(--dim); letter-spacing: .04em; }
+.value { font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.05; }
+
+/* Rowing */
+.grid4 { flex: 1; display: grid; gap: var(--pad); grid-template-columns: 1fr 1fr; }
+.grid4 .tile { display: flex; flex-direction: column; justify-content: space-between; }
+.grid4 .value { font-size: var(--big); text-align: center; flex: 1; display: flex;
+  align-items: center; justify-content: center; }
+.grid4 .value.idle { color: var(--faint); }
+.footer { text-align: center; font-size: calc(var(--label) * 1.2); }
+/* With the coach: three compact numbers and each stroke's force curve over the steady shape. */
+#rowing.coached .grid4 { flex: none; grid-template-columns: repeat(4, 1fr); }
+#rowing.coached .grid4 .value { font-size: clamp(28px, 9vmin, 100px); }
+/* As the SmartRow app: each number over its label, in lighter type. */
+#rowing.coached .grid4 .tile { flex-direction: column-reverse; align-items: center; }
+#rowing.coached .grid4 .value { font-weight: 400; }
+.metrics3 { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; }
+.metrics3 .value { font-weight: 400; font-size: clamp(36px, 11vmin, 124px); }
+/* The power and heart-rate zone bars, as on Peloton's screens: equal segments, filled up to where you
+   are; under the power bar, the bottom of each zone at its border. */
+.bandbar { flex: none; margin: 10px 6px; }
+.zsegs { display: flex; gap: 4px; height: 12px; }
+.zseg { flex: 1; background: #2e2e2e; border-radius: 6px; overflow: hidden; }
+.zseg > div { height: 100%; border-radius: 6px; }
+.znums { position: relative; height: 1.5em; margin-top: 4px; color: var(--dim);
+  font-size: clamp(13px, 2.4vmin, 20px); font-variant-numeric: tabular-nums; }
+.znums span { position: absolute; transform: translateX(-50%); }
+.zhead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px;
+  font-size: clamp(13px, 2.4vmin, 20px); }
+.zhead b { font-size: 1.6em; }
+.zhead .dimmed { color: var(--dim); }
+#rCurveTile { flex: 1; min-height: 120px; }
+#rRhythm { flex: none; width: 100%; height: clamp(20px, 4.5vmin, 40px); display: block; }
+/* The seat's technique (technique.py): five small tiles, coloured by grade */
+.tech { flex: none; display: flex; gap: 4px; margin: 4px 0; }
+.tech div { flex: 1; background: var(--tile); border-radius: 8px; padding: 2px 4px; text-align: center;
+  font-size: clamp(10px, 2.2vmin, 18px); color: var(--dim); border-bottom: 3px solid var(--faint); }
+.tech b { display: block; color: var(--fg); font-size: clamp(14px, 3.2vmin, 28px); }
+.tech .good { border-bottom-color: var(--green); }
+.tech .near { border-bottom-color: var(--amber); }
+.tech .off { border-bottom-color: var(--red); }
+.apptargets { flex: none; color: var(--dim); text-align: center; font-size: clamp(11px, 2.4vmin, 20px); margin: 2px 0; }
+.footer.idle { color: var(--dim); }
+
+/* Interval */
+.clockrow { display: flex; justify-content: space-between; align-items: baseline; gap: var(--pad); }
+.clockrow .value, .clockrow .watts { font-size: clamp(36px, 11vmin, 124px); }  /* time and power alike */
+/* The summary's small force-against-steady blocks (as on the Pi's screen). */
+.trio { position: relative; }
+.trio .row { position: absolute; left: 0; right: 0; }
+.trio .blk { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
+.cue { border-radius: 10px; padding: calc(var(--pad) * 0.35); text-align: center; font-weight: 700;  /* slim: more room for the curve */
+  font-size: clamp(18px, 4.2vmin, 44px); color: var(--bg); }
+.cue.none { background: var(--tile); color: var(--dim); }
+.curve { flex: 1; min-height: 90px; position: relative; padding: 0; }
+.curve canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* The live force curve is the main picture: on short panes the clock shrinks instead. */
+.clen { position: absolute; left: 14px; top: 8px; font-size: var(--label); color: var(--dim); }
+.clen .t { color: var(--fg); margin-right: 0.7em; }  /* the session time: first in every curve heading */
+/* Short panes (a split screen's lower half): the coach keeps all the height, no session list. */
+@media (max-height: 520px) { #layout.with-history aside { display: none !important; } }
+
+/* Summary */
+.sumhead { display: flex; justify-content: space-between; align-items: center; gap: var(--pad); }
+.sumhead .value { font-size: var(--mid); }
+.tiles3 { display: grid; gap: var(--pad); grid-template-columns: repeat(3, 1fr); }
+.tiles3 .value { font-size: clamp(22px, 6vmin, 64px); text-align: center; margin-top: 6px; }
+.mini { height: 6px; background: var(--faint); position: relative; margin-top: 8px; border-radius: 3px; }
+.cue.drift { color: var(--amber); font-size: clamp(18px, 4.5vmin, 44px); font-weight: 600; }
+.note { text-align: right; font-size: var(--label); color: var(--dim); }
+/* A planned workout being followed: the step, its target, your watts against it, time left, what's next. */
+[hidden] { display: none !important; }  /* a display rule (flex, grid) must not override hidden */
+.wk { display: flex; align-items: center; gap: var(--pad); background: var(--tile); border-radius: 12px;
+      padding: 8px 14px; font-size: calc(var(--label) * 1.25); flex-wrap: wrap; position: relative; overflow: hidden; }
+.wk .big { font-size: clamp(22px, 6vmin, 56px); font-weight: 700; }
+.dec { font-size: 0.55em; vertical-align: 0.6em; margin-left: 0.04em; }  /* a rate's tenth, smaller and raised (as SmartRow) */
+.wk .on { color: var(--green); } .wk .off { color: var(--amber); }
+.wk .dimmed { color: var(--dim); }
+.wk .bar { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--dim); }
+.wk.note-only { justify-content: center; color: var(--green); font-weight: 700; }
+.note.warn { color: var(--amber); font-weight: 700; }
+
+/* Messages */
+.message { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center;
+  text-align: center; gap: 10px; }
+.message .value { font-size: var(--mid); }
+.message .label { font-size: calc(var(--label) * 1.2); }
+
+/* Session list */
+aside { display: none; flex-direction: column; gap: 6px; min-height: 0; overflow: auto; }
+#layout.with-history aside { display: flex; }
+@media not all and (min-width: 900px) and (min-aspect-ratio: 4/3) {
+  #layout.with-history aside { max-height: 30vh; }
+  #layout.with-history.busy aside { display: none; } /* narrow screen during an interval: just the coach */
+}
+aside .row { display: grid; grid-template-columns: 2.2em 1fr auto; gap: 8px; align-items: center;
+  background: var(--tile); border-radius: 10px; padding: 8px 10px; font-size: var(--label); }
+aside .row .n { color: var(--dim); font-weight: 700; }
+aside .row .pct { font-weight: 700; font-variant-numeric: tabular-nums; }
+aside .row .sub { color: var(--dim); font-size: .85em; }
+
+/* Saved session summary */
+#session { overflow-y: auto; -webkit-user-select: text; user-select: text; }
+#layout.reviewing aside { display: none !important; }
+#layout.reviewing { grid-template-columns: minmax(0, 1fr) !important; }  /* a saved session: the whole width */
+.sessbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.sessbar select { flex: 1 1 12em; min-width: min(12em, 100%); max-width: 100%; font: inherit; font-size: var(--label); color: var(--fg);
+  background: var(--tile); border: 1px solid var(--faint); border-radius: 10px; padding: 6px 8px; }
+.sesstitle { font-size: clamp(20px, 4.5vmin, 40px); font-weight: 700; }
+.sesssub { color: var(--dim); font-size: var(--label); margin-top: 2px; }
+.stats { display: grid; gap: var(--pad); grid-template-columns: repeat(auto-fit, minmax(min(9em, 100%), 1fr)); }
+.stats .value { font-size: clamp(20px, 3.6vmin, 40px); margin-top: 4px; white-space: nowrap; }
+.stats .sub { color: var(--dim); font-size: var(--label); margin-top: 2px; }
+.findings { margin: 0; padding-left: 1.2em; font-size: clamp(14px, 2.6vmin, 22px); line-height: 1.4; }
+.findings li { margin: 4px 0; }
+.cards { display: grid; gap: var(--pad); grid-template-columns: repeat(auto-fill, minmax(min(17em, 100%), 1fr)); }
+.card { display: flex; flex-direction: column; gap: 6px; }
+.card .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.card .name { font-weight: 700; font-size: clamp(15px, 2.4vmin, 22px); white-space: nowrap; }
+.card .pct { font-weight: 700; font-size: clamp(14px, 2.4vmin, 22px); font-variant-numeric: tabular-nums; }  /* labelled, no bigger than the time and watts beside it */
+.card canvas { width: 100%; height: 90px; }
+.card .sub { color: var(--dim); font-size: var(--label); }
+.card .flag { color: var(--amber); font-weight: 700; font-size: var(--label); }
+.hint { color: var(--dim); font-size: var(--label); }
+button.accent { border-color: var(--green); color: var(--green); }
+#progress { overflow-y: auto; }
+#photos { overflow-y: auto; }
+.photos { display: grid; gap: var(--pad); grid-template-columns: repeat(auto-fill, minmax(min(16em, 100%), 1fr)); }
+.photos img { width: 100%; border-radius: 12px; display: block; -webkit-touch-callout: default; }
+/* Bests so far (session_views.overall_bests; after SmartRowBridge 2ae3c23) */
+.bests { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: 8px; margin-top: 8px; }
+.bests > div { background: var(--tile); border-radius: 10px; padding: 8px 10px; }
+.bests .k { color: var(--dim); font-size: calc(var(--label) * .85); letter-spacing: .04em; }
+.bests .v { font-size: calc(var(--label) * 1.9); font-weight: 700; }
+.bests .w { color: var(--dim); font-size: calc(var(--label) * .85); }
+.newbest { color: var(--green); font-weight: 700; }
+.charts { display: grid; gap: var(--pad); grid-template-columns: repeat(auto-fit, minmax(min(20em, 100%), 1fr)); }
+.chart canvas { width: 100%; height: 190px; display: block; }
+.chart .legend { color: var(--dim); font-size: var(--label); margin-top: 4px; }
+.chart .legend b { font-weight: 700; }
+.plist .row { display: grid; grid-template-columns: 1fr auto auto auto; gap: 12px; align-items: baseline;
+  padding: 10px 4px; border-bottom: 1px solid var(--faint); cursor: pointer; font-size: clamp(14px, 2.4vmin, 20px); }
+.plist .row:last-child { border-bottom: none; }
+.plist .row .d { color: var(--dim); font-size: var(--label); }
+
+@media (pointer: coarse) { select, input, .dd summary { font-size: max(16px, var(--label)) !important; } }  /* iOS zooms in on smaller */
+/* A planned workout's countdown to its next step (display/screens.py countdown): over the whole page. */
+#cd { position: fixed; inset: 0; pointer-events: none; z-index: 50; display: none; }
+#cd.count { display: block; background: rgba(0, 0, 0, 0.6); }
+#cd.go { display: block; }
+#cd.soon { display: block; inset: auto 0 0 0; }
+#cd .digit { position: absolute; inset: 0 0 17vh 0; display: flex; align-items: center; justify-content: center;
+  font-size: min(75vh, 90vw); font-weight: 800; line-height: 1; opacity: 0.85; -webkit-text-stroke: 0.6vmin #000; }
+#cd .band { position: absolute; left: 0; right: 0; bottom: 0; height: 17vh; display: flex; align-items: center;
+  justify-content: center; font-size: min(9vh, 6vw); font-weight: 800; background: #000; }
+#cd.soon .band { position: static; height: auto; padding: 1.2vh 0; font-size: min(5vh, 4.5vw); color: #000; }
+#cd.go { display: flex; flex-direction: column; align-items: center; justify-content: center; color: #000; }
+#cd.go .go { font-size: min(45vh, 40vw); font-weight: 800; line-height: 1; }
+#cd.go .what { font-size: min(14vh, 11vw); font-weight: 800; }
+#pipVideo { position: fixed; width: 2px; height: 2px; opacity: 0; pointer-events: none; bottom: 0; right: 0; }
+a.btn { text-decoration: none; display: inline-block; }
+#note { color: var(--amber); }
+#drillBtn.on { border-color: var(--amber); color: var(--amber); }
+
+/* The phone on the handle: its QR code */
+#handleDlg { background: #111; color: #eee; border: 1px solid #333; border-radius: 16px; max-width: min(26em, 92vw);
+             position: fixed; inset: 0; margin: auto; height: fit-content; max-height: 92vh; overflow: auto; }
+#handleDlg::backdrop { background: rgba(0, 0, 0, 0.7); }
+#handleDlg h2 { margin-top: 0; }
+#handleDlg img { display: block; margin: 8px auto; background: #fff; border-radius: 8px; }
+#handleDlg .url { text-align: center; word-break: break-all; color: #9ad; }
+
+/* The PIN, asked where it is needed (Done, Drills, Discard) */
+#loginDlg { background: #111; color: #eee; border: 1px solid #333; border-radius: 16px; width: min(24em, 92vw);
+  position: fixed; inset: 0; margin: auto; padding: 1.2em 1.4em; }
+#loginDlg::backdrop { background: rgba(0, 0, 0, 0.7); }
+#loginDlg h2 { margin: 0 0 .3em; }
+#loginDlg input { width: 100%; min-height: 56px; font-size: 1.8rem; letter-spacing: .3em; text-align: center;
+  background: #000; color: #fff; border: 1px solid #555; border-radius: 10px; }
+#loginDlg .warn { color: var(--amber); min-height: 1.2em; }
+.dlgButtons { display: flex; justify-content: space-between; gap: 1em; margin-top: .6em; }
+.dlgButtons button { min-height: 48px; min-width: 7em; font-size: 1.1rem; }
+button.primary { background: #2e7d32; border-color: #2e7d32; color: #fff; font-weight: 700; }
+:focus-visible { outline: 3px solid #5aa5f0; outline-offset: 2px; }
+
+/* The live screen (13 Dec 2026): what you row now, above the four numbers that keep their places */
+.banner { flex: none; display: flex; align-items: baseline; gap: 1em; padding: 6px 14px; background: var(--tile);
+  border-left: 8px solid var(--dim); border-radius: 10px; }
+.banner #rState { font-weight: 700; font-size: clamp(20px, 4.4vmin, 40px); letter-spacing: .03em; }
+.banner .sub { color: var(--dim); font-size: clamp(14px, 2.4vmin, 22px); }
+.tsub { text-align: center; color: var(--dim); font-size: clamp(13px, 2.2vmin, 20px); min-height: 1.2em; font-variant-numeric: tabular-nums; }
+#rowing.coached .grid4 .tile { flex-direction: column; }
+#rowing.coached .grid4 .tile .label { order: 2; }
+#rowing.coached .grid4 .tile .tsub { order: 3; }
+/* The laps (renderHistory): a table, the effort being rowed on top */
+aside .label { margin: 2px 4px 6px; }
+table.laps { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: clamp(13px, 2.1vmin, 19px); }
+table.laps th { color: var(--dim); font-weight: 400; text-align: right; padding: 2px 4px; white-space: nowrap; }
+table.laps td { text-align: right; padding: 7px 4px; border-top: 1px solid #262626; white-space: nowrap; }
+table.laps th:first-child, table.laps td:first-child { text-align: left; }
+table.laps tr.now td { color: var(--amber); }
+table.laps td.n { color: var(--dim); font-weight: 700; }
+/* Zone names in the power bar's segments, where there is room */
+.znames { display: flex; gap: 4px; margin-top: 2px; }
+.znames span { flex: 1; text-align: center; color: var(--dim); font-size: clamp(11px, 1.8vmin, 16px); }
+.znames span.here { font-weight: 700; }
+@media (max-width: 700px) { .znames { display: none; } }
+/* A phone upright: the numbers two by two and bigger, the curve no more than about a third */
+@media (max-width: 600px) and (orientation: portrait) {
+  #rowing.coached .grid4 { grid-template-columns: 1fr 1fr; }
+  #rowing.coached .grid4 .value { font-size: clamp(34px, 13vw, 72px); }
+  #rCurveTile { flex: 0 1 32vh; }
+  .banner { flex-wrap: wrap; gap: 0 .6em; }
+}
+
+/* The session page: over time, and the laps */
+#ssTime { display: block; width: 100%; height: clamp(160px, 30vh, 280px); }
+#ssLaps table.laps td, #ssLaps table.laps th { padding: 6px 8px; }
+table.laps tr.rest td { color: var(--dim); font-size: .9em; }
+table.laps .dim { color: var(--dim); }

@@ -1,0 +1,190 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Oarlink's first-time setup: one question per screen, then the settings are saved (Oarlink restarts)
+// and the uploads can be linked. Everything from the server goes in with textContent.
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+const say = (text, bad = false) => { $("message").textContent = text || ""; $("message").className = bad ? "warn" : ""; };
+
+async function api(path, body) {
+  const options = body === undefined ? { cache: "no-store" } : {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  };
+  const response = await fetch(path, options);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) { const e = new Error(data.error || response.statusText); e.status = response.status; throw e; }
+  return data;
+}
+
+const ORDER = ["s-pin", "s-rower", "s-apps", "s-body", "s-coach", "s-links", "s-done"];
+let steps = ORDER.slice(), at = 0, info = null;
+
+function drawSteps() {
+  $("steps").replaceChildren(...steps.map((id, i) => {
+    const li = document.createElement("li");
+    li.textContent = $(id).dataset.title;
+    if (i === at) li.setAttribute("aria-current", "step");
+    if (i < at) li.className = "done";
+    return li;
+  }));
+}
+
+function go(i) {
+  at = Math.max(0, Math.min(steps.length - 1, i));
+  for (const id of ORDER) $(id).hidden = id !== steps[at];
+  $("back").hidden = at === 0 || steps[at] === "s-links" || steps[at] === "s-done";
+  const id = steps[at];
+  $("next").textContent = id === "s-pin" ? (info && info.pin_set ? "Log in" : "Choose this PIN")
+    : id === "s-coach" ? "Save these settings" : id === "s-links" ? "Next" : id === "s-done" ? "Start rowing" : "Next";
+  say("");
+  drawSteps();
+  const first = $(id).querySelector("input");
+  if (first && id === "s-pin") first.focus();
+  window.scrollTo(0, 0);
+}
+
+function fill(s) {
+  const pick = (name, value) => { const el = document.querySelector(`input[name=${name}][value=${value}]`); if (el) el.checked = true; };
+  pick("rower", s.source.kind);
+  $("w-ftms").checked = s.outputs.ftms;
+  $("w-pm5").checked = s.outputs.pm5;
+  $("w-ant").checked = s.outputs.ant;
+  $("w-copy").checked = s.outputs.smartrow_copy;
+  $("w-bike").checked = s.outputs.cps || s.outputs.csc || s.outputs.ftms_bike;
+  const hr = s.heart_rate;
+  pick("strap", hr.ant_strap && hr.ble_strap ? "both" : hr.ble_strap ? "ble" : hr.ant_strap ? "ant" : "none");
+  $("w-temp").checked = s.temperature.ant;
+  $("w-coach").checked = s.coach.enabled;
+  $("w-ftp").value = s.coach.ftp_w || "";
+  $("w-maxhr").value = s.coach.max_hr || "";
+  copyRow();
+}
+
+function copyRow() {  // the SmartRow app's copy only means something with a SmartRow
+  const kind = (document.querySelector("input[name=rower]:checked") || {}).value;
+  $("w-copy-row").hidden = kind === "s4" || kind === "ftms";
+}
+for (const el of document.querySelectorAll("input[name=rower]")) el.addEventListener("change", copyRow);
+
+function changes() {
+  const kind = (document.querySelector("input[name=rower]:checked") || {}).value || "auto";
+  const strap = (document.querySelector("input[name=strap]:checked") || {}).value || "both";
+  const bike = $("w-bike").checked;
+  const number = (id, max) => { const v = parseInt($(id).value, 10); return v > 0 && v <= max ? v : 0; };
+  return {
+    source: { kind },
+    outputs: {
+      ftms: $("w-ftms").checked, pm5: $("w-pm5").checked, ant: $("w-ant").checked,
+      smartrow_copy: $("w-copy").checked && !$("w-copy-row").hidden, cps: bike, csc: bike, ftms_bike: bike,
+    },
+    heart_rate: { ant_strap: strap === "both" || strap === "ant", ble_strap: strap === "both" || strap === "ble" },
+    temperature: { ant: $("w-temp").checked },
+    coach: { enabled: $("w-coach").checked, ftp_w: number("w-ftp", 1000), max_hr: number("w-maxhr", 230) },
+    sessions: { save: true },
+  };
+}
+
+async function backUp() {  // Oarlink restarts after saving: wait until it answers again
+  say("Oarlink restarts…");
+  await new Promise((r) => setTimeout(r, 2000));
+  for (let i = 0; i < 60; i++) {
+    try { info = await api("/api/settings"); say(""); return true; } catch (e) { /* not yet */ }
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  say("Oarlink does not answer. Check that the Pi is on, then reload this page.", true);
+  return false;
+}
+
+function drawLinks() {
+  const l = (info && info.links) || {};
+  const state = (id, link, name) => { $(id).textContent = link && link.linked ? `linked${name ? ` as ${name}` : ""}` : ""; };
+  state("st-intervals", l.intervals, l.intervals && l.intervals.name);
+  state("st-strava", l.strava, l.strava && l.strava.name);
+  state("st-claude", l.claude);
+  $("cb-domain").textContent = location.hostname;
+}
+
+async function link(button, path, body, done) {
+  button.disabled = true;
+  say("Checking…");
+  try {
+    const r = await api(path, body);
+    if (done) done(r);
+    if (r.restarting && await backUp()) drawLinks();
+    say(r.name ? `Linked as ${r.name}.` : "Linked.");
+  } catch (e) {
+    say(e.status === 401 ? "Log in first (step 1)." : e.message, true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+$("b-intervals").addEventListener("click", () =>
+  link($("b-intervals"), "/api/link/intervals", { api_key: $("k-intervals").value }, () => { $("k-intervals").value = ""; }));
+$("b-claude").addEventListener("click", () =>
+  link($("b-claude"), "/api/link/claude", { api_key: $("k-claude").value }, () => { $("k-claude").value = ""; }));
+$("b-strava").addEventListener("click", async () => {
+  try {
+    const r = await api("/api/link/strava", { client_id: $("k-strava-id").value, client_secret: $("k-strava-secret").value });
+    location.href = r.url;  // to Strava; it sends the browser back to the Settings page
+  } catch (e) { say(e.message, true); }
+});
+
+async function next() {
+  const id = steps[at];
+  const button = $("next");
+  button.disabled = true;
+  try {
+    if (id === "s-pin") {
+      const pin = $("pin1").value;
+      if (info.pin_set) {
+        await api("/api/login", { pin });
+      } else {
+        if (!/^\d{6,12}$/.test(pin)) return say("A PIN is 6 to 12 digits.", true);
+        if (pin !== $("pin2").value) return say("The two PINs differ.", true);
+        await api("/api/setup/pin", { pin });
+      }
+      $("pin1").value = $("pin2").value = "";
+      info = await api("/api/settings");
+      fill(info.settings);
+      steps = ORDER.filter((s) => s !== "s-pin");  // logged in now: no way back to the PIN
+      return go(0);
+    } else if (id === "s-coach") {
+      await api("/api/settings", changes());
+      if (!(await backUp())) return;
+      drawLinks();
+    } else if (id === "s-done") {
+      location.href = "/";
+      return;
+    }
+    go(at + 1);
+  } catch (e) {
+    say(e.status === 401 && id !== "s-pin" ? "Log in first (step 1)." : e.message, true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+$("next").addEventListener("click", next);
+$("back").addEventListener("click", () => go(at - 1));
+for (const id of ["pin1", "pin2"]) $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") next(); });
+
+(async () => {
+  try {
+    info = await api("/api/settings");
+  } catch (e) {
+    say("Oarlink does not answer. Check that the Pi is on, then reload this page.", true);
+    return;
+  }
+  if (info.logged_in) {
+    steps = ORDER.filter((id) => id !== "s-pin");
+    fill(info.settings);
+  } else if (info.pin_set) {
+    $("pin-title").textContent = "Log in";
+    $("pin-why").textContent = "Your PIN, to change the settings. This tablet stays logged in.";
+    $("pin2-label").hidden = true;
+    $("pin1").autocomplete = "current-password";
+  }
+  drawLinks();
+  go(0);
+})();

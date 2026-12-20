@@ -1,0 +1,178 @@
+import asyncio
+import contextlib
+from types import SimpleNamespace
+from typing import ClassVar
+
+import pytest
+
+pytest.importorskip("bleak")
+
+from oarlink.metrics import Capabilities
+from oarlink.sources.auto import AutoSource
+from oarlink.sources.scan import ScanHub
+
+FTMS = "00001826-0000-1000-8000-00805f9b34fb"
+SMARTROW = "00001234-0000-1000-8000-00805f9b34fb"
+
+
+class FakeScanner:
+    last = None
+
+    def __init__(self, callback, bluez):
+        assert "adapter" in bluez  # bleak 3: the adapter in the bluez argument
+        self.callback = callback
+        FakeScanner.last = self
+
+    async def start(self): ...
+    async def stop(self): ...
+
+
+def adv(*uuids, sd=None):
+    return SimpleNamespace(service_uuids=list(uuids), service_data=sd or {}, local_name=None)
+
+
+def dev(address):
+    return SimpleNamespace(address=address, name=None)
+
+
+ROWER_SD = {FTMS: bytes.fromhex("011000")}
+
+
+class Dummy:
+    def __init__(self, kind, address):
+        self.name, self.address, self.kind = kind, address, kind
+        self.capabilities = Capabilities()
+        self.connected = True
+
+    async def run(self, emit):
+        await asyncio.sleep(0)
+
+
+def make(s4=False, hub=True, **kw):
+    async def s4_present():
+        return s4() if callable(s4) else s4
+
+    return AutoSource(
+        factory=Dummy,
+        hub=ScanHub("hci0", scanner_factory=FakeScanner) if hub else None,
+        s4_present=s4_present,
+        poll_s=0.01,
+        **kw,
+    )
+
+
+async def advertise_after(delay, *devices):
+    await asyncio.sleep(delay)
+    for d, a in devices:
+        FakeScanner.last.callback(d, a)
+
+
+def test_s4_when_no_smartrow_shows_up():
+    src = make(s4=True, grace_s=0.05)
+    assert asyncio.run(src.choose()) == ("s4", None)
+
+
+def test_smartrow_wins_over_s4():
+    async def go():
+        src = make(s4=True, grace_s=1.0)
+        task = asyncio.create_task(src.choose())
+        await asyncio.sleep(0.02)
+        FakeScanner.last.callback(dev("SR:01"), adv(SMARTROW))
+        return await task
+
+    assert asyncio.run(go()) == ("smartrow", "SR:01")
+
+
+class Runner(Dummy):
+    """A source that runs until cancelled, and notes that it was stopped."""
+
+    stopped: ClassVar[list[str]] = []
+
+    async def run(self, emit):
+        try:
+            await asyncio.Event().wait()
+        finally:
+            Runner.stopped.append(self.kind)
+
+
+def test_s4_makes_way_for_a_smartrow_until_the_first_stroke():
+    async def go(rowed):
+        Runner.stopped = []
+        src = make(s4=True, grace_s=0.02, may_switch=lambda: not rowed)
+        src.factory = Runner
+        task = asyncio.create_task(src.run(lambda m: None))
+        await asyncio.sleep(0.1)
+        assert src.chosen == ("s4", None)
+        FakeScanner.last.callback(dev("SR:01"), adv(SMARTROW))
+        await asyncio.sleep(0.05)
+        chosen, stopped = src.chosen, list(Runner.stopped)
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+        return chosen, stopped
+
+    assert asyncio.run(go(rowed=False)) == (("smartrow", "SR:01"), ["s4"])
+    # Rowing started on the S4: it stays, and no scanning goes on for a SmartRow.
+    chosen, stopped = asyncio.run(go(rowed=True))
+    assert chosen == ("s4", None) and stopped == []
+
+
+def test_smartrow_is_chosen_and_pinned():
+    async def go():
+        src = make()
+        task = asyncio.create_task(src.run(lambda m: None))
+        await asyncio.sleep(0.02)
+        FakeScanner.last.callback(dev("F9:FA:97:00:00:01"), adv(SMARTROW))
+        await task
+        return src
+
+    src = asyncio.run(go())
+    assert src.chosen == ("smartrow", "F9:FA:97:00:00:01")
+    assert src.inner.address == "F9:FA:97:00:00:01"
+    assert src.name == "smartrow (chosen automatically)"
+
+
+def test_ftms_waits_for_a_smartrow_that_shows_up_too():
+    async def go():
+        src = make(grace_s=1.0)
+        task = asyncio.create_task(src.choose())
+        await asyncio.sleep(0.02)
+        FakeScanner.last.callback(dev("CC:01"), adv(FTMS, sd=ROWER_SD))
+        await asyncio.sleep(0.05)
+        FakeScanner.last.callback(dev("SR:01"), adv(SMARTROW))
+        return await task
+
+    assert asyncio.run(go()) == ("smartrow", "SR:01")
+
+
+def test_ftms_alone_after_the_grace_time():
+    async def go():
+        src = make(grace_s=0.1)
+        task = asyncio.create_task(src.choose())
+        await asyncio.sleep(0.02)
+        FakeScanner.last.callback(dev("CC:01"), adv(FTMS, sd=ROWER_SD))
+        FakeScanner.last.callback(dev("BIKE"), adv(FTMS, sd={FTMS: bytes.fromhex("012000")}))
+        return await task
+
+    assert asyncio.run(go()) == ("ftms", "CC:01")
+
+
+def test_own_devices_and_no_radio():
+    async def go():
+        src = make(exclude=lambda: {"F2:C0:57:00:00:10"}, grace_s=0.05)
+        task = asyncio.create_task(src.choose())
+        await asyncio.sleep(0.02)
+        FakeScanner.last.callback(dev("f2:c0:57:00:00:10"), adv(FTMS, sd=ROWER_SD))  # ourselves
+        await asyncio.sleep(0.05)
+        assert not task.done()
+        task.cancel()
+
+    asyncio.run(go())
+    # One radio: only the S4 can be chosen.
+    calls = []
+
+    def s4():
+        calls.append(1)
+        return len(calls) > 2
+
+    assert asyncio.run(make(s4=s4, hub=False).choose()) == ("s4", None)

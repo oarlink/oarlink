@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/logo.svg" alt="Oarlink logo" width="160"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/oarlink/oarlink/main/docs/logo.svg" alt="Oarlink logo" width="160"></p>
 
 # Oarlink
 
@@ -6,7 +6,7 @@
 
 Website: [oarlink.nl](https://oarlink.nl) · Code: [github.com/oarlink/oarlink](https://github.com/oarlink/oarlink) · Licence: GPL-3.0
 
-> **Status: being tested, not released yet.** Oarlink runs every day on the author's Raspberry Pi 3B with a WaterRower, and each part is tried at the rower with the apps and watches named below. Settings and file formats may still change. The code is not in this repository yet: it follows at the first release. See [Status and help wanted](#status-and-help-wanted).
+> **Status: being tested, not released yet.** Oarlink runs every day on the author's Raspberry Pi 3B with a WaterRower, and each part is tried at the rower with the apps and watches named below. Settings and file formats may still change. Releases on PyPI follow; until then, install from this repository. See [Status and help wanted](#status-and-help-wanted).
 
 ## Contents
 
@@ -137,6 +137,8 @@ Start rowing or just turn the rower on; then, in the app, look for the device be
 | Garmin watch with ANT+ FE-C | the rower in the watch's sensor list (ANT+) | Heart rate goes over ANT+ as well. |
 | Bike apps, bike computers, watches without FTMS or FE-C (Garmin Venu, Vivoactive, Instinct) | **Oarlink Bike** | Off by default: turn on the FTMS bike, Cycling Power (CPS) and/or Speed and Cadence (CSC) in Settings. Speed comes from your pace, cadence is your stroke rate. Set the watch's wheel size to the one in Settings (2096 mm by default). |
 | SmartRow app | the pulley's own name (the copy) | Needs a dongle. The app keeps working while Oarlink reads the pulley. |
+| Apps that take heart rate only from a sensor of their own | **Oarlink HR** | Off by default: turn it on in Settings. Oarlink's heart rate (from any strap) as a Bluetooth heart rate sensor. Most rowing apps don't need it: they read the heart rate from Oarlink or Oarlink Bike. |
+| Garmin watch with a Connect IQ rowing app | in the app: the pulley's copy, or **Oarlink** | Tried with Rower.IQ on a Fenix: pace, stroke rate, distance, work per stroke and force came through; it picks the pulley's copy for the force curve. In Garmin Connect the activity came without its distance (Rower.IQ fills its own fields). |
 | Quiske app | **\<pod's name\> Oarlink** | With the pod as seat sensor and a dongle. The pod takes one app at a time; through the copy, the app's commands reach the pod and its data reach the app untouched, while Oarlink reads along. |
 
 ## Sensors
@@ -146,7 +148,7 @@ Start rowing or just turn the rower on; then, in the app, look for the device be
 - **ANT+ strap**: any number of devices can listen; no limit on connections.
 - **Bluetooth strap**: gives beat-to-beat intervals (HRV) when the strap sends them, such as a Polar H10. The strap needs a free Bluetooth connection: an H10 takes two, so a watch and a phone app already on it leave none for Oarlink.
 - Oarlink takes a Bluetooth strap it used before at any signal, and a new one only close by (-80 dBm or stronger), so it won't pick up a passer-by's watch. A strap named in Settings is the only one it takes.
-- While heart rate comes another way, Oarlink quietly tries the Bluetooth strap every 30 seconds.
+- While an ANT+ strap gives the heart rate, Oarlink leaves the Bluetooth strap alone: the Pi's own radio also carries the rower and the seat pod, and a strap on it as well caused gaps in the rower's data. A setting keeps it connected, for HRV.
 - Heart rate can also come from a Concept2 app (passed on to the PM5) or from the rower's monitor (an S4, or an FTMS rower that sends it).
 
 ### Room temperature
@@ -158,7 +160,7 @@ An ANT+ temperature sensor beside the rower (such as a Garmin Tempe). The temper
 For the coach's stroke timing and technique measures:
 
 - a **TF-Luna lidar** behind the rails, on a USB serial adapter;
-- a **Quiske pod** (an MbientLab MetaWear board) on the seat. Worked out on a recording of a row; not yet tried in a live session.
+- a **Quiske pod** (an MbientLab MetaWear board) on the seat. Tried live: a few metres from the Pi its signal is weak and its data has gaps. The technique measures also need the drive's timing, which a SmartRow without its V3 records does not send; this is being worked on.
 
 ### Phone on the handle
 
@@ -182,8 +184,8 @@ Port 80, on any phone or tablet on the same Wi-Fi. SmartRowBridge's page, ported
 - **Live**: one layout for the whole row. A banner says what you row now (warming up, Easy, interval 2, recovery, or a workout's step with its target); watts, rate, pace and time stay in their places; a table lists the intervals (time, watts, pace, rate, heart rate, shape). Power and heart-rate zones, and with the coach the force curve over your Easy shape, the cue and each effort's summary.
 - **Saved sessions**: the session over time (watts and heart rate, the efforts shaded), intervals and rests as a table, what the coach saw, pictures for Strava.
 - **Progress**: over weeks, with bests so far (fastest 500 m to 5 km, best 1-, 5- and 20-minute power, anywhere inside a row) and a steadiness score for Easy rowing.
-- **Settings** (behind the PIN): every setting, restarting Oarlink and shutting down the Pi.
-- **Alerts**: what needs you (a radio missing, a card full) shows in a red bar until it is solved.
+- **Settings** (behind the PIN): every setting, restarting Oarlink and shutting down the Pi. Under Details, each Bluetooth device per dongle and what it does now: connected, offered, waiting, or no place (each dongle holds about three).
+- **Alerts**: what needs you (a radio missing, a card full, a device with no place on the dongle) shows in a red bar until it is solved.
 
 ## MQTT and Home Assistant
 
@@ -204,6 +206,7 @@ The heart-rate strap, the seat pod and the ANT+ temperature sensor report their 
 | Health check (changes nothing) | `sudo bash deploy/health_check.sh` |
 | Backup of sessions, workouts and settings (no keys, tokens or PIN hash) | `sudo bash deploy/backup.sh` |
 | Update | `git pull && sudo sh deploy/install.sh` |
+| Wi-Fi watchdog (installed with Oarlink, on with `--enable`) | pings the router once a minute and reconnects Wi-Fi after two silent minutes: a Pi can drop off a mesh network without noticing |
 | Hold it off without uninstalling | `sudo touch /etc/oarlink/disabled` |
 | Uninstall (keeps settings) | `sudo sh deploy/install.sh --uninstall` |
 | Uninstall everything | `sudo sh deploy/install.sh --uninstall --purge` |
@@ -317,10 +320,9 @@ src/oarlink/
   uploads.py          intervals.icu and Strava
   sources/            the rowers and sensors
   protocols/          pure encoders and decoders, no radio or USB (FTMS, PM5, cycling, MQTT, SmartRow, S4)
-  outputs/            the apps' radio and each output (FTMS, PM5, bike, CPS/CSC, MQTT, coach, copies)
+  outputs/            the apps' radio and each output (FTMS, PM5, bike, CPS/CSC, heart rate sensor, MQTT, coach, copies)
   web/                the web pages
 deploy/               installer, service, udev and polkit rules, upkeep scripts
-spikes/               experiments on the Pi
 tests/                unit and replay tests
 ```
 
@@ -336,7 +338,7 @@ Oarlink stands on the work of others, ported or rewritten with thanks:
 - [qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift): SmartRow identifiers.
 - Libraries: [Bumble](https://github.com/google/bumble), [bleak](https://github.com/hbldh/bleak), [openant](https://github.com/Tigge/openant), [aiohttp](https://github.com/aio-libs/aiohttp), [segno](https://github.com/heuer/segno), [pyserial](https://github.com/pyserial/pyserial), [anthropic](https://github.com/anthropics/anthropic-sdk-python).
 
-[`NOTICE.md`](NOTICE.md) lists where each part comes from, file by file.
+[`NOTICE.md`](https://github.com/oarlink/oarlink/blob/main/NOTICE.md) lists where each part comes from, file by file.
 
 ## Sources
 
@@ -347,4 +349,4 @@ The coach and Claude's report draw on:
 
 ## Licence
 
-GPL-3.0-only. See [`LICENSE`](LICENSE) and [`NOTICE.md`](NOTICE.md).
+GPL-3.0-only. See [`LICENSE`](https://github.com/oarlink/oarlink/blob/main/LICENSE) and [`NOTICE.md`](https://github.com/oarlink/oarlink/blob/main/NOTICE.md).

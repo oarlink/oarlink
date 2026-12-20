@@ -1,0 +1,8 @@
+# Reconnects Wi-Fi when the router stops answering (wifi_watchdog.sh). Run by the timer.
+[Unit]
+Description=Oarlink Wi-Fi watchdog: reconnect when the router stops answering
+After=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/oarlink-wifi-watchdog

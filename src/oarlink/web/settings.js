@@ -1,0 +1,397 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Oarlink web page. Everything from the server goes in with textContent, never as HTML.
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+const show = (id, text) => { $(id).textContent = text; };
+const say = (text, ok = false) => { show("message", text || ""); $("message").className = ok ? "ok" : ""; };
+// After a restart the banner follows Oarlink until it answers again (20 Dec 2026: it said
+// "Restarting…" once, at the bottom, and never whether Oarlink came back)
+let restartWatch = null;
+function watchRestart(text) { restartWatch = { since: Date.now(), down: false }; say(text || "Saved. Oarlink restarts…"); }
+
+function clock(seconds) {
+  if (seconds == null) return "–";
+  const s = Math.round(seconds);
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  const mm = String(m).padStart(h ? 2 : 1, "0"), ss = String(r).padStart(2, "0");
+  return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
+// The coach's line: the effort being rowed, or between efforts the intensity, the cue, the
+// rhythm and a planned workout's step; the last effort's result.
+// "just now", "12 min ago", "3 h ago", "2 days ago": when a battery was last heard
+function ago(t) {
+  const s = Math.max(0, Date.now() / 1000 - t);
+  if (s < 90) return "just now";
+  if (s < 5400) return `${Math.round(s / 60)} min ago`;
+  if (s < 172800) return `${Math.round(s / 3600)} h ago`;
+  return `${Math.round(s / 86400)} days ago`;
+}
+
+function coachText(c) {
+  if (!c) return "off";
+  if (c.mode === undefined) return `waiting ${c.waiting}`;
+  const parts = [];
+  if (c.live) {
+    parts.push(`I${c.live.index} ${c.intensity}, ${clock(c.live.elapsed_s)}, ${c.live.power_w} W: ${c.cue || "…"}`);
+  } else {
+    parts.push(c.cue ? `${c.intensity || "Easy"}: ${c.cue}` : c.drift || (c.waiting === "back to Easy" ? (c.intensity || "Easy") : c.waiting));
+    if (c.steady_power_w) parts.push(`Easy ${c.steady_power_w} W${c.ftp ? `, FTP ${c.ftp} W` : ""}`);
+    if (c.rhythm) parts.push(`rhythm 1:${c.rhythm.ratio.toFixed(1)}`);
+    if (c.easy_reference) parts.push(`Easy reference: ${c.easy_reference}`);
+  }
+  const w = c.workout;
+  if (w && w.state === "running") {
+    parts.push(`${w.name} step ${w.step}/${w.steps}` + (w.target_w ? ` at ${w.target_w} W` : "") +
+      (w.kind === "time" ? `, ${clock(w.left)} left` : `, ${w.left} m left`));
+  } else if (w) {
+    parts.push(`${w.name}: ${w.state}`);
+  }
+  if (c.last && !c.live) parts.push(`last: I${c.last.index} ${c.last.intensity} ${c.last.power_w} W, finish ${c.last.rating}`);
+  if (c.seat_sensor) parts.push(`seat sensor: ${c.seat_sensor}`);
+  return parts.filter(Boolean).join(" · ");
+}
+
+// What the coach uses now, and where each came from (these settings, intervals.icu, or worked
+// out from the maximum heart rate).
+function numbersText(c) {
+  if (!c) return "";
+  const from = (where) => (where ? ` (${where})` : "");
+  const parts = [
+    c.ftp_w ? `FTP ${c.ftp_w} W${from(c.ftp_from)}` : "no FTP",
+    c.w_prime_j ? `W' ${(c.w_prime_j / 1000).toFixed(1)} kJ${from(c.w_prime_from)}` : "no W'",
+    c.max_hr ? `max heart rate ${c.max_hr}` : "no maximum heart rate",
+    c.hr_zone_tops ? `zones ${c.hr_zone_tops.join("/")} bpm${from(c.hr_zones_from)}` : "no heart-rate zones",
+  ];
+  return `In use: ${parts.join(" · ")}.`;
+}
+
+async function api(path, body) {
+  const options = body === undefined ? {} : {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  };
+  const response = await fetch(path, options);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || response.statusText);
+  return data;
+}
+
+// The Bluetooth devices per dongle: how many places each has and what each device does now
+// (20 Dec 2026: a device without a place showed only in the log)
+const STATE_TEXT = { connected: "", advertising: "offered", "no place": "NO PLACE", waiting: "waiting" };
+function radiosText(devices, places) {
+  const byRadio = {};
+  for (const d of devices) (byRadio[d.radio || "dongle"] = byRadio[d.radio || "dongle"] || []).push(d);
+  return Object.entries(byRadio).map(([radio, list]) => {
+    const apps = list.reduce((n, d) => n + (d.apps || 0), 0);
+    const items = list.map((d) => `${d.name || d.label}: ${d.apps ? `${d.apps} app(s)` : STATE_TEXT[d.state] || d.state || "–"}`);
+    return `Dongle ${radio} (about ${places || 3} places, for apps and for offering devices; ${apps} app(s) now): ${items.join(", ")}`;
+  }).join("; ");
+}
+
+async function refresh() {
+  try {
+    const s = await api("/api/status");
+    const m = s.metrics || {};
+    show("source", `${s.source.name} — ${s.source.connected ? "connected" : "not connected"}`);
+    show("state", m.state || "–");
+    show("distance", m.distance_m != null ? `${Math.round(m.distance_m)} m` : "–");
+    show("elapsed", clock(m.elapsed_s));
+    show("strokes", m.strokes != null ? String(m.strokes) : "–");
+    show("rate", m.stroke_rate_spm != null ? `${m.stroke_rate_spm.toFixed(1)} /min` : "–");
+    show("pace", m.pace_s_per_500m ? clock(m.pace_s_per_500m) : "–");
+    show("power", m.power_w != null ? `${Math.round(m.power_w)} W` : "–");
+    show("batteries", (s.batteries || []).map((b) =>
+      `${b.name} ${b.percent != null ? b.percent + "%" : b.status}${b.level !== "ok" ? ` (${b.level})` : ""}` +
+      (b.time ? `, ${ago(b.time)}` : ""))
+      .join(", ") || "– (none reported yet)");
+    show("hr", m.heart_rate_bpm ? `${m.heart_rate_bpm} bpm (${m.heart_rate_source})` : "–");
+    show("outputs", Object.entries(s.outputs || {}).map(([key, value]) =>
+      value && value.failed ? `${key} (did not start: ${value.failed})`
+      : value && value.connected === false && value.broker  // MQTT (14 Dec 2026 trial: a refusal showed nowhere)
+        ? `${key} (${value.broker}: not connected${value.error ? `, ${value.error}` : ""})`
+      : value && value.devices && key === "ble"
+        ? radiosText(value.devices, value.places)
+      : value && value.devices
+        ? `${key} (${value.devices.map((d) => d.label + (d.apps ? `: ${d.apps} app(s)` : "")).join(", ")})`
+        : key).join(", ") || "–");
+    const rec = (s.outputs || {}).sessions;
+    show("session", !rec ? "not saved" :
+      rec.current ? `${rec.current}: ${rec.strokes} strokes` : rec.last_saved ? `last saved: ${rec.last_saved}` : "–");
+    show("coach", coachText((s.outputs || {}).coach));
+    $("coach-numbers").textContent = numbersText((s.outputs || {}).coach);
+    const ups = Object.entries((rec && rec.uploads) || {})
+      .map(([name, u]) => `${name}: ${u.set_up ? (u.last || "set up") : "not set up"}`);
+    show("uploads", ups.join("; ") || "–");
+    const cl = s.claude;  // only when Claude's reports are on
+    show("claude", !cl ? "off" : cl.problem ? `not written: ${cl.problem}` : cl.last || "no session yet");
+    $("claude-problem").hidden = !(cl && cl.problem);
+    $("claude-problem").textContent = cl && cl.problem ? `The last report was not written: ${cl.problem}.` : "";
+    loggedIn(s.logged_in);
+    if (restartWatch && (restartWatch.down || Date.now() - restartWatch.since > 25000)) {
+      restartWatch = null;
+      say("Oarlink runs again.", true);
+      setTimeout(() => { if (!restartWatch && $("message").className === "ok") say(""); }, 6000);
+    }
+    if (!s.logged_in && pinSet === null) {
+      const a = await api("/api/settings");
+      pinSet = a.pin_set;
+      settingsProblem(a.settings_problem);
+      $("no-pin").hidden = pinSet; $("pin-row").hidden = !pinSet; $("login-button").hidden = !pinSet;
+    }
+  } catch (e) {
+    show("source", "Oarlink does not answer (restarting?)");
+    if (restartWatch) { restartWatch.down = true; say("Oarlink is restarting…"); }
+  }
+}
+
+let formFilled = false, pinSet = null;
+function loggedIn(yes) {
+  $("login").hidden = yes;
+  $("settings").hidden = !yes;
+  $("pi-actions").hidden = !yes;
+  if (yes && !formFilled) fillForm();
+  if (!yes) formFilled = false;
+}
+
+let sessionRunning = false;
+function drawLinks(links) {
+  const l = links || {};
+  const put = (id, link, text) => { $(id).textContent = link && link.linked ? text : "not linked"; };
+  put("ln-intervals", l.intervals, `linked${l.intervals && l.intervals.name ? ` as ${l.intervals.name}` : ""}`);
+  put("ln-strava", l.strava, `linked${l.strava && l.strava.name ? ` as ${l.strava.name}` : ""}`);
+  put("ln-claude", l.claude, "saved");
+  for (const b of document.querySelectorAll("button.forget")) b.hidden = !(l[b.dataset.service] && l[b.dataset.service].linked);
+  for (const el of document.querySelectorAll(".cb-domain")) el.textContent = location.hostname;
+}
+
+// The settings file was damaged at start (settings.py load_or_recover): say so until it is saved again.
+function settingsProblem(text) {
+  $("settings-problem").hidden = !text;
+  $("settings-problem").textContent = text ? `The settings file was damaged (${text}). It is kept as settings.toml.bad; ` +
+    "what could still be read is used below. Check the settings and Save to repair the file." : "";
+}
+
+async function fillForm() {
+  const { settings, claude_key_set: claudeKey, links, session_running: running, settings_problem: problem } = await api("/api/settings");
+  settingsProblem(problem);
+  sessionRunning = running;
+  drawLinks(links);
+  $("source-kind").value = settings.source.kind;
+  $("rower-address").value = settings.source.rower_address;
+  $("ftms").checked = settings.outputs.ftms;
+  $("pm5").checked = settings.outputs.pm5;
+  // cps and csc are part of the bike now (16 December 2026)
+  const profile = settings.outputs.one_radio_profile;
+  $("one-radio-profile").value = profile === "cps" || profile === "csc" ? "bike" : profile;
+  $("bike-name").textContent = `${settings.outputs.name || "Oarlink"} Bike`;
+  $("cps").checked = settings.outputs.cps;
+  $("csc").checked = settings.outputs.csc;
+  $("ftms-bike").checked = settings.outputs.ftms_bike;
+  $("wheel-mm").value = settings.outputs.wheel_mm;
+  $("ant").checked = settings.outputs.ant;
+  $("smartrow_copy").checked = settings.outputs.smartrow_copy;
+  $("heart_rate_sensor").checked = settings.outputs.heart_rate_sensor;
+  $("hr-name").textContent = `${settings.outputs.name || "Oarlink"} HR`;
+  $("seat_pod_copy").checked = settings.outputs.seat_pod_copy;
+  $("name").value = settings.outputs.name;
+  $("ant-strap").checked = settings.heart_rate.ant_strap;
+  $("ble-strap").checked = settings.heart_rate.ble_strap;
+  $("ble-beside-ant").checked = settings.heart_rate.ble_beside_ant;
+  $("save-sessions").checked = settings.sessions.save;
+  $("coach-on").checked = settings.coach.enabled;
+  $("coach-ftp").value = settings.coach.ftp_w;
+  $("coach-sensitivity").value = settings.coach.sensitivity;
+  $("coach-w-prime").value = settings.coach.w_prime_j;
+  $("coach-max-hr").value = settings.coach.max_hr;
+  $("coach-hr-zones").value = settings.coach.hr_zones;
+  $("coach-workouts").value = settings.coach.workouts;
+  const seat = settings.coach.seat_sensor;
+  $("coach-seat-kind").value = seat.startsWith("/dev/") ? "port" : seat;
+  $("coach-seat").value = seat.startsWith("/dev/") ? seat : "";
+  $("seat-pod-address").value = settings.coach.seat_pod_address || "";
+  $("handle-on").checked = settings.handle.enabled;
+  $("handle-phyphox").value = settings.handle.phyphox;
+  $("coach-technique").value = settings.coach.technique_level || "easy";
+  $("claude-on").checked = settings.claude.enabled;
+  $("claude-effort").value = settings.claude.effort;
+  if (![...$("claude-model").options].some((o) => o.value === settings.claude.model)) {
+    $("claude-model").add(new Option(settings.claude.model, settings.claude.model));  // set in the file
+  }
+  $("claude-model").value = settings.claude.model;
+  $("strap-address").value = settings.heart_rate.strap_address;
+  $("temperature-ant").checked = settings.temperature.ant;
+  $("temperature-number").value = settings.temperature.sensor_number;
+  $("ant-strap-number").value = settings.heart_rate.ant_strap_number;
+  $("ant-device-number").value = settings.outputs.ant_device_number;
+  $("claude-key").textContent = claudeKey ? "" : "(enter its key below first)";
+  $("mqtt").checked = settings.mqtt.enabled;
+  $("mqtt-broker").value = settings.mqtt.broker;
+  $("mqtt-port").value = settings.mqtt.port;
+  $("mqtt-tls").checked = settings.mqtt.tls;
+  $("mqtt-username").value = settings.mqtt.username;
+  $("mqtt-topic").value = settings.mqtt.topic;
+  $("intervals").checked = settings.uploads.intervals;
+  $("intervals-mode").value = settings.uploads.intervals_mode;
+  $("strava").checked = settings.uploads.strava;
+  showDependents();
+  formFilled = true;
+}
+
+async function act(path, body, question) {
+  if (question && !confirm(question)) return;
+  try {
+    const r = await api(path, body || {});
+    if (r.restarting) watchRestart(path === "/api/restart" ? "Oarlink restarts…" : null);
+    else say(path === "/api/shutdown" ? "The Pi shuts down. Take its power off once the green light has stopped flashing." : "Done", true);
+  } catch (e) {
+    say(e.message);
+  }
+}
+
+// Linking a service: the key is checked with it, saved on the Pi, its use switched on, and Oarlink restarts.
+async function link(button, path, body, field) {
+  button.disabled = true;
+  say("Checking…");
+  try {
+    const r = await api(path, body);
+    if (field) $(field).value = "";
+    watchRestart(`Linked${r.name ? ` as ${r.name}` : ""}. Oarlink restarts…`);
+    formFilled = false;
+  } catch (e) {
+    say(e.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+$("b-intervals").addEventListener("click", () => link($("b-intervals"), "/api/link/intervals", { api_key: $("k-intervals").value }, "k-intervals"));
+$("b-claude").addEventListener("click", () => link($("b-claude"), "/api/link/claude", { api_key: $("k-claude").value }, "k-claude"));
+$("b-strava").addEventListener("click", async () => {
+  try {
+    const r = await api("/api/link/strava", { client_id: $("k-strava-id").value, client_secret: $("k-strava-secret").value });
+    location.href = r.url;  // to Strava, which sends the browser back here
+  } catch (e) { say(e.message); }
+});
+for (const b of document.querySelectorAll("button.forget")) {
+  b.addEventListener("click", async () => {
+    if (!confirm(`Unlink ${b.dataset.service}? Its key is removed from the Pi.`)) return;
+    try { await api("/api/link/forget", { service: b.dataset.service }); formFilled = false; refresh(); say("Unlinked"); }
+    catch (e) { say(e.message); }
+  });
+}
+{  // back from Strava (connections.py): say how it went
+  const outcome = new URLSearchParams(location.search).get("strava");
+  const text = { linked: "Strava is linked. Oarlink restarts to use it.",
+    refused: "Strava was not allowed: tick the permissions and try again.",
+    expired: "That Strava link was too old or unknown: start it again.",
+    failed: "Strava did not accept it: check the Client ID, the Secret and the callback domain." }[outcome];
+  if (text) {
+    $("strava-result").textContent = text;
+    $("strava-result").className = outcome === "linked" ? "ok" : "warn";
+    $("strava-result").hidden = false;
+    history.replaceState(null, "", "/settings#uploads");
+  }
+}
+
+$("login-button").addEventListener("click", async () => {
+  try {
+    await api("/api/login", { pin: $("pin").value });
+    $("pin").value = "";
+    say("");
+    refresh();
+  } catch (e) {
+    say(e.message);
+  }
+});
+
+$("settings").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const question = sessionRunning
+    ? "A session is being rowed. Saving restarts Oarlink: the session is saved as it is, and rowing on starts a new one. Save now?"
+    : null;
+  act("/api/settings", {
+    source: { kind: $("source-kind").value, rower_address: $("rower-address").value.trim() },
+    outputs: {
+      ftms: $("ftms").checked,
+      pm5: $("pm5").checked,
+      one_radio_profile: $("one-radio-profile").value,
+      cps: $("cps").checked,
+      csc: $("csc").checked,
+      ftms_bike: $("ftms-bike").checked,
+      wheel_mm: parseInt($("wheel-mm").value, 10) || 2096,
+      ant: $("ant").checked,
+      smartrow_copy: $("smartrow_copy").checked,
+      heart_rate_sensor: $("heart_rate_sensor").checked,
+      seat_pod_copy: $("seat_pod_copy").checked,
+      name: $("name").value.trim(),
+      ant_device_number: parseInt($("ant-device-number").value, 10) || 0,
+    },
+    heart_rate: {
+      ant_strap: $("ant-strap").checked,
+      ble_strap: $("ble-strap").checked,
+      ble_beside_ant: $("ble-beside-ant").checked,
+      strap_address: $("strap-address").value.trim().toUpperCase(),
+      ant_strap_number: parseInt($("ant-strap-number").value, 10) || 0,
+    },
+    sessions: { save: $("save-sessions").checked },
+    handle: {
+      enabled: $("handle-on").checked,
+      phyphox: $("handle-phyphox").value.trim() || "off",
+    },
+    coach: {
+      enabled: $("coach-on").checked,
+      ftp_w: parseInt($("coach-ftp").value, 10) || 0,
+      sensitivity: $("coach-sensitivity").value,
+      w_prime_j: parseInt($("coach-w-prime").value, 10) || 0,
+      max_hr: parseInt($("coach-max-hr").value, 10) || 0,
+      hr_zones: $("coach-hr-zones").value.replace(/\s+/g, ""),
+      workouts: $("coach-workouts").value.trim(),
+      seat_sensor: $("coach-seat-kind").value === "port" ? ($("coach-seat").value.trim() || "auto")
+        : $("coach-seat-kind").value,
+      seat_pod_address: $("seat-pod-address").value.trim().toUpperCase(),
+      technique_level: $("coach-technique").value,
+    },
+    mqtt: {
+      enabled: $("mqtt").checked,
+      broker: $("mqtt-broker").value.trim(),
+      port: parseInt($("mqtt-port").value, 10) || 1883,
+      tls: $("mqtt-tls").checked,
+      username: $("mqtt-username").value.trim(),
+      topic: $("mqtt-topic").value.trim(),
+    },
+    uploads: { intervals: $("intervals").checked, intervals_mode: $("intervals-mode").value, strava: $("strava").checked },
+    temperature: {
+      ant: $("temperature-ant").checked,
+      sensor_number: parseInt($("temperature-number").value, 10) || 0,
+    },
+    claude: { enabled: $("claude-on").checked, effort: $("claude-effort").value, model: $("claude-model").value },
+  }, question);
+});
+$("forget").addEventListener("click", () => act("/api/forget-rower"));
+$("restart").addEventListener("click", () => act("/api/restart", {}, "Restart Oarlink?"));
+$("shutdown").addEventListener("click", () =>
+  act("/api/shutdown", {}, "Shut down the Pi? Oarlink stops until the Pi gets power again."));
+$("logout").addEventListener("click", async () => { await act("/api/logout"); refresh(); });
+
+refresh();
+setInterval(refresh, 1000);
+
+// Fields that matter only when something is on show only then: data-show="id ..." (any of those
+// checkboxes ticked), data-show-value="id=value", data-hide-value="id=value".
+function showDependents() {
+  for (const el of document.querySelectorAll("[data-show]")) {
+    el.hidden = !el.dataset.show.split(" ").some((id) => $(id) && $(id).checked);
+  }
+  for (const el of document.querySelectorAll("[data-show-value]")) {
+    const [id, value] = el.dataset.showValue.split("=");
+    el.hidden = $(id).value !== value;
+  }
+  for (const el of document.querySelectorAll("[data-hide-value]")) {
+    const [id, value] = el.dataset.hideValue.split("=");
+    el.hidden = $(id).value === value;
+  }
+}
+$("settings").addEventListener("change", showDependents);

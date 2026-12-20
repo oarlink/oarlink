@@ -1,0 +1,140 @@
+"""BleLink's retries: a strap that won't connect is tried less often, and not warned about at
+every try, while heart rate comes another way (13 Dec 2026: 61 warnings in one session)."""
+
+import asyncio
+import contextlib
+import logging
+from types import SimpleNamespace as NS
+
+import pytest
+
+pytest.importorskip("bleak")
+
+from oarlink.sources import ble_link
+from oarlink.sources.ble_link import BleLink
+
+
+class Hub:
+    async def find(self, _matcher):
+        return NS(address="A0:9E:1A:12:34:56", name="Polar H10"), NS(local_name="Polar H10")
+
+    @contextlib.asynccontextmanager
+    async def paused(self):
+        yield
+
+
+class Failing:
+    def __init__(self, *_a, **_kw):
+        self.is_connected = False
+
+    async def connect(self):
+        raise TimeoutError()
+
+
+def run(quiet, tries, monkeypatch):
+    delays = []
+
+    async def sleep(s):
+        delays.append(s)
+        if len(delays) >= tries:
+            raise asyncio.CancelledError
+
+    monkeypatch.setattr(ble_link.asyncio, "sleep", sleep)
+    link = BleLink(
+        "heart rate strap", "hci0", Hub(), lambda d, a: True, client_factory=Failing, quiet=lambda: quiet
+    )
+
+    async def go():
+        with contextlib.suppress(asyncio.CancelledError):
+            await link.run(lambda _c: asyncio.sleep(0))
+
+    asyncio.run(go())
+    return link, delays
+
+
+def test_one_warning_then_quiet_lines(monkeypatch, caplog):
+    with caplog.at_level(logging.DEBUG, logger="oarlink.sources.ble_link"):
+        link, delays = run(False, 25, monkeypatch)
+    assert link.failures == 25 and set(delays) == {ble_link.RETRY_DELAY_S}
+    warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+    infos = [r for r in caplog.records if r.levelno == logging.INFO and "connecting failed" in r.message]
+    assert len(warnings) == 1 and len(infos) == 1  # the first, and the 20th
+    assert sum("Looking for" in r.message and r.levelno == logging.INFO for r in caplog.records) == 1
+
+
+def test_not_needed_now_tried_less_often_without_warnings(monkeypatch, caplog):
+    with caplog.at_level(logging.INFO, logger="oarlink.sources.ble_link"):
+        _, delays = run(True, 5, monkeypatch)
+    assert set(delays) == {ble_link.QUIET_RETRY_S}
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert "not needed now" in caplog.text
+
+
+def test_a_failed_connection_names_the_device(monkeypatch, caplog):
+    """19 Dec 2026: 38 timeouts, and the log did not say which device Oarlink was trying."""
+    with caplog.at_level(logging.WARNING, logger="oarlink.sources.ble_link"):
+        run(False, 1, monkeypatch)
+    assert "heart rate strap Polar H10 [A0:9E:1A:12:34:56]: connecting failed" in caplog.text
+
+
+def test_a_held_link_is_not_looked_for_and_lets_go(monkeypatch, caplog):
+    """20 Dec 2026: the H10 by Bluetooth beside its ANT+ heart rate filled the Pi's radio. While
+    held, the link neither looks for the strap nor keeps it."""
+    found = []
+
+    class CountingHub(Hub):
+        async def find(self, matcher):
+            found.append(1)
+            return await super().find(matcher)
+
+    class Connecting:
+        def __init__(self, *_a, disconnected_callback=None, **_kw):
+            self.is_connected = False
+            self.dropped = False
+
+        async def connect(self):
+            self.is_connected = True
+
+        async def disconnect(self):
+            self.is_connected = False
+            self.dropped = True
+
+    held = [False]
+    clients = []
+
+    def factory(*a, **kw):
+        clients.append(Connecting(*a, **kw))
+        return clients[-1]
+
+    sleeps = []
+
+    async def sleep(s):
+        sleeps.append(s)
+        if len(sleeps) > 3:
+            raise asyncio.CancelledError
+
+    async def wait_for(aw, timeout):
+        aw.close()
+        held[0] = True  # the ANT+ strap took over while connected
+        raise TimeoutError
+
+    monkeypatch.setattr(ble_link.asyncio, "sleep", sleep)
+    monkeypatch.setattr(ble_link.asyncio, "wait_for", wait_for)
+    link = BleLink(
+        "heart rate strap",
+        "hci0",
+        CountingHub(),
+        lambda d, a: True,
+        client_factory=factory,
+        hold=lambda: held[0],
+    )
+
+    async def go():
+        with contextlib.suppress(asyncio.CancelledError):
+            await link.run(lambda _c: asyncio.sleep(0))
+
+    with caplog.at_level(logging.INFO, logger="oarlink.sources.ble_link"):
+        asyncio.run(go())
+    assert clients[0].dropped and "letting it go" in caplog.text
+    assert len(found) == 1 and set(sleeps) - {0} == {ble_link.HOLD_CHECK_S}  # not looked for again
+    assert "disconnected; looking again" not in caplog.text

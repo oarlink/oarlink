@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#000000">
+<title>Oarlink: phone on the handle</title>
+<style>
+  body { font: 18px/1.4 system-ui, sans-serif; margin: 0; padding: 20px; background: #000; color: #eee; }
+  h1 { font-size: 22px; margin: 0 0 12px; }
+  button { font: inherit; font-size: 22px; width: 100%; padding: 18px; border: 0; border-radius: 14px;
+           background: #2e7d32; color: #fff; margin: 12px 0; }
+  button.on { background: #444; }
+  .big { font-size: 44px; font-weight: 700; }
+  .dim { color: #999; }
+  .warn { color: #ffb300; }
+  ol { padding-left: 1.2em; }
+</style>
+</head>
+<body>
+<h1>Phone on the handle</h1>
+<p id="insecure" class="warn" hidden>This page needs the secure address to read the phone's motion:
+  <a id="secure-link" href="#">open it here</a>. The phone asks once whether to trust Oarlink's own certificate.</p>
+<ol id="steps">
+  <li>Tap <b>Start</b> (the phone may ask to allow motion).</li>
+  <li>Strap the phone to the handle, screen on.</li>
+  <li>Row. Oarlink keeps the handle's movement with the session.</li>
+</ol>
+<button id="go">Start</button>
+<p><span class="big" id="rate">–</span> <span class="dim">samples a second</span></p>
+<p id="msg" class="dim">Not sending yet.</p>
+<script src="/handle.js"></script>
+</body>
+</html>
