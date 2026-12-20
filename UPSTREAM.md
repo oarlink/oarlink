@@ -1,22 +1,38 @@
 # Upstream projects: what Oarlink has reviewed
 
-Oarlink takes code and ideas from three GPL-3.0 projects (see NOTICE.md). For each, this is the
-last commit whose changes have been reviewed for Oarlink. A weekly check lists the commits after
-it and writes what matters for Oarlink into `docs/upstream-updates.md`, as a pull request; nothing is
-taken over automatically. After a review, move the commit here forward.
+Oarlink takes code and ideas from other projects (see NOTICE.md). For each, this is the last commit
+whose changes have been reviewed for Oarlink. A weekly check lists the commits after it and writes
+what matters for Oarlink into `docs/upstream-updates.md`, as a pull request; nothing is taken over
+automatically. After a review, move the commit here forward.
 
 | Project | Repository and branch | Reviewed up to | Date |
 |---|---|---|---|
 | PiRowFlo | [inonoob/pirowflo](https://github.com/inonoob/pirowflo) `master` | `0a2dec33868db2e936e23c0198eb5377c2c9ca97` | 2026-12-14 |
 | SmartRowBridge | [madooroy/SmartRowBridge](https://github.com/madooroy/SmartRowBridge) `main` | `727622db3a80b2c0ddd64a4b145e5e9dbfcbc1fa` | 2026-12-14 |
 | Open Rowing Monitor | [JaapvanEkris/openrowingmonitor](https://github.com/JaapvanEkris/openrowingmonitor) `main` | `502d077acaf86812051f1686f0f75dfb7685a036` | 2026-05-08 |
+| Open Rowing Monitor, development | [JaapvanEkris/openrowingmonitor](https://github.com/JaapvanEkris/openrowingmonitor) `0.9.8-In-Development` | `c670e08ca42243d3eefd36271b9d38fcc5a9bbcd` | 2026-12-12 |
+| qdomyos-zwift | [cagnulein/qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) `master` | `1c7c3bf63087a04e5b679fad4980429c3d156a9d` | 2026-12-20 |
 
 What to look for in new commits:
 
 - bug fixes in code Oarlink ported (NOTICE.md lists which files);
-- protocol changes: SmartRow, S4, FTMS, PM5, ANT+, CPS/CSC;
+- protocol changes: SmartRow, S4, FTMS, PM5 and CSAFE (Bluetooth and USB), ANT+, CPS/CSC;
 - new rowers, apps or watches that work, or stopped working;
-- coach changes in SmartRowBridge (`coach.py`, `rhythm.py`, `phases.py`, `seat.py`, `intervals.py`).
+- coach changes in SmartRowBridge (`coach.py`, `rhythm.py`, `phases.py`, `seat.py`, `intervals.py`);
+- Open Rowing Monitor's physics of the flywheel, which Oarlink ported (`app/engine/Flywheel.js`,
+  `Rower.js`, `RowingStatistics.js`, `app/engine/utils/`, `config/rowerProfiles.js`, `recordings/`), and
+  its PM5 interface (`app/peripherals/ble/pm5/`); on the development branch also whether Oarlink's pull
+  requests there (#268, #269, #270) were taken in;
+- qdomyos-zwift's rower drivers, which Oarlink ported (`src/devices/*rower*/`,
+  `src/devices/echelonconnectsport/echelonunlock.*`, `src/devices/kettlerclassicbike/kettlerclassicprotocol.*`),
+  the rower names in `src/devices/bluetooth.cpp`, and their tests in `tst/Devices/`.
+
+Libraries Oarlink pins, and what a new release would let it drop:
+
+| Library | Pinned | Waiting for |
+|---|---|---|
+| [Bumble](https://github.com/google/bumble) | 0.0.236 | a release with PR #1058 (issue #1057): then a static address of its own for the device, and after a Fenix test the workaround goes; a release with PR #1061 (issue #1056): then Oarlink's own handling of a vanished dongle in `ble.py` goes |
+| [openant](https://github.com/Tigge/openant) | 1.3.4 | a release after 1.3.4: then the temporary workaround goes |
 
 Oarlink's own additions to ported files, to keep apart when taking over upstream changes:
 
