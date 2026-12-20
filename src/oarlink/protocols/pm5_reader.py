@@ -3,9 +3,8 @@
 
 The other side of `pm5.py` (which offers a PM5 to apps): the same layouts, from Concept2's "PM5
 Bluetooth Smart Communications Interface Definition", as Open Rowing Monitor (GPL-3.0) encodes
-them in app/peripherals/ble/pm5, read here instead of written. Written new; the order of
-subscribing, and setting the status rate to 100 ms, after jonstraveladventures/pm5-force-logger
-(MIT), which reads the force curve the same way.
+them in app/peripherals/ble/pm5, read here instead of written. Written new; the status rate
+(0x0034, 100 ms) is from the same definition.
 
 Messages read (little endian; multiplexed copies on 0x0080 carry one id byte in front):
 - 0x0031 general status: elapsed time (0.01 s), distance (0.1 m), workout, interval and workout

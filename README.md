@@ -387,7 +387,6 @@ Oarlink stands on the work of others, ported or rewritten with thanks:
 - [PiRowFlo](https://github.com/inonoob/pirowflo): the FTMS rower input and the ANT+ outputs (after [FortiusANT](https://github.com/WouterJD/FortiusANT)).
 - [Open Rowing Monitor](https://github.com/JaapvanEkris/openrowingmonitor): the physics of a flywheel and the rower profiles, the PM5 interface, cycling profiles, MQTT and session ideas.
 - [qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift): SmartRow identifiers.
-- [pm5-force-logger](https://github.com/jonstraveladventures/pm5-force-logger): how to read a PM5's force curve.
 - [PyRow](https://github.com/wemakewaves/PyRow) and [Py3Row](https://github.com/droogmic/Py3Row): reading a Concept2 PM over USB.
 - Libraries: [Bumble](https://github.com/google/bumble), [bleak](https://github.com/hbldh/bleak), [openant](https://github.com/Tigge/openant), [aiohttp](https://github.com/aio-libs/aiohttp), [segno](https://github.com/heuer/segno), [pyserial](https://github.com/pyserial/pyserial), [libgpiod](https://git.kernel.org/pub/scm/libs/libgpiod/libgpiod.git), [anthropic](https://github.com/anthropics/anthropic-sdk-python).
 
