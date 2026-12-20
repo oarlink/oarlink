@@ -21,7 +21,7 @@ from typing import Any
 log = logging.getLogger(__name__)
 
 DEFAULT_PATH = Path("/etc/oarlink/settings.toml")
-SOURCE_KINDS = ("auto", "s4", "smartrow", "ftms", "pm5", "flywheel")
+SOURCE_KINDS = ("auto", "s4", "smartrow", "ftms", "pm5", "pm_usb", "flywheel")
 FLYWHEEL_FLANKS = ("rising", "falling", "both")
 ONE_RADIO_PROFILES = ("ftms", "pm5", "cps", "csc", "bike")
 COACH_SENSITIVITIES = ("low", "normal", "high")
@@ -29,7 +29,9 @@ COACH_SENSITIVITIES = ("low", "normal", "high")
 
 @dataclass
 class SourceSettings:
-    kind: str = "auto"  # auto (SmartRow, S4, PM5, FTMS) | smartrow | s4 | pm5 | ftms | flywheel (GPIO sensor)
+    # auto (SmartRow, S4, Concept2, FTMS) | smartrow | s4 | pm5 (Bluetooth) | pm_usb (PM3, PM4 or PM5 on
+    # USB) | ftms | flywheel (a sensor on a GPIO pin)
+    kind: str = "auto"
     rower_address: str = ""  # only this rower (MAC); empty: the first one found
 
 

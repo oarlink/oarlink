@@ -119,6 +119,7 @@ for unit in oarlink-update.path oarlink-update.service; do
 done
 udevadm control --reload
 udevadm trigger --subsystem-match=usb --attr-match=idVendor=0fcf || true
+udevadm trigger --subsystem-match=hidraw || true  # a Concept2 PM already plugged in
 systemctl daemon-reload
 systemctl enable --now oarlink-update.path  # waits for a request from Settings; does nothing until then
 

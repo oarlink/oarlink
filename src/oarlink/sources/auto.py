@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Automatic choice of the rower: a SmartRow, then an S4 on USB, then a Concept2 PM5 or any FTMS rower.
+"""Automatic choice of the rower: a SmartRow, then an S4 or Concept2 PM on USB, then a PM5 or FTMS rower.
 
 - The S4 is recognised only by its USB identity (and confirmed by its "_WR_" answer once
   chosen); no serial port is probed.
@@ -53,7 +53,9 @@ class AutoSource:
         poll_s: float = POLL_S,
         grace_s: float = GRACE_S,
         may_switch: Callable[[], bool] = lambda: False,
+        pm_usb_present: Callable[[], Awaitable[bool]] | None = None,
     ) -> None:
+        self.pm_usb_present = pm_usb_present  # a Concept2 PM on a USB cable
         self.factory = factory
         self.hub = hub  # None: no radio for Bluetooth rowers (one-radio setup)
         self.s4_present = s4_present
@@ -95,9 +97,13 @@ class AutoSource:
         return "smartrow", device.address
 
     async def _poll_s4(self) -> tuple[str, str | None]:
-        while not await self.s4_present():
+        """A rower on USB: an S4, or a Concept2 PM on its cable."""
+        while True:
+            if await self.s4_present():
+                return await self._smartrow_soon() or ("s4", None)
+            if self.pm_usb_present is not None and await self.pm_usb_present():
+                return await self._smartrow_soon() or ("pm_usb", None)
             await asyncio.sleep(self.poll_s)
-        return await self._smartrow_soon() or ("s4", None)
 
     async def _find_ble(self) -> tuple[str, str | None]:
         assert self.hub is not None
@@ -114,7 +120,10 @@ class AutoSource:
 
     async def choose(self) -> tuple[str, str | None]:
         log.info(
-            "Looking for a rower: %s", "SmartRow, S4 on USB, PM5 or FTMS rower" if self.hub else "S4 on USB"
+            "Looking for a rower: %s",
+            "SmartRow, S4 or Concept2 PM on USB, PM5 or FTMS rower"
+            if self.hub
+            else "S4 or Concept2 PM on USB",
         )
         tasks = [asyncio.create_task(self._poll_s4())]
         if self.hub is not None:

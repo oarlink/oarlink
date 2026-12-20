@@ -33,13 +33,15 @@ has just installed Oarlink. Everything here can be changed later on the Settings
     <fieldset class="choices">
       <legend class="sr">Rower</legend>
       <label class="choice"><input type="radio" name="rower" value="auto"> <b>Find it myself</b>
-        <span>Oarlink looks for a SmartRow, then a WaterRower S4 on USB, then a Bluetooth rower.</span></label>
+        <span>Oarlink looks for a SmartRow, then a WaterRower S4 or Concept2 on USB, then a Bluetooth rower.</span></label>
       <label class="choice"><input type="radio" name="rower" value="smartrow"> <b>SmartRow</b>
         <span>The SmartRow pulley on a WaterRower (Bluetooth).</span></label>
       <label class="choice"><input type="radio" name="rower" value="s4"> <b>WaterRower S4 monitor</b>
         <span>The S4 connected to the Pi with a USB cable.</span></label>
       <label class="choice"><input type="radio" name="rower" value="pm5"> <b>Concept2 PM5</b>
         <span>A RowErg, SkiErg or BikeErg with a PM5 monitor (Bluetooth), with its force curve.</span></label>
+      <label class="choice"><input type="radio" name="rower" value="pm_usb"> <b>Concept2 with a USB cable</b>
+        <span>A PM3, PM4 or PM5 connected to the Pi with its USB cable, with its force curve.</span></label>
       <label class="choice"><input type="radio" name="rower" value="ftms"> <b>A Bluetooth rower</b>
         <span>A rower that apps see as an "FTMS rower", such as a WaterRower with a ComModule.</span></label>
     </fieldset>

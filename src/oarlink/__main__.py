@@ -68,7 +68,7 @@ log = logging.getLogger("oarlink")
 ANT_CHECK_S = 1.0  # how often a lost ANT+ stick is looked for
 ANT_BACK_CHECKS = 5  # seen this many times in a row before it counts as back
 
-SOURCES = ("auto", "smartrow", "ftms", "pm5", "s4", "flywheel", "replay")
+SOURCES = ("auto", "smartrow", "ftms", "pm5", "pm_usb", "s4", "flywheel", "replay")
 RESTART_EXIT_CODE = 75  # systemd (Restart=always) starts Oarlink again
 
 
@@ -467,6 +467,10 @@ class Runtime:
                     profile=fw.profile,
                     capture=Path(fw.capture) if fw.capture else None,
                 )
+            if kind == "pm_usb":
+                from .sources.pm_usb import PmUsbSource
+
+                return PmUsbSource()
             if kind == "s4":
                 from .sources.s4_usb import S4Source
 
@@ -519,7 +523,19 @@ class Runtime:
         async def s4_present() -> bool:
             return await asyncio.to_thread(find_port) is not None
 
-        return AutoSource(make, hub, s4_present, exclude=self.own_addresses, may_switch=may_switch)
+        async def pm_usb_present() -> bool:
+            from .sources.pm_usb import find_pm
+
+            return await asyncio.to_thread(find_pm) is not None
+
+        return AutoSource(
+            make,
+            hub,
+            s4_present,
+            exclude=self.own_addresses,
+            may_switch=may_switch,
+            pm_usb_present=pm_usb_present,
+        )
 
     async def run(self) -> None:
         args, s = self.args, self.settings

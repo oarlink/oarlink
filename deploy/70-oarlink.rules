@@ -1,3 +1,5 @@
 # Oarlink: the ANT+ USB stick (Dynastream ANTUSB2 / ANTUSB-m) for the plugdev group.
 SUBSYSTEM=="usb", ATTR{idVendor}=="0fcf", ATTR{idProduct}=="1008", GROUP="plugdev", MODE="0660"
 SUBSYSTEM=="usb", ATTR{idVendor}=="0fcf", ATTR{idProduct}=="1009", GROUP="plugdev", MODE="0660"
+# A Concept2 PM3, PM4 or PM5 on USB (a HID device): read through hidraw by the plugdev group.
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="17a4", GROUP="plugdev", MODE="0660"

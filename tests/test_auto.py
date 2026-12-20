@@ -170,6 +170,14 @@ def test_a_concept2_pm5_is_read_as_a_pm5():
     assert asyncio.run(go()) == ("pm5", "C2:01")
 
 
+def test_a_concept2_pm_on_usb():
+    async def yes():
+        return True
+
+    src = make(hub=False, pm_usb_present=yes)
+    assert asyncio.run(src.choose()) == ("pm_usb", None)
+
+
 def test_own_devices_and_no_radio():
     async def go():
         src = make(exclude=lambda: {"F2:C0:57:00:00:10"}, grace_s=0.05)
