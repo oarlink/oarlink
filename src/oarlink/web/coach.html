@@ -36,6 +36,7 @@ and apart from Done. -->
 <nav id="menu" hidden>
   <button id="sessBtn" hidden title="Saved summaries of your sessions">Sessions</button>
   <button id="progBtn">Progress</button>
+  <button id="classesBtn" hidden title="Peloton's row classes, ranked by their class plans">Classes</button>
   <button id="handleBtn" hidden title="Use a phone on the handle as a sensor: scan the code with it">Phone on handle</button>
   <button id="full" hidden title="Hide the browser's address bar (swipe from the top edge, or tap again, to leave)">Full screen</button>
   <button id="float" hidden title="Keep the coach in a floating window over other apps">Float</button>
@@ -155,6 +156,93 @@ and apart from Done. -->
         <div class="bests" id="pBests"></div></div>
       <div class="charts" id="pCharts"></div>
       <div class="tile plist"><div class="label">SESSIONS · tap one for its summary</div><div id="pList"></div></div>
+    </section>
+    <section id="classes">
+      <div class="sessbar">
+        <button id="cBack">‹ Live</button>
+        <input id="cSearch" type="search" placeholder="Search class titles" aria-label="Search class titles">
+        <select id="cSort" aria-label="Order">
+          <option value="if">Hardest first (intensity)</option>
+          <option value="ifl">Easiest first (intensity)</option>
+          <option value="load">Most work first (load)</option>
+          <option value="hard">Most Challenging + Max</option>
+          <option value="block">Longest hard block</option>
+          <option value="x">Most Max sprints</option>
+          <option value="new">Newest</option>
+          <option value="old">Oldest</option>
+          <option value="taken">Recently taken</option>
+          <option value="r">Hardest first (members' rating)</option>
+          <option value="rl">Easiest first (members' rating)</option>
+        </select>
+      </div>
+      <div id="cSync" class="csync" hidden></div>
+      <div class="cfilters">
+        <span id="cLen"></span>
+        <details class="dd" id="cWhoDD"><summary id="cWhoSum">All instructors</summary>
+          <div class="ddmenu" id="cWho" aria-label="Instructors"></div></details>
+        <select id="cGroup" aria-label="Class type"></select>
+        <select id="cSpm" aria-label="Stroke rate" hidden></select>
+        <select id="cPart" aria-label="Part of the stroke" hidden>
+          <option value="">Every part of the stroke</option>
+          <option value="Recovery">The recovery</option>
+          <option value="Catch">The catch</option>
+          <option value="Drive">The drive</option>
+          <option value="Finish">The finish</option>
+          <option value="Whole stroke">Whole stroke</option>
+        </select>
+        <select id="cHard" aria-label="Challenging and Max">
+          <option value="">Challenging + Max: any</option>
+          <option value="le10">at most 10% of the class</option>
+          <option value="le20">at most 20%</option>
+          <option value="ge20">20% or more</option>
+        </select>
+        <select id="cTaken" aria-label="Taken before">
+          <option value="">Taken or not</option>
+          <option value="yes">Taken before</option>
+          <option value="no">Not taken yet</option>
+          <option value="fav">Bookmarked</option>
+        </select>
+        <select id="cMax" aria-label="Max sprints">
+          <option value="">Max sprints: any</option>
+          <option value="none">none</option>
+          <option value="some">some</option>
+        </select>
+        <button id="cClear" type="button" title="Every length, instructor and class type; no search or Similar">Clear filters</button>
+      </div>
+      <div class="ckey" id="cKey"></div>
+      <details class="tile" id="cStack">
+        <summary>Build a longer row from two classes</summary>
+        <div class="row">
+          <select id="sLen" aria-label="Total length"></select>
+          <select id="sHow" aria-label="How hard">
+            <option value="0,0.64">easy-going (intensity under 0.64)</option>
+            <option value="0.64,0.70" selected>steady (0.64 to 0.70)</option>
+            <option value="0.70,0.76">hard (0.70 to 0.76)</option>
+            <option value="0.76,9">very hard (0.76 and up)</option>
+          </select>
+          <select id="sFirst" aria-label="First class">
+            <option value="">start with any class</option>
+            <option value="end" selected>start with an Endurance class</option>
+            <option value="drill">start with a drill class</option>
+            <option value="drill:Recovery">start with a drill: the recovery</option>
+            <option value="drill:Catch">start with a drill: the catch</option>
+            <option value="drill:Drive">start with a drill: the drive</option>
+            <option value="drill:Finish">start with a drill: the finish</option>
+            <option value="drill:Whole stroke">start with a drill: whole stroke</option>
+          </select>
+        </div>
+        <div class="hint">Pairs that add up to the length, from the instructors ticked above. Without a drill, the easier class
+          comes first. After a drill, the second class follows the class type chosen above (any type while that is Form &amp; drills).</div>
+        <div id="cPairs"></div>
+      </details>
+      <div class="hint" id="cLike" hidden></div>
+      <div class="hint" id="cCount"></div>
+      <div id="cList"></div>
+      <button id="cMore" hidden>Show more</button>
+      <div class="hint">Skyline: the class plan from start to finish, each bar's height and colour its level.
+        Intensity: each minute of the class plan weighted by its level (Easy 0.55, Moderate 0.78,
+        Challenging 1.0, Max 1.3; Recovery and untargeted 0.45), root-mean-square over the class, like cycling's
+        intensity factor. Load: intensity² × hours × 100. From Peloton's own class plans, not members' votes.</div>
     </section>
   </main>
   <aside id="history"></aside>

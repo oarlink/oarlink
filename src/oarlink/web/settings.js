@@ -282,6 +282,8 @@ async function fillForm() {
   $("mqtt-tls").checked = settings.mqtt.tls;
   $("mqtt-username").value = settings.mqtt.username;
   $("mqtt-topic").value = settings.mqtt.topic;
+  $("peloton").checked = settings.peloton.enabled;
+  $("peloton-calendar").checked = settings.peloton.calendar;
   $("intervals").checked = settings.uploads.intervals;
   $("intervals-mode").value = settings.uploads.intervals_mode;
   $("strava").checked = settings.uploads.strava;
@@ -416,6 +418,7 @@ $("settings").addEventListener("submit", (event) => {
       sensor_number: parseInt($("temperature-number").value, 10) || 0,
     },
     claude: { enabled: $("claude-on").checked, effort: $("claude-effort").value, model: $("claude-model").value },
+    peloton: { enabled: $("peloton").checked, calendar: $("peloton-calendar").checked },
   }, question);
 });
 $("forget").addEventListener("click", () => act("/api/forget-rower"));

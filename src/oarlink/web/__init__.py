@@ -240,7 +240,9 @@ class WebServer:
         problems: Callable[[], list[str]] | None = None,
         batteries: Callable[[], list[dict[str, Any]]] | None = None,
         updater: Any = None,  # selfupdate.Updater: Settings' Updates
+        peloton_index: Path | None = None,  # Peloton's classes.json (and sync.json beside it); None: off
     ) -> None:
+        self.peloton_index = peloton_index
         self.updater = updater
         self.settings_problem = settings_problem  # the settings file was unusable at start
         self.problems = problems  # other problems to show until solved (a radio, the ANT+ stick)
@@ -293,6 +295,8 @@ class WebServer:
         app.router.add_get("/session/{id}.json", self._session)
         app.router.add_get("/strokes/{id}.json", self._strokes)
         app.router.add_get("/progress.json", self._progress)
+        app.router.add_get("/peloton/classes.json", self._peloton_file("classes.json"))
+        app.router.add_get("/peloton/sync.json", self._peloton_file("sync.json"))
         app.router.add_get("/settings", self._file("settings.html", "text/html"))
         app.router.add_get("/settings.js", self._file("settings.js", "text/javascript"))
         app.router.add_get("/settings.css", self._file("settings.css", "text/css"))
@@ -516,6 +520,22 @@ class WebServer:
         if self.sessions is None:
             return self._json({"weeks": weeks, "sessions": [], "by_week": [], "findings": []})
         return self._json(await asyncio.to_thread(self.sessions.progress, weeks))
+
+    def _peloton_file(self, name: str) -> Callable[[web.Request], Awaitable[web.Response]]:
+        """The Classes view's index and its update state (peloton.plans writes them); 404 while off."""
+
+        async def handler(_request: web.Request) -> web.Response:
+            if self.peloton_index is None:
+                raise web.HTTPNotFound()
+            try:
+                body = await asyncio.to_thread(self.peloton_index.with_name(name).read_bytes)
+            except OSError:
+                raise web.HTTPNotFound() from None
+            return web.Response(
+                body=body, content_type="application/json", headers={"Cache-Control": "no-store"}
+            )
+
+        return handler
 
     async def _handle_status(self, _request: web.Request) -> web.Response:
         """The phone on the handle: whether it sends, and the page's address with its QR code."""

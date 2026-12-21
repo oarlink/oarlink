@@ -22,6 +22,7 @@ Website: [oarlink.nl](https://oarlink.nl) · Code: [github.com/oarlink/oarlink](
 - [Sensors](#sensors)
 - [Sessions and uploads](#sessions-and-uploads)
 - [The web page](#the-web-page)
+- [Peloton classes](#peloton-classes-optional) (optional)
 - [MQTT and Home Assistant](#mqtt-and-home-assistant)
 - [Batteries](#batteries)
 - [Upkeep](#upkeep)
@@ -258,7 +259,26 @@ Port 80, on any phone or tablet on the same Wi-Fi. SmartRowBridge's page, ported
 - **Saved sessions**: the session over time (watts and heart rate, the efforts shaded), intervals and rests as a table, what the coach saw, pictures for Strava.
 - **Progress**: over weeks, with bests so far (fastest 500 m to 5 km, best 1-, 5- and 20-minute power, anywhere inside a row) and a steadiness score for Easy rowing.
 - **Settings** (behind the PIN): every setting, restarting Oarlink and shutting down the Pi. Under Details, each Bluetooth device per dongle and what it does now: connected, offered, waiting, or no place (each dongle holds about three).
+- **Classes** (optional): Peloton's row classes, ranked by their class plans; see [Peloton classes](#peloton-classes-optional).
 - **Alerts**: what needs you (a radio missing, a card full, a device with no place on the dongle) shows in a red bar until it is solved.
+
+## Peloton classes (optional)
+
+Off by default, and not tried by us: the Peloton app isn't available in the Netherlands, where Oarlink is made. Ported from [SmartRowBridge](https://github.com/madooroy/SmartRowBridge). See [Status and help wanted](#status-and-help-wanted).
+
+With your own Peloton membership, the coach page gets a Classes view: Peloton's row classes ranked by their class plans.
+
+- **Per class**: its skyline (the plan from start to finish, each block's height and colour its pace level, drills shaded), the time at each level, the longest hard block, Max sprints, the stroke rates it asks for, an intensity worked out from the plan (each minute weighted by its level, as cycling's intensity factor) and the load.
+- **Finding one**: by length, instructor, class type, the part of the stroke a drill class works on, a Stroke Rate Row's rate, how much is Challenging or Max; classes you took (linked to Oarlink's own session of that row) or bookmarked; the classes most like one you liked; and two classes that add up to a longer row.
+- **intervals.icu**: a planned row on its calendar whose description links a Peloton class gets that class's skyline as steps (`[peloton] calendar`). For planning only: Oarlink follows a planned workout from a FIT file in the workouts folder, never from the calendar.
+
+To set it up:
+
+1. Run `sudo -u oarlink /opt/oarlink/venv/bin/python -m oarlink --setup-peloton` and follow what it says: sign in at members.onepeloton.com in a private browser window, paste one line into the browser's console, and paste what it prints. Oarlink checks it with Peloton and keeps it in `/etc/oarlink/peloton-auth.json`, readable only by Oarlink. Your password never reaches Oarlink.
+2. Set `[peloton] enabled = true` on the Settings page or in the settings file, and restart Oarlink.
+3. Fetch the classes once: `... --peloton update` (one request a second, one per class, so this takes a while). After that Oarlink keeps them current: your history within half an hour after a row, new classes early on Sunday, the calendar every morning.
+
+Oarlink uses Peloton's unofficial members API, gently (one request a second, waiting when Peloton is busy) and only with your own sign-in. Keep the classes and their plans for yourself: they are Peloton's. When Peloton no longer accepts the sign-in, the Classes view says so: run step 1 again. `--peloton forget` deletes the saved sign-in.
 
 ## MQTT and Home Assistant
 
@@ -329,6 +349,7 @@ All settings live in `/etc/oarlink/settings.toml` and can be changed on the Sett
 | `coach` | on or off, FTP, W', heart-rate zones, cue sensitivity, workouts folder, seat sensor, technique level |
 | `mqtt` | broker, port, TLS, user, topic |
 | `claude` | on or off, model, effort, language |
+| `peloton` | Peloton's classes on the coach page, off by default; their skylines on the intervals.icu calendar |
 
 ## Command line
 
@@ -340,6 +361,8 @@ Run as the service user, for example `sudo -u oarlink /opt/oarlink/venv/bin/pyth
 | `--setup-intervals`, `--setup-strava` | link intervals.icu or Strava |
 | `--setup-claude` | save an Anthropic API key |
 | `--setup-mqtt` | save the MQTT broker's password |
+| `--setup-peloton` | save your Peloton sign-in (see [Peloton classes](#peloton-classes-optional)) |
+| `--peloton test`, `forget`, `update`, `history`, `index`, `calendar` | check or delete the Peloton sign-in; fetch new classes, your history, or rebuild the Classes view's list; show the skylines the calendar would get |
 | `--upload ID` | send a saved session to every linked service |
 | `--fit ID OUT`, `--tcx ID OUT` | write a saved session as a FIT or TCX file |
 | `--source KIND` | use this rower for this run |
@@ -359,6 +382,7 @@ Oarlink is being tested on one setup: a Raspberry Pi 3B with a WaterRower, read 
 - **A Concept2 PM5** (RowErg, SkiErg or BikeErg). Oarlink reads a PM5 over Bluetooth, force curve included (see [A Concept2](#a-concept2)), built on Concept2's interface definition and tried only against Oarlink's own PM5. A PM3, PM4 or PM5 on a USB cable is read too, tried only against Concept2's examples. Tell us how it went on a real one, with the PM's model and firmware version (Oarlink logs them). For the PM5, a recording also helps a lot: open [pm5-dump](https://ergarcade.github.io/pm5-dump) in Chrome on a computer, connect it to your PM5, select all messages (the force curve too), row a few minutes with some harder strokes, and attach the JSON file and the PM5's firmware version to an issue.
 - **A rower with a flywheel sensor** (a reed or Hall sensor with a magnet on the flywheel, as [Open Rowing Monitor](https://github.com/JaapvanEkris/openrowingmonitor) uses: Concept2 Model B to E, NordicTrack RX800, Schwinn Windrigger, Merach R50, Sportstech WRX700 and others). Oarlink reads it on the Pi's GPIO (see [A rower without electronics](#a-rower-without-electronics)), tested so far only with Open Rowing Monitor's recordings. If you have one wired up, tell us how it went, with your rower's make and model and a recording of the pulses (`[flywheel] capture`).
 - **Rowers with their own protocol** (Domyos, Echelon, Sportstech, Sports Plus, Merach, FitShow, Pafers, iConsole, ProForm and NordicTrack, Kettler Coach S; see [Rowers with their own protocol](#rowers-with-their-own-protocol)): read as qdomyos-zwift reads them, not yet tried on a real one. Tell us how it went, with the make and model and the log from `journalctl -u oarlink`.
+- **Peloton classes** (see [Peloton classes](#peloton-classes-optional)): ported from SmartRowBridge, not tried with Oarlink, as the Peloton app isn't available in the Netherlands. With a membership, tell us how it went: the setup, the Classes view, and the log from `journalctl -u oarlink`.
 - **Watches**: Garmins without ANT+ FE-C (Venu, Vivoactive, Instinct) on Oarlink Bike, and watches of other brands.
 - **Bike apps and bike computers** on Oarlink Bike: TrainerRoad, Rouvy, MyWhoosh, Garmin Edge, Wahoo. Does yours take FTMS, CPS and CSC together, or only one?
 

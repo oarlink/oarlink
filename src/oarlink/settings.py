@@ -164,6 +164,14 @@ class MqttSettings:
 
 
 @dataclass
+class PelotonSettings:
+    # Peloton's row classes on the coach page (Classes), ranked by their class plans; with your own
+    # sign-in to Peloton's unofficial members API (python -m oarlink --setup-peloton). Off by default.
+    enabled: bool = False
+    calendar: bool = True  # also the class's skyline on planned Peloton rows in intervals.icu (if set up)
+
+
+@dataclass
 class ClaudeSettings:
     # A report on each saved session, written by Claude (Anthropic's API); key: python -m oarlink
     # --setup-claude. Off by default: the session's totals and the coach's analysis, heart rate
@@ -189,6 +197,7 @@ class Settings:
     mqtt: MqttSettings = field(default_factory=MqttSettings)
     coach: CoachSettings = field(default_factory=CoachSettings)
     claude: ClaudeSettings = field(default_factory=ClaudeSettings)
+    peloton: PelotonSettings = field(default_factory=PelotonSettings)
 
     def validate(self) -> None:
         if self.source.kind not in SOURCE_KINDS:

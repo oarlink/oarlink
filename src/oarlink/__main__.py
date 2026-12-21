@@ -85,6 +85,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--setup-claude", action="store_true", help="save an Anthropic API key for Claude's reports and exit"
     )
     p.add_argument("--setup-strava", action="store_true", help="set up uploads to Strava and exit")
+    p.add_argument("--setup-peloton", action="store_true", help="save your Peloton sign-in and exit")
+    p.add_argument(
+        "--peloton",
+        choices=("test", "forget", "update", "history", "index", "calendar"),
+        help="Peloton by hand: check or forget the sign-in, fetch new classes, your history, rebuild the "
+        "index, or show the calendar skylines it would add",
+    )
     p.add_argument("--upload", metavar="ID", help="send a saved session to every set-up destination and exit")
     p.add_argument("--fit", nargs=2, metavar=("ID", "OUT"), help="write a saved session's FIT file and exit")
     p.add_argument("--tcx", nargs=2, metavar=("ID", "OUT"), help="write a saved session's TCX file and exit")
@@ -136,6 +143,84 @@ def setup_mqtt(args: argparse.Namespace) -> int:
     path = _secrets_dir(args) / "mqtt.json"
     save_secret(path, {"password": password})
     print(f"Saved in {path} (readable by the service only)")
+    return 0
+
+
+def peloton_paths(args: argparse.Namespace, s: settings_mod.Settings) -> Any:
+    from .peloton import Paths
+
+    state = Path(s.sessions.directory).parent  # /var/lib/oarlink
+    return Paths(
+        auth=_secrets_dir(args) / "peloton-auth.json",
+        cache=state / "peloton-cache",
+        index=state / "peloton" / "classes.json",
+        sessions=Path(s.sessions.directory),
+    )
+
+
+def peloton_tool(args: argparse.Namespace) -> int:
+    """Peloton by hand, as the service user: the sign-in, and the jobs the service runs on its own."""
+    from .peloton import auth, plans
+
+    s = settings_mod.load(args.config)
+    p = peloton_paths(args, s)
+    if args.setup_peloton:
+        print((auth.__doc__ or "").split("\n\n", 3)[3])  # how to get the sign-in to paste
+        try:
+            token = auth.set_up(p.auth, getpass.getpass("Paste the two values (hidden): "))
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+        print(f"Saved in {p.auth}. Signed in to Peloton as {auth.username(token)}.")
+        print("Close the private browser window now (without signing out).")
+        if not s.peloton.enabled:
+            print("Turn it on with [peloton] enabled = true in the settings.")
+        return 0
+    command = args.peloton
+    if command == "forget":
+        p.auth.unlink(missing_ok=True)
+        print("Saved Peloton sign-in deleted.")
+        return 0
+    try:
+        if command == "test":
+            print(f"Peloton sign-in works: {auth.username(auth.access_token(p.auth))}.")
+            return 0
+        if command in ("update", "history"):
+            client = plans.signed_in(p.auth)
+            if command == "update":
+                print("Fetching new classes, one request a second: the first time takes a while ...")
+                n = plans.fetch(client, p.cache, minutes=list(plans.CLASS_LENGTHS), refresh=True)
+                print(f"{n} classes downloaded.")
+            print(f"Your workout history: {plans.fetch_history(client, p.cache)} workouts.")
+        if command == "calendar":
+            return asyncio.run(_peloton_calendar(args, p))
+    except auth.SignInNeeded as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    except (plans.Refused, plans.GaveUp) as exc:
+        print(f"Peloton: {exc}", file=sys.stderr)
+        return 1
+    entries = plans.build_index(p.cache, p.sessions)
+    plans.write_index(entries, p.index)
+    print(f"Indexed {len(entries)} classes into {p.index}.")
+    return 0
+
+
+async def _peloton_calendar(args: argparse.Namespace, p: Any) -> int:
+    from datetime import date
+
+    import aiohttp
+
+    from .peloton.calendar import add_skylines
+    from .uploads import IntervalsIcu
+
+    intervals = IntervalsIcu(_secrets_dir(args) / "intervals.json")
+    if not intervals.configured():
+        print("intervals.icu is not set up (--setup-intervals).", file=sys.stderr)
+        return 1
+    async with aiohttp.ClientSession() as http:
+        for line in await add_skylines(http, intervals, p.cache, date.today(), dry_run=True):
+            print(line)
     return 0
 
 
@@ -320,6 +405,8 @@ def tools(args: argparse.Namespace) -> int | None:
         return setup_mqtt(args)
     if args.setup_claude:
         return setup_claude(args)
+    if args.setup_peloton or args.peloton:
+        return peloton_tool(args)
     if not (args.upload or args.fit or args.tcx):
         return None
     s = settings_mod.load(args.config)
@@ -862,6 +949,13 @@ class Runtime:
 
                 background.append(save_handle)
 
+        if s.peloton.enabled:
+            from .peloton import PelotonJobs
+            from .uploads import IntervalsIcu
+
+            calendar = IntervalsIcu(_secrets_dir(args) / "intervals.json") if s.peloton.calendar else None
+            background.append(PelotonJobs(peloton_paths(args, s), calendar=calendar).run)
+
         updater = None
         if s.web.enabled and not args.no_web:
             from .selfupdate import Updater
@@ -896,6 +990,7 @@ class Runtime:
                 settings_problem=self.settings_problem,
                 batteries=self.batteries.all,
                 updater=updater,
+                peloton_index=peloton_paths(args, s).index if s.peloton.enabled else None,
                 problems=lambda: [
                     *self.problems,
                     *(

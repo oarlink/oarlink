@@ -38,6 +38,7 @@ def run(scenario, tmp_path, **kw):
 
     clock = kw.pop("clock", None)
     updater = kw.pop("updater", None)
+    peloton_index = kw.pop("peloton_index", None)
     server = WebServer(
         status=lambda: {
             "source": {"name": "SmartRow", "connected": True},
@@ -49,6 +50,7 @@ def run(scenario, tmp_path, **kw):
         restart=restart,
         run_command=run_command,
         updater=updater,
+        peloton_index=peloton_index,
         **({"clock": clock} if clock else {}),
     )
 
@@ -305,3 +307,29 @@ def test_updates_need_a_login_and_a_version_number(tmp_path):
 
     run(scenario, tmp_path, updater=fake)
     assert fake.asked == ["check", "9.9", "0.2.0"]
+
+
+def test_peloton_classes_only_when_on_and_written(tmp_path):
+    index = tmp_path / "peloton" / "classes.json"
+
+    async def off(client, origin):
+        assert (await client.get("/peloton/classes.json")).status == 404
+
+    run(off, tmp_path)
+
+    async def not_yet(client, origin):
+        assert (await client.head("/peloton/classes.json")).status == 404  # the coach page hides Classes
+
+    run(not_yet, tmp_path, peloton_index=index)
+    index.parent.mkdir()
+    index.write_text('{"generated": 1, "classes": []}')
+    (index.with_name("sync.json")).write_text('{"ok": true}')
+
+    async def on(client, origin):
+        r = await client.get("/peloton/classes.json")
+        assert r.status == 200 and (await r.json())["classes"] == []
+        assert r.headers["Cache-Control"] == "no-store"
+        assert (await client.head("/peloton/classes.json")).status == 200
+        assert (await (await client.get("/peloton/sync.json")).json()) == {"ok": True}
+
+    run(on, tmp_path, peloton_index=index)

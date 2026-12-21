@@ -276,3 +276,46 @@ table.laps td.n { color: var(--dim); font-weight: 700; }
 #ssLaps table.laps td, #ssLaps table.laps th { padding: 6px 8px; }
 table.laps tr.rest td { color: var(--dim); font-size: .9em; }
 table.laps .dim { color: var(--dim); }
+
+/* Peloton classes, ranked by their class plans (oarlink.peloton.plans index) */
+#classes { overflow-y: auto; -webkit-user-select: text; user-select: text; padding: 3px; }  /* room for focus rings */
+#classes .sessbar input, #classes .sessbar select { flex: 1 1 0; min-width: min(12em, 100%); }  /* search and order share the row equally */
+.csync { margin: 4px 0 2px; font-size: 13px; color: var(--dim, #878787); }
+.csync.warn { color: #e3b341; font-weight: 600; }
+.cfilters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cfilters select, .sessbar input, #cStack select { font: inherit; font-size: var(--label); color: var(--fg);
+  background: var(--tile); border: 1px solid var(--faint); border-radius: 10px; padding: 6px 8px; }
+.sessbar input { flex: 1; min-width: min(10em, 100%); }
+.dd { position: relative; }
+.dd summary { list-style: none; cursor: pointer; font-size: var(--label); background: var(--tile);
+  border: 1px solid var(--faint); border-radius: 10px; padding: 6px 28px 6px 10px; white-space: nowrap; }
+.dd summary::-webkit-details-marker { display: none; }
+.dd summary::after { content: "▾"; position: absolute; right: 10px; color: var(--dim); }
+.ddmenu { position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; min-width: 15em; background: var(--tile);
+  border: 1px solid var(--faint); border-radius: 10px; padding: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.6);
+  display: flex; flex-direction: column; gap: 2px; font-size: var(--label); }
+.ddmenu label { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+.ddmenu label:hover { background: var(--faint); }
+.ddmenu button { margin-top: 4px; font-size: var(--label); }
+.chip { display: inline-flex; align-items: center; gap: 4px; font-size: var(--label); background: var(--tile);
+  border: 1px solid var(--faint); border-radius: 10px; padding: 5px 9px; cursor: pointer; }
+.chip input { margin: 0; }
+.cstar { color: var(--amber); }
+.ctaken { color: var(--green); font-size: var(--label); }
+.crow { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.ctop { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.ctitle { font-weight: 700; font-size: clamp(15px, 2.4vmin, 21px); }
+.csub { color: var(--dim); font-size: var(--label); }
+.cnums { display: flex; gap: 14px; text-align: right; flex: none; }
+.cnums b { display: block; font-size: clamp(16px, 2.8vmin, 24px); font-variant-numeric: tabular-nums; }
+.cgraph { display: block; width: 100%; height: 40px; }
+.cgraph rect[data-info] { cursor: pointer; }
+.cpick.on { color: var(--fg); }
+.cbtns { display: flex; gap: 8px; align-items: center; }
+#classes a { color: #5aa5f0; font-size: var(--label); }
+.ckey { display: flex; flex-wrap: wrap; gap: 12px; font-size: var(--label); color: var(--dim); }
+.ckey i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; }
+#cStack summary { cursor: pointer; font-weight: 700; }
+#cStack .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+
+@media (pointer: coarse) { #classes select, #classes input, #classes .dd summary { font-size: max(16px, var(--label)) !important; } }  /* iOS zooms in on smaller */
