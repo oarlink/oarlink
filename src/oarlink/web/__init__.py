@@ -241,7 +241,11 @@ class WebServer:
         batteries: Callable[[], list[dict[str, Any]]] | None = None,
         updater: Any = None,  # selfupdate.Updater: Settings' Updates
         peloton_index: Path | None = None,  # Peloton's classes.json (and sync.json beside it); None: off
+        list_radios: Callable[[], list[Any]] | None = None,  # the Bluetooth radios (tests give their own)
     ) -> None:
+        from .. import radio
+
+        self.list_radios = list_radios or radio.list_adapters
         self.peloton_index = peloton_index
         self.updater = updater
         self.settings_problem = settings_problem  # the settings file was unusable at start
@@ -302,6 +306,7 @@ class WebServer:
         app.router.add_get("/settings.css", self._file("settings.css", "text/css"))
         app.router.add_get("/api/status", self._get_status)
         app.router.add_get("/api/settings", self._get_settings)
+        app.router.add_post("/api/radio-plan", self._radio_plan)
         app.router.add_post("/api/login", self._login)
         app.router.add_post("/api/logout", self._logout)
         app.router.add_post("/api/settings", self._post_settings)
@@ -652,10 +657,8 @@ class WebServer:
     def _need_login(self, request: web.Request) -> web.Response | None:
         return None if self._authorised(request) else self._json({"error": "log in first"}, 401)
 
-    async def _post_settings(self, request: web.Request) -> web.Response:
-        if (refused := self._need_login(request)) is not None:
-            return refused
-        changes = await self._body(request)
+    def _merged(self, changes: dict[str, Any]) -> settings_mod.Settings | web.Response:
+        """The settings with these changes, or the answer that says why they can't be."""
         current = asdict(self.settings)
         for section, values in changes.items():
             if section not in current or not isinstance(values, dict):
@@ -665,9 +668,30 @@ class WebServer:
                     return self._json({"error": f"{section}.{key} cannot be changed here"}, 400)
                 current[section][key] = value
         try:
-            new = settings_mod.from_dict(current)
+            return settings_mod.from_dict(current)
         except ValueError as exc:
             return self._json({"error": str(exc)}, 400)
+
+    async def _radio_plan(self, request: web.Request) -> web.Response:
+        """What would go on which Bluetooth radio with the settings as on the form (not saved)."""
+        new = self._merged(await self._body(request))
+        if isinstance(new, web.Response):
+            return new
+        from .. import radio_layout
+
+        adapters = await asyncio.to_thread(self.list_radios)
+        try:
+            rows = radio_layout.capacity(new, adapters)
+        except RuntimeError as exc:
+            return self._json({"error": str(exc), "radios": [], "adapters": _radio_names(adapters)})
+        return self._json({"radios": rows, "adapters": _radio_names(adapters)})
+
+    async def _post_settings(self, request: web.Request) -> web.Response:
+        if (refused := self._need_login(request)) is not None:
+            return refused
+        new = self._merged(await self._body(request))
+        if isinstance(new, web.Response):
+            return new
         try:
             await asyncio.to_thread(settings_mod.save, new, self.settings_path)
         except ValueError as exc:
@@ -882,3 +906,9 @@ class WebServer:
 async def _run(command: tuple[str, ...]) -> int:
     proc = await asyncio.create_subprocess_exec(*command)
     return await proc.wait()
+
+
+def _radio_names(adapters: list[Any]) -> list[dict[str, Any]]:
+    from ..radio_layout import label
+
+    return [{"name": a.name, "mac": a.mac, "usb": a.usb, "label": label(a)} for a in adapters]

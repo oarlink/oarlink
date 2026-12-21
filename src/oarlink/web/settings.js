@@ -88,7 +88,7 @@ function radiosText(devices, places) {
   return Object.entries(byRadio).map(([radio, list]) => {
     const apps = list.reduce((n, d) => n + (d.apps || 0), 0);
     const items = list.map((d) => `${d.name || d.label}: ${d.apps ? `${d.apps} app(s)` : STATE_TEXT[d.state] || d.state || "–"}`);
-    return `Dongle ${radio} (about ${places || 3} places, for apps and for offering devices; ${apps} app(s) now): ${items.join(", ")}`;
+    return `Dongle ${radio} (${places || 3} places, for apps and for offering devices; ${apps} app(s) now): ${items.join(", ")}`;
   }).join("; ");
 }
 
@@ -287,8 +287,10 @@ async function fillForm() {
   $("intervals").checked = settings.uploads.intervals;
   $("intervals-mode").value = settings.uploads.intervals_mode;
   $("strava").checked = settings.uploads.strava;
+  for (const [id, key] of Object.entries(RADIO_PICKS)) $(id).dataset.want = settings.radio[key] || "";
   showDependents();
   formFilled = true;
+  refreshRadios();
 }
 
 async function act(path, body, question) {
@@ -357,12 +359,18 @@ $("login-button").addEventListener("click", async () => {
   }
 });
 
-$("settings").addEventListener("submit", (event) => {
+$("settings").addEventListener("submit", async (event) => {
   event.preventDefault();
-  const question = sessionRunning
-    ? "A session is being rowed. Saving restarts Oarlink: the session is saved as it is, and rowing on starts a new one. Save now?"
-    : null;
-  act("/api/settings", {
+  const questions = [];
+  if (sessionRunning) questions.push("A session is being rowed. Saving restarts Oarlink: the session is saved as it is, and rowing on starts a new one.");
+  const over = await refreshRadios();
+  if (over.length) questions.push(`No place on the Bluetooth radios for: ${over.join(", ")}. Oarlink starts without them.`);
+  act("/api/settings", formSettings(), questions.length ? `${questions.join(" ")} Save now?` : null);
+});
+
+// Every setting as the form has it now: saved by Save, and shown on the radios before that.
+function formSettings() {
+  return {
     source: { kind: $("source-kind").value, rower_address: $("rower-address").value.trim() },
     outputs: {
       ftms: $("ftms").checked,
@@ -419,8 +427,10 @@ $("settings").addEventListener("submit", (event) => {
     },
     claude: { enabled: $("claude-on").checked, effort: $("claude-effort").value, model: $("claude-model").value },
     peloton: { enabled: $("peloton").checked, calendar: $("peloton-calendar").checked },
-  }, question);
-});
+    radio: { rower: radioPick("radio-rower"), strap: radioPick("radio-strap"), seat_pod: radioPick("radio-seat-pod") },
+  };
+}
+
 $("forget").addEventListener("click", () => act("/api/forget-rower"));
 $("restart").addEventListener("click", () => act("/api/restart", {}, "Restart Oarlink?"));
 $("upd-check").addEventListener("click", () => { show("upd-text", "Checking…"); loadUpdate(true); });
@@ -452,3 +462,51 @@ function showDependents() {
   }
 }
 $("settings").addEventListener("change", showDependents);
+
+// ------------------------------------------------------------------ Bluetooth radios
+// What goes on which radio with the form as it is (radio_layout.py), before saving (open point 14,
+// 21 Dec 2026): each dongle offers 3 devices to apps, the Pi's own radio 1 on its own.
+const RADIO_PICKS = { "radio-rower": "rower", "radio-strap": "strap", "radio-seat-pod": "seat_pod" };
+const radioPick = (id) => $(id).dataset.want !== undefined ? $(id).dataset.want : $(id).value;
+const escHtml = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+function radioRow(r) {
+  const what = { apps: " offers to apps", sources: " reads", unused: ": not used", missing: "" }[r.role] || "";
+  const count = r.role === "apps" ? ` (${r.used} of ${r.limit})`
+    : r.role === "sources" ? ` (${r.used}; tested without loss up to ${r.limit})` : "";
+  const items = r.items.length ? `: ${escHtml(r.items.join(", "))}` : "";
+  const over = r.over.length && r.role !== "missing" ? ` <b>No place: ${escHtml(r.over.join(", "))}.</b>` : "";
+  return `<li${r.over.length ? ' class="warn"' : ""}><b>${escHtml(r.label)}</b>${what}${items}${count}${over}</li>`;
+}
+
+function fillPicks(adapters) {
+  for (const id of Object.keys(RADIO_PICKS)) {
+    const sel = $(id), want = radioPick(id);
+    const opts = [["", "Automatic (the radio for sources)"], ...adapters.map((a) => [a.mac || a.name, a.label])];
+    if (want && !opts.some(([v]) => v.toUpperCase() === want.toUpperCase())) opts.push([want, `${want} (not found)`]);
+    sel.innerHTML = opts.map(([v, t]) => `<option value="${escHtml(v)}">${escHtml(t)}</option>`).join("");
+    sel.value = opts.find(([v]) => v.toUpperCase() === want.toUpperCase())?.[0] ?? "";
+    delete sel.dataset.want;
+  }
+}
+
+let radioAsk = 0;
+async function refreshRadios() {
+  if (!formFilled) return [];
+  const ask = ++radioAsk;
+  try {
+    const r = await api("/api/radio-plan", formSettings());
+    if (ask !== radioAsk) return [];
+    if (r.adapters.length) fillPicks(r.adapters);
+    const over = r.radios.flatMap((x) => x.over);
+    $("radio-plan").innerHTML = r.error ? `<li class="warn">${escHtml(r.error)}</li>`
+      : r.radios.map(radioRow).join("") || "<li>No Bluetooth radio found.</li>";
+    $("radio-hint").hidden = !over.length;
+    return over;
+  } catch (e) {
+    $("radio-plan").innerHTML = `<li class="warn">${escHtml(e.message)}</li>`;
+    return [];
+  }
+}
+let radioTimer = null;
+$("settings").addEventListener("change", () => { clearTimeout(radioTimer); radioTimer = setTimeout(refreshRadios, 250); });

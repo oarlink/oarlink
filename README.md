@@ -82,7 +82,7 @@ Off by default. After each session Claude (Anthropic's API) reads the coach's nu
 **Recommended**
 
 - A **Bluetooth 5 USB dongle** (tested: TP-Link UB500). With a dongle, each Bluetooth output is a device of its own and the Pi's built-in radio is left for the rower and the strap. Without one, the Pi's radio offers one output at a time (a setting).
-- A **second dongle** if you use many apps at once. One dongle has room for about three apps; a second one takes the bike and the copies for the SmartRow and Quiske apps, so the first keeps its room for the rowing apps.
+- A **second dongle** if you use many apps at once. A UB500 offers at most three devices to apps (measured: it refuses a fourth); a second one takes the bike, the heart rate sensor and the copies for the SmartRow and Quiske apps, so the first keeps its room for the rowing apps. A dongle can also read a source instead (the rower, the strap or the seat pod; Settings, Advanced), and is then not used for apps.
 - An **ANT+ USB stick** (Dynastream ANTUSB2 or ANTUSB-m) for Garmin watches over ANT+, ANT+ straps and the temperature sensor.
 - A **heart-rate strap**, ANT+ or Bluetooth. For HRV: a Bluetooth strap that sends beat-to-beat intervals, such as a Polar H10.
 
@@ -258,7 +258,7 @@ Port 80, on any phone or tablet on the same Wi-Fi. SmartRowBridge's page, ported
 - **Live**: one layout for the whole row. A banner says what you row now (warming up, Easy, interval 2, recovery, or a workout's step with its target); watts, rate, pace and time stay in their places; a table lists the intervals (time, watts, pace, rate, heart rate, shape). Power and heart-rate zones, and with the coach the force curve over your Easy shape, the cue and each effort's summary.
 - **Saved sessions**: the session over time (watts and heart rate, the efforts shaded), intervals and rests as a table, what the coach saw, pictures for Strava.
 - **Progress**: over weeks, with bests so far (fastest 500 m to 5 km, best 1-, 5- and 20-minute power, anywhere inside a row) and a steadiness score for Easy rowing.
-- **Settings** (behind the PIN): every setting, restarting Oarlink and shutting down the Pi. Under Details, each Bluetooth device per dongle and what it does now: connected, offered, waiting, or no place (each dongle holds about three).
+- **Settings** (behind the PIN): every setting, restarting Oarlink and shutting down the Pi. Bluetooth radios shows, before you save, what goes on which radio with the choices on the page and what has no place (three devices for apps per dongle, one on the Pi's own radio without a dongle). Under Details, each Bluetooth device per dongle and what it does now: connected, offered, waiting, or no place.
 - **Classes** (optional): Peloton's row classes, ranked by their class plans; see [Peloton classes](#peloton-classes-optional).
 - **Alerts**: what needs you (a radio missing, a card full, a device with no place on the dongle) shows in a red bar until it is solved.
 
@@ -341,7 +341,7 @@ All settings live in `/etc/oarlink/settings.toml` and can be changed on the Sett
 | `heart_rate` | ANT+ and Bluetooth strap on or off; one specific strap |
 | `temperature` | the ANT+ temperature sensor |
 | `outputs` | FTMS, PM5, ANT+, bike (FTMS bike, CPS, CSC), wheel size, the SmartRow and pod copies, the device name |
-| `radio` | which radio is for the rower and strap, which for the apps, and the second dongle (`auto` by default) |
+| `radio` | which radio is for the rower and strap, which for the apps, and the second dongle (`auto` by default); a radio of its own for the rower, the strap or the seat pod (`rower`, `strap`, `seat_pod`: a MAC address) |
 | `web` | the page's port and the PIN hash |
 | `handle` | the phone on the handle, its https port, phyphox |
 | `sessions` | saving sessions and where |

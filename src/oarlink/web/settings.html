@@ -109,6 +109,13 @@
   </fieldset>
 
   <fieldset>
+    <legend>Bluetooth radios</legend>
+    <p class="muted">What goes on which radio with the choices on this page, before you save. Each dongle offers up to 3 devices to apps; the Pi's own radio, without a dongle, offers 1.</p>
+    <ul id="radio-plan"></ul>
+    <p class="warn" id="radio-hint" hidden>Turn off what you don't use, or add a dongle. Under Advanced, a source can move to another radio.</p>
+  </fieldset>
+
+  <fieldset>
     <legend>Coach</legend>
     <label><input type="checkbox" id="coach-on"> Interval coach (needs a SmartRow's force curve)</label>
     <div data-show="coach-on">
@@ -240,6 +247,10 @@
       <input type="number" id="temperature-number" min="0" max="65535"></label>
     <label>ANT+ number of the rower for watches (0: automatic, a number that stays the same on this Pi)
       <input type="number" id="ant-device-number" min="0" max="65535"></label>
+    <label>Radio for the rower <select id="radio-rower"></select></label>
+    <label>Radio for the Bluetooth strap <select id="radio-strap"></select></label>
+    <label>Radio for the seat pod <select id="radio-seat-pod"></select></label>
+    <p class="muted">A dongle chosen for a source reads with the Pi's Bluetooth and is no longer used for apps.</p>
   </details>
 
   <div class="actions">

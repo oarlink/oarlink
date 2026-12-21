@@ -17,7 +17,7 @@ import logging
 import re
 import socket
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 log = logging.getLogger(__name__)
@@ -181,15 +181,28 @@ def give_back(adapter: Adapter) -> None:
     log.info("Gave %s back to BlueZ", adapter.name)
 
 
-@dataclass(frozen=True)
+# What the radios hold, from the radio test of 21 Dec 2026 (spikes/radiotest in the history repo):
+# a UB500 refuses a fourth connectable advertising set ("connection limit exceeded"), so three
+# devices for apps per dongle is the chip's limit; the built-in radio has no extended advertising,
+# so on its own it offers one. As the radio for sources, the built-in radio read 6 devices and a
+# dongle 3 without loss (no more were tried).
+APP_PLACES_DONGLE = 3
+APP_PLACES_BUILT_IN = 1
+SOURCES_TESTED = {False: 6, True: 3}  # usb -> devices read without loss in the test
+SOURCE_ROLES = ("rower", "strap", "seat_pod")
+
+
+@dataclass
 class Plan:
     """Which radio does what. No central: no Bluetooth rower or strap. No peripheral: no FTMS.
     second: a second dongle for the apps, which takes the cycling profiles (CPS, CSC, bike) so the
-    first keeps its places for the rowing apps; None: everything on the peripheral."""
+    first keeps its places for the rowing apps; None: everything on the peripheral.
+    sources: a radio of its own for a source (rower, strap, seat_pod); the others use the central."""
 
     central: Adapter | None
     peripheral: Adapter | None
     second: Adapter | None = None
+    sources: dict[str, Adapter] = field(default_factory=dict)
 
     @property
     def peripherals(self) -> list[Adapter]:
@@ -199,8 +212,25 @@ class Plan:
     def one_radio(self) -> bool:
         return self.central is None and self.peripheral is not None
 
+    def source(self, role: str) -> Adapter | None:
+        """The radio that reads this source."""
+        return self.sources.get(role, self.central)
+
+    @property
+    def source_radios(self) -> list[Adapter]:
+        """Every radio that reads sources (BlueZ), once each."""
+        out: list[Adapter] = []
+        for a in [self.central, *(self.source(r) for r in SOURCE_ROLES)]:
+            if a is not None and all(a.name != b.name for b in out):
+                out.append(a)
+        return out
+
 
 def _find(adapters: list[Adapter], spec: str) -> Adapter:
+    if spec.lower() == "built-in":
+        for a in adapters:
+            if not a.usb:
+                return a
     for a in adapters:
         if spec in (a.name, (a.mac or "").upper()) or (a.mac and a.mac.upper() == spec.upper()):
             return a
@@ -216,12 +246,24 @@ def _by_mac(adapters: list[Adapter]) -> list[Adapter]:
     )
 
 
-def plan(adapters: list[Adapter], central: str = "", peripheral: str = "", second: str = "auto") -> Plan:
+def plan(
+    adapters: list[Adapter],
+    central: str = "",
+    peripheral: str = "",
+    second: str = "auto",
+    sources: dict[str, str] | None = None,
+) -> Plan:
     """Two radios: the built-in one for the rower and strap, the dongle for the apps.
     One radio: it serves the apps (FTMS), and the rower must be an S4 on USB.
     `central` / `peripheral` (hciN or MAC) override the choice by bus.
     `second`: a second dongle for the apps (the cycling profiles): "auto" another USB dongle if
-    there is one (the first by MAC), "off" none, or an hciN or MAC."""
+    there is one (the first by MAC), "off" none, or an hciN or MAC.
+    `sources`: a radio of its own for the rower, strap or seat pod (hciN, MAC or "built-in"). A
+    dongle named here stays with BlueZ for its sources and is never given to the apps."""
+    own = {
+        role: _find(adapters, spec) for role, spec in (sources or {}).items() if role in SOURCE_ROLES and spec
+    }
+    reading = {a.name for a in own.values()}
     c: Adapter | None
     p: Adapter | None
     if central or peripheral:
@@ -229,18 +271,32 @@ def plan(adapters: list[Adapter], central: str = "", peripheral: str = "", secon
         p = _find(adapters, peripheral) if peripheral else None
         if c is not None and p is not None and c.name == p.name:
             raise RuntimeError(f"central and peripheral are both {c.name}")
+        if p is not None and p.name in reading:
+            raise RuntimeError(f"{p.name} reads a source, so it cannot serve the apps")
     else:
         built_in = [a for a in adapters if not a.usb]
         dongles = _by_mac([a for a in adapters if a.usb])
+        free = [a for a in dongles if a.name not in reading]
         c = built_in[0] if built_in and dongles else None
-        p = dongles[0] if dongles else built_in[0] if built_in else None
+        if free:
+            p = free[0]
+        elif built_in and not dongles:
+            p = built_in[0]
+        else:
+            p = None  # every dongle reads sources: no radio left for the apps
+            if c is None and built_in:
+                c = built_in[0]
+    # a source on the central needs no entry of its own
+    own = {role: a for role, a in own.items() if c is None or a.name != c.name}
+    if p is not None and p.name in {a.name for a in own.values()}:
+        raise RuntimeError(f"{p.name} reads a source, so it cannot serve the apps")
     if p is None or second == "off":
-        return Plan(c, p)
-    taken = {a.name for a in (c, p) if a is not None}
+        return Plan(c, p, sources=own)
+    taken = {a.name for a in (c, p) if a is not None} | reading
     if second and second != "auto":
         s = _find(adapters, second)
         if s.name in taken:
             raise RuntimeError(f"the second peripheral {s.name} already has another role")
-        return Plan(c, p, s)
+        return Plan(c, p, s, sources=own)
     spare = _by_mac([a for a in adapters if a.usb and a.name not in taken])
-    return Plan(c, p, spare[0] if spare else None)
+    return Plan(c, p, spare[0] if spare else None, sources=own)

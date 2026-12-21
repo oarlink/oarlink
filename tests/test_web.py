@@ -39,6 +39,7 @@ def run(scenario, tmp_path, **kw):
     clock = kw.pop("clock", None)
     updater = kw.pop("updater", None)
     peloton_index = kw.pop("peloton_index", None)
+    list_radios = kw.pop("list_radios", None)
     server = WebServer(
         status=lambda: {
             "source": {"name": "SmartRow", "connected": True},
@@ -51,6 +52,7 @@ def run(scenario, tmp_path, **kw):
         run_command=run_command,
         updater=updater,
         peloton_index=peloton_index,
+        list_radios=list_radios,
         **({"clock": clock} if clock else {}),
     )
 
@@ -333,3 +335,28 @@ def test_peloton_classes_only_when_on_and_written(tmp_path):
         assert (await (await client.get("/peloton/sync.json")).json()) == {"ok": True}
 
     run(on, tmp_path, peloton_index=index)
+
+
+def test_radio_plan_for_the_form_as_it_is(tmp_path):
+    from oarlink.radio import Adapter
+
+    radios = [
+        Adapter("hci0", 0, "B8:27:EB:00:00:01", usb=False),
+        Adapter("hci1", 1, "A8:29:DC:00:00:03", usb=True),
+    ]
+
+    async def scenario(client, origin):
+        h = {"Origin": origin}
+        body = {"outputs": {"ftms": True, "pm5": True, "cps": True, "heart_rate_sensor": True}}
+        r = await (await client.post("/api/radio-plan", json=body, headers=h)).json()
+        dongle = next(x for x in r["radios"] if x["radio"] == "hci1")
+        assert dongle["limit"] == 3 and "Heart rate sensor" in dongle["over"]
+        assert [a["label"] for a in r["adapters"]] == ["Built-in radio", "Dongle 00:03"]
+        moved = {"radio": {"rower": "A8:29:DC:00:00:03"}, "source": {"kind": "smartrow"}}
+        r = await (await client.post("/api/radio-plan", json=moved, headers=h)).json()
+        assert next(x for x in r["radios"] if x["radio"] == "hci1")["role"] == "sources"
+        assert r["radios"][-1]["label"] == "No radio for the apps"
+        bad = await client.post("/api/radio-plan", json={"radio": {"nope": 1}}, headers=h)
+        assert bad.status == 400
+
+    run(scenario, tmp_path, list_radios=lambda: radios)

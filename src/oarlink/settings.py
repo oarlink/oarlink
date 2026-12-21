@@ -101,6 +101,11 @@ class RadioSettings:
     central: str = ""  # hciN or MAC of the radio for the rower and strap; empty: built-in radio
     peripheral: str = ""  # hciN or MAC of the radio for the apps; empty: USB dongle
     second_peripheral: str = "auto"  # a second dongle for the cycling profiles: auto | off | hciN or MAC
+    # A radio of its own per source (MAC, hciN or "built-in"); empty: the radio for sources above.
+    # A dongle named here stays with BlueZ to read and is not used for the apps.
+    rower: str = ""
+    strap: str = ""
+    seat_pod: str = ""
 
 
 @dataclass

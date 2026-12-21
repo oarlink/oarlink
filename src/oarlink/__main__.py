@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import contextlib
+import dataclasses
 import functools
 import getpass
 import logging
@@ -540,7 +541,8 @@ class Runtime:
         args, s = self.args, self.settings
         kind = args.source or s.source.kind
         address = s.source.rower_address or None
-        central = plan.central.name if plan.central else None
+        rower_radio = plan.source("rower")
+        central = rower_radio.name if rower_radio else None
 
         def make(kind: str, address: str | None) -> Source:
             if kind == "flywheel":
@@ -653,8 +655,11 @@ class Runtime:
             ", ".join(f"{a.name}={a.mac or '?'} ({'usb' if a.usb else 'built-in'})" for a in adapters)
             or "none",
         )
+        from . import radio_layout
+
+        kind = args.source or s.source.kind
         try:
-            plan = radio.plan(adapters, s.radio.central, s.radio.peripheral, s.radio.second_peripheral)
+            lay = radio_layout.layout(s, adapters, kind)
         except RuntimeError as exc:
             # A radio named in the settings that isn't there (a dongle unplugged, another Pi) ended
             # Oarlink at every start before the 13 Dec 2026 review, web page and all.
@@ -663,32 +668,30 @@ class Runtime:
                 f"The [radio] settings don't fit the radios on this Pi ({exc}); "
                 "they were chosen automatically. Fix [radio] in settings.toml."
             )
-            plan = radio.plan(adapters)
-        hub = None
-        if plan.central is not None:
-            from .sources.scan import ScanHub
+            lay = radio_layout.layout(
+                dataclasses.replace(s, radio=settings_mod.RadioSettings()), adapters, kind
+            )
+        plan = lay.plan
+        from .sources.scan import ScanHub
 
-            hub = ScanHub(plan.central.name)
+        hubs = {a.name: ScanHub(a.name) for a in plan.source_radios}  # one scanner per radio that reads
+
+        def hub_for(role: str) -> Any:
+            a = plan.source(role)
+            return hubs.get(a.name) if a is not None else None
+
+        hub = hub_for("rower")
 
         o = s.outputs
         use_ble = (o.ftms or o.pm5 or o.cps or o.csc or o.ftms_bike) and plan.peripheral is not None
         smartrow = (args.source or s.source.kind) in ("auto", "smartrow")
         pod_copy_wanted = use_ble and o.seat_pod_copy and s.coach.seat_sensor == "pod"
-        copies = (use_ble and o.smartrow_copy and smartrow) or pod_copy_wanted
-        # The second dongle only when the cycling profiles or the copies for the SmartRow and
-        # Quiske apps, and the rowing apps' devices, would share the first: the rowing apps keep
-        # the first dongle's room (17 Dec 2026: with the pulley's copy waiting there, a second
-        # app on the FTMS rower found no place).
-        hr_sensor = o.heart_rate_sensor and (o.ftms or o.pm5)
-        if plan.second is not None and not (
-            (o.cps or o.csc or o.ftms_bike or copies or hr_sensor) and (o.ftms or o.pm5)
-        ):
-            plan = radio.Plan(plan.central, plan.peripheral)
         log.info(
-            "Radios: rower and strap on %s, apps on %s%s%s",
+            "Radios: rower and strap on %s, apps on %s%s%s%s",
             plan.central.name if plan.central else "none",
             plan.peripheral.name if plan.peripheral else "none",
             f", cycling profiles on {plan.second.name}" if plan.second else "",
+            "".join(f", {role} on {a.name}" for role, a in plan.sources.items()),
             " (one radio: only an S4 rower)" if plan.one_radio else "",
         )
         if use_ble and s.outputs.smartrow_copy and smartrow:
@@ -719,24 +722,19 @@ class Runtime:
 
         outputs: list[Output] = []
         if use_ble and plan.peripheral is not None:
-            personas: list[Persona] = []
+            made: dict[str, Persona] = {}
             if s.outputs.ftms:
-                personas.append(
-                    FtmsPersona(
-                        name=s.outputs.name,
-                        on_command=on_command,
-                        capabilities=lambda: session.capabilities,
-                    )
+                made["ftms"] = FtmsPersona(
+                    name=s.outputs.name,
+                    on_command=on_command,
+                    capabilities=lambda: session.capabilities,
                 )
             if s.outputs.pm5:
-                personas.append(
-                    Pm5Persona(on_heart_rate=lambda bpm: on_heart_rate(bpm, loop.time(), "pm5_app"))
-                )
+                made["pm5"] = Pm5Persona(on_heart_rate=lambda bpm: on_heart_rate(bpm, loop.time(), "pm5_app"))
             # One bike with FTMS, CPS and CSC as they are on (bike_ble.py: one identity for watches
             # that pair, and one device in Zwift's lists)
-            cycling: list[Persona] = []
             if s.outputs.cps or s.outputs.csc or s.outputs.ftms_bike:
-                bike = BikePersona(
+                made["bike"] = BikePersona(
                     s.outputs.name,
                     ftms_bike=FtmsBikePersona(
                         name=s.outputs.name,
@@ -752,17 +750,13 @@ class Runtime:
                     if s.outputs.csc
                     else None,
                 )
-                cycling.append(bike)
             # The heart rate as a sensor of its own, for apps that take it only from one (CityRow Go):
             # with the cycling profiles, so on a second dongle it leaves the rowing apps their room
             if s.outputs.heart_rate_sensor and (s.outputs.ftms or s.outputs.pm5):
-                cycling.append(HeartRatePersona(s.outputs.name))
-            # With a second dongle the cycling profiles and the copies go there (plan.second is kept
-            # only when both groups have something).
-            if plan.second is not None:
-                groups = [(plan.peripheral, personas), (plan.second, cycling)]
-            else:
-                groups = [(plan.peripheral, personas + cycling)]
+                made["hr_sensor"] = HeartRatePersona(s.outputs.name)
+            # radio_layout places them: with a second dongle the cycling profiles, the heart rate
+            # sensor and the copies go there (the copies are offered on the last radio below)
+            groups = [(adapter, [made[k] for k in keys if k in made]) for adapter, keys in lay.groups]
             # a radio without sets offers only the first: the one the settings choose
             profile = PROFILE_KINDS[s.outputs.one_radio_profile]
             keys_dir = Path(s.sessions.directory).parent
@@ -784,7 +778,8 @@ class Runtime:
         background = []
         recorder = None  # (set below with sessions.save; the strap hands it the RR intervals)
         reporter = None  # Claude's reports, when on
-        if s.heart_rate.ble_strap and plan.central is not None and hub is not None:
+        strap_radio = plan.source("strap")
+        if s.heart_rate.ble_strap and strap_radio is not None and hub_for("strap") is not None:
             from .sources.heartrate_ble import HeartRateStrap
 
             def not_the_strap() -> set[str]:
@@ -792,9 +787,9 @@ class Runtime:
                 return self.own_addresses() | ({rower} if rower else set())
 
             strap = HeartRateStrap(
-                plan.central.name,
+                strap_radio.name,
                 on_heart_rate,
-                hub=hub,
+                hub=hub_for("strap"),
                 address=s.heart_rate.strap_address or None,
                 exclude=not_the_strap,
                 on_rr=lambda rr: recorder.add_rr(rr) if recorder is not None else None,
@@ -879,8 +874,8 @@ class Runtime:
                 workouts_dir=s.coach.workouts,
                 seat_sensor=s.coach.seat_sensor,
                 seat_pod=(
-                    plan.central.name if plan.central else None,
-                    hub,
+                    pod_radio.name if (pod_radio := plan.source("seat_pod")) else None,
+                    hub_for("seat_pod"),
                     s.coach.seat_pod_address,
                     self.own_addresses,
                 ),
