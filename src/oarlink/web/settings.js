@@ -261,6 +261,7 @@ async function fillForm() {
   $("coach-sensitivity").value = settings.coach.sensitivity;
   $("coach-w-prime").value = settings.coach.w_prime_j;
   $("coach-max-hr").value = settings.coach.max_hr;
+  $("coach-weight").value = settings.coach.weight_kg || 0;
   $("coach-hr-zones").value = settings.coach.hr_zones;
   $("coach-workouts").value = settings.coach.workouts;
   const seat = settings.coach.seat_sensor;
@@ -439,6 +440,7 @@ function formSettings() {
       sensitivity: $("coach-sensitivity").value,
       w_prime_j: parseInt($("coach-w-prime").value, 10) || 0,
       max_hr: parseInt($("coach-max-hr").value, 10) || 0,
+      weight_kg: parseFloat($("coach-weight").value) || 0,
       hr_zones: $("coach-hr-zones").value.replace(/\s+/g, ""),
       workouts: $("coach-workouts").value.trim(),
       seat_sensor: $("coach-seat-kind").value === "port" ? ($("coach-seat").value.trim() || "auto")

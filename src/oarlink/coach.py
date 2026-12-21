@@ -1095,6 +1095,8 @@ class IntervalCoach:
         self.power_total = 0.0
         self.length_total = 0.0
         self.trace: list[tuple[float, int, float]] = []  # (time, heart rate, power) per stroke
+        self.seat_travel: dict[float, float] = {}  # stroke time -> the seat's travel, cm (kleshnev.py)
+        self.weight_kg = 0.0  # the rower's body weight, for force per kg and weight-corrected times
         # Every stroke, for the session's activity file and later analysis:
         # (time, distance m, power W, strokes/min, heart rate, stroke length cm, force curve N, drive s)
         # (time, distance, power, spm, heart rate, length, force curve, drive_s, flag_drive_s, flag_recovery_s,
@@ -1277,6 +1279,8 @@ class IntervalCoach:
         self.length_total += s.stroke_length_cm
         self.trace.append((s.time, s.heart_rate_bpm, stroke_power(s)))
         events = self._seat_events(s)
+        if events and events.get("travel"):
+            self.seat_travel[s.time] = events["travel"]
         self.stroke_log.append(
             (
                 s.time,
@@ -1664,6 +1668,9 @@ class IntervalCoach:
         if hr:
             for d, h in zip(intervals, hr.pop("intervals")):
                 d.update(h)
+        from . import kleshnev
+
+        k_numbers = kleshnev.session_numbers(self.stroke_log, intervals, self.seat_travel, self.weight_kg)
         return {
             "strokes": n,
             "rowing_s": round((self.last_time or 0) - (self.first_time or 0)),
@@ -1697,6 +1704,7 @@ class IntervalCoach:
                 rhythm.easy_pairs(self.stroke_log, intervals), self.settings.technique_level
             ),
             "workout": workout_result,
+            "kleshnev": k_numbers,
             "findings": workout_mod.findings(workout_result)
             + findings(intervals)
             + steps.ladder_findings(ladders)
@@ -1704,7 +1712,8 @@ class IntervalCoach:
             + rhythm_lines
             + length_findings(self._length_note(), self.easy_drift())
             + heart_rate_findings(hr, intervals)
-            + steps.wbal_findings(w_bal),
+            + steps.wbal_findings(w_bal)
+            + kleshnev.findings(k_numbers),
         }
 
     def _fresh_record(self) -> dict | None:

@@ -48,6 +48,7 @@ class CoachOutput:
         sensitivity: str = "normal",
         w_prime_j: int = 0,
         max_hr: int = 0,
+        weight_kg: float = 0.0,
         hr_zones: str = "",
         sessions_dir: Path | None = None,
         workouts_dir: str = "",
@@ -82,6 +83,7 @@ class CoachOutput:
             reference=reference,
         )
         self.coach.w_prime = float(w_prime_j) if w_prime_j else None
+        self.coach.weight_kg = float(weight_kg)
         self.fixed_ftp = bool(ftp_w)
         self.fixed_w_prime = bool(w_prime_j)
         self.ftp_from = "settings" if ftp_w else None

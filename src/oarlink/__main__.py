@@ -966,6 +966,7 @@ class Runtime:
                 s.coach.sensitivity,
                 w_prime_j=s.coach.w_prime_j,
                 max_hr=s.coach.max_hr,
+                weight_kg=s.coach.weight_kg,
                 hr_zones=s.coach.hr_zones,
                 sessions_dir=Path(s.sessions.directory) if s.sessions.save else None,
                 workouts_dir=s.coach.workouts,

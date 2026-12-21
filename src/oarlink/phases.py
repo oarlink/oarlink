@@ -216,7 +216,15 @@ def stroke_events(
                 t = _from_crossing(ts3, cms3, ups[-1], rest + CROSS_CM, leaving=True)
                 if t > prev_off - 0.3:
                     knees = t
-    return {"catch": catch, "legs": legs, "knees_before": knees, "peak_v": peak_v, "peak_t": peak_t}
+    # travel: how far the seat went (cm), for the legs' share of the stroke (kleshnev.py)
+    return {
+        "catch": catch,
+        "legs": legs,
+        "knees_before": knees,
+        "peak_v": peak_v,
+        "peak_t": peak_t,
+        "travel": front - back,
+    }
 
 
 def previous_finish(prev: Sequence | None, row: Sequence) -> float | None:

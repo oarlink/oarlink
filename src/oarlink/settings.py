@@ -154,6 +154,7 @@ class CoachSettings:
     ftp_w: int = 0  # your rowing FTP; 0: from intervals.icu when set up, else efforts by steady rowing alone
     w_prime_j: int = 0  # your W' (J), for W' balance; 0: from intervals.icu when set up
     max_hr: int = 0  # your maximum heart rate; 0: from intervals.icu when set up
+    weight_kg: float = 0.0  # your body weight: force per kg and weight-corrected test times (Kleshnev 5.2)
     # each heart-rate zone's top in bpm, low to high ("125,140,155,170,185"); empty: from
     # intervals.icu when set up, else worked out from max_hr (tops at 60/70/80/90/100 %)
     hr_zones: str = ""
@@ -274,6 +275,8 @@ class Settings:
             raise ValueError("coach.ftp_w must be 0-1000")
         if not 0 <= self.coach.w_prime_j <= 100_000:
             raise ValueError("coach.w_prime_j must be 0-100000")
+        if self.coach.weight_kg and not 30 <= self.coach.weight_kg <= 200:
+            raise ValueError("coach.weight_kg must be 30-200 (or 0: not used)")
         if self.coach.max_hr and not 100 <= self.coach.max_hr <= 230:
             raise ValueError("coach.max_hr must be 0 or 100-230")
         if self.coach.hr_zones.strip():
@@ -437,6 +440,8 @@ def _toml_value(value: Any) -> str:
         return "true" if value else "false"
     if isinstance(value, int):
         return str(value)
+    if isinstance(value, float):
+        return repr(value)  # TOML floats as Python writes them: 0.0, 72.5
     if isinstance(value, str):
         escaped = value.replace("\\", "\\\\").replace('"', '\\"')
         if any(ord(c) < 0x20 for c in escaped):
