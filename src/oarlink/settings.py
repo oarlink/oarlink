@@ -199,6 +199,13 @@ class ClaudeSettings:
 
 
 @dataclass
+class McpSettings:
+    # Your saved sessions for an AI assistant such as Claude (mcp_server.py): read only, only from the
+    # home network, only with the key made in Settings. Off by default.
+    enabled: bool = False
+
+
+@dataclass
 class Settings:
     source: SourceSettings = field(default_factory=SourceSettings)
     flywheel: FlywheelSettings = field(default_factory=FlywheelSettings)
@@ -215,6 +222,7 @@ class Settings:
     coach: CoachSettings = field(default_factory=CoachSettings)
     claude: ClaudeSettings = field(default_factory=ClaudeSettings)
     peloton: PelotonSettings = field(default_factory=PelotonSettings)
+    mcp: McpSettings = field(default_factory=McpSettings)
 
     def validate(self) -> None:
         if self.source.kind not in SOURCE_KINDS:

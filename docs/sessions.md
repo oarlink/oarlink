@@ -46,6 +46,34 @@ To set it up:
 
 Oarlink uses Peloton's unofficial members API, gently and only with your own sign-in. Keep the classes and their plans for yourself: they are Peloton's. When Peloton no longer accepts the sign-in, Classes says so: run step 1 again. `--peloton forget` deletes the saved sign-in.
 
+## AI assistants (MCP)
+
+Oarlink can let an AI assistant such as Claude read your saved sessions, over the Model Context Protocol (MCP). It is read only and off by default.
+
+1. In **Settings, AI assistants**, tick the box, then **Make a key**, then **Save and restart**.
+2. The page shows the key once, in a line for Claude Code:
+   ```
+   claude mcp add --transport http oarlink http://<the Pi's address>/mcp --header "Authorization: Bearer <the key>"
+   ```
+   Paste it into a terminal on a computer in the same home network. Another assistant that speaks MCP over HTTP gets the same address and header.
+3. Ask, for example: "How did my steady power change this month?" or "Where in the stroke did my force fade in yesterday's row?"
+
+The assistant can:
+
+| Tool | What it gives |
+|---|---|
+| `search_sessions` | sessions by date, distance, length, with or without efforts |
+| `get_session` | one session with the coach's analysis and Claude's report |
+| `force_at_position` | the force at one place in the drive, stroke by stroke, and its mean per quarter of the session |
+| `curves_by_quarter` | four mean force curves, one per quarter of the session, in newton |
+| `weekly_trends` | sessions, distance, time and time per zone per week, best efforts, and the coach's sentences |
+
+It answers only from the home network (a private address) and only with the key. A new key stops the old one; Oarlink keeps only the key's SHA-256. The assistant itself may send what it reads to its maker, as any question you ask it.
+
+Claude's apps on claude.ai, the desktop and the phone reach connectors from Anthropic's servers, not from your home network, so they can't reach the Pi. Claude Code, running on your own computer, can.
+
+For the search and the stroke questions Oarlink keeps an index beside the sessions, `index.sqlite`. It is rebuilt from the session files whenever it is missing or out of date: deleting it loses nothing.
+
 ## MQTT and Home Assistant
 
 Off by default. Oarlink publishes `<topic>/metrics`, `<topic>/status` (with a last will) and `<topic>/batteries` (retained) to your broker, with `oarlink` as the topic by default. Set the broker under **Settings, Home Assistant**, and save its password with `--setup-mqtt`. TLS is supported.

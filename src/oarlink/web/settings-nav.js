@@ -56,6 +56,7 @@
     claude: () => (on("claude-on") ? "on" : "off"),
     "home-assistant": () => (on("mqtt") ? "on" : "off"),
     "peloton-part": () => (on("peloton") ? "on" : "off"),
+    ai: () => (on("mcp-on") ? "on" : "off"),
     appearance: () => window.oarlinkTheme.LABELS[window.oarlinkTheme.choice()],
     advanced: () => "",
     "pi-actions": () => "",

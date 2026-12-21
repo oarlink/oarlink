@@ -293,6 +293,22 @@ and what to do when the PIN is gone. -->
     </div>
   </fieldset>
 
+  <fieldset id="ai" data-section="AI assistants">
+    <legend>AI assistants</legend>
+    <label><input type="checkbox" id="mcp-on"> Let an AI assistant such as Claude read my saved sessions (read only, only in this home network)</label>
+    <p class="hint">It can search your sessions, read one with the coach's analysis, follow the force at one place in the stroke, and see your weeks. It can change nothing.</p>
+    <div data-show="mcp-on">
+      <p id="mcp-state" class="hint" aria-live="polite"></p>
+      <button type="button" id="mcp-key-button">Make a key</button>
+      <div id="mcp-key-box" hidden>
+        <p><b>Your key, shown only now.</b> Copy the line below into a terminal on the computer with Claude Code. A new key stops the old one.</p>
+        <textarea id="mcp-command" rows="3" readonly aria-label="The command with your key"></textarea>
+        <button type="button" id="mcp-copy">Copy</button>
+        <p class="hint">Another assistant: the address <code id="mcp-url"></code> and the header <code>Authorization: Bearer</code> with the key.</p>
+      </div>
+    </div>
+  </fieldset>
+
   <fieldset id="appearance" data-section="Appearance">
     <legend>Appearance</legend>
     <p class="hint">For this device only, and at once: no saving or restart. The live page's Menu has the same choice.</p>

@@ -294,6 +294,8 @@ async function fillForm() {
   $("mqtt-username").value = settings.mqtt.username;
   $("mqtt-topic").value = settings.mqtt.topic;
   $("peloton").checked = settings.peloton.enabled;
+  $("mcp-on").checked = Boolean(settings.mcp && settings.mcp.enabled);
+  mcpState();  // the key's state, now that the page is logged in
   $("peloton-calendar").checked = settings.peloton.calendar;
   $("intervals").checked = settings.uploads.intervals;
   $("intervals-mode").value = settings.uploads.intervals_mode;
@@ -468,6 +470,7 @@ function formSettings() {
       goal: $("claude-goal").value.trim(), sessions_per_week: parseInt($("claude-per-week").value, 10) || 0,
     },
     peloton: { enabled: $("peloton").checked, calendar: $("peloton-calendar").checked },
+    mcp: { enabled: $("mcp-on").checked },
     radio: { rower: radioPick("radio-rower"), strap: radioPick("radio-strap"), seat_pod: radioPick("radio-seat-pod") },
   };
 }
@@ -560,3 +563,38 @@ async function refreshRadios() {
 }
 let radioTimer = null;
 $("settings").addEventListener("change", () => { clearTimeout(radioTimer); radioTimer = setTimeout(refreshRadios, 250); });
+
+// AI assistants (open point 13, 21 Dec 2026): a key for the MCP server, shown once, with the line for
+// Claude Code. The page is plain http in the home network, where the clipboard API is not offered,
+// so Copy selects the text and copies it the older way.
+async function mcpState() {
+  try {
+    const r = await api("/api/mcp");
+    $("mcp-state").textContent = r.key_set
+      ? "A key is set. Make a new one if you lost it: the old one then stops working."
+      : "No key yet: make one, then turn this on and save.";
+    $("mcp-key-button").textContent = r.key_set ? "Make a new key" : "Make a key";
+  } catch (e) { /* not logged in yet */ }
+}
+$("mcp-key-button").addEventListener("click", async () => {
+  try {
+    const r = await api("/api/mcp/key", {});
+    const url = `${location.protocol}//${location.host}/mcp`;
+    $("mcp-url").textContent = url;
+    $("mcp-command").value = `claude mcp add --transport http oarlink ${url} --header "Authorization: Bearer ${r.key}"`;
+    $("mcp-key-box").hidden = false;
+    $("mcp-command").focus();
+    $("mcp-command").select();
+    mcpState();
+  } catch (e) {
+    say(`No key made: ${e.message}`);
+  }
+});
+$("mcp-copy").addEventListener("click", () => {
+  const box = $("mcp-command");
+  box.focus();
+  box.select();
+  let done = false;
+  try { done = document.execCommand("copy"); } catch (e) { done = false; }
+  say(done ? "Copied." : "Selected: copy it with your keyboard or the menu.", done);
+});

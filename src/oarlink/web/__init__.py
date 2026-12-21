@@ -272,6 +272,7 @@ class WebServer:
         self.session_control = session_control
         self.coach = coach  # the coach's state for the page (outputs/coach.py page_state); None: coach off
         self.sessions = None
+        self._mcp_server: Any = None  # made at the first MCP request (mcp_server.McpServer)
         if sessions_dir is not None:
             from ..session_views import SessionViews
 
@@ -297,6 +298,10 @@ class WebServer:
         app.router.add_get("/coach.js", self._file("coach.js", "text/javascript"))
         app.router.add_get("/coach.css", self._file("coach.css", "text/css"))
         app.router.add_get("/theme.js", self._file("theme.js", "text/javascript"))
+        app.router.add_post("/mcp", self._mcp)
+        app.router.add_get("/mcp", self._mcp_get)
+        app.router.add_get("/api/mcp", self._mcp_status)
+        app.router.add_post("/api/mcp/key", self._mcp_key)
         app.router.add_get("/sw.js", self._file("sw.js", "text/javascript"))
         app.router.add_get("/icon-192.png", self._file("icon-192.png", "image/png"))
         # the tab's icon: a plainer logo that still reads at 16 to 32 px
@@ -401,7 +406,9 @@ class WebServer:
             return web.Response(status=421, text="Misdirected request: open Oarlink by the Pi's address")
         if request.method == "POST":
             origin = request.headers.get("Origin")
-            if origin != f"{request.scheme}://{request.host}":
+            # An AI assistant's MCP client is no browser and sends no Origin; one that does must be ours
+            mcp_client = request.path == "/mcp" and origin is None
+            if not mcp_client and origin != f"{request.scheme}://{request.host}":
                 return self._json({"error": "cross-site request refused"}, 403)
             if request.content_type != "application/json":
                 return self._json({"error": "JSON only"}, 415)
@@ -747,6 +754,56 @@ class WebServer:
         response = self._json({"ok": True})
         response.del_cookie(COOKIE, path="/")
         return response
+
+    # ------------------------------------------------------------------ AI assistants (MCP)
+
+    async def _mcp(self, request: web.Request) -> web.Response:
+        """The MCP server (mcp_server.py): on, from the home network, with the key."""
+        from .. import mcp_server
+
+        if not self.settings.mcp.enabled or self.sessions is None:
+            return self._json({"error": "AI assistants are off in Oarlink's Settings"}, 404)
+        if not mcp_server.from_home(request.remote):
+            log.warning("Refused an MCP request from %s (not the home network)", request.remote)
+            return self._json({"error": "only from the home network"}, 403)
+        if not mcp_server.key_ok(self.secrets_dir, request.headers.get("Authorization", "")):
+            return web.json_response({"error": "the key from Settings, AI assistants, please"}, status=401,
+                                     headers={"WWW-Authenticate": 'Bearer realm="oarlink"'})  # fmt: skip
+        try:
+            message = await request.json()
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return self._json(mcp_server._error(None, -32700, "not JSON"), 400)
+        if self._mcp_server is None:
+            self._mcp_server = mcp_server.McpServer(self.sessions.directory, self.sessions)
+        answer = await self._mcp_server.handle(message)
+        if answer is None:
+            return web.Response(status=202)
+        return self._json(answer)
+
+    async def _mcp_get(self, request: web.Request) -> web.Response:
+        return web.Response(status=405, headers={"Allow": "POST"})  # no event stream: answers come as JSON
+
+    async def _mcp_status(self, request: web.Request) -> web.Response:
+        from .. import mcp_server
+
+        refused = self._need_login(request)
+        if refused:
+            return refused
+        return self._json(
+            {"enabled": self.settings.mcp.enabled, "key_set": mcp_server.has_key(self.secrets_dir)}
+        )
+
+    async def _mcp_key(self, request: web.Request) -> web.Response:
+        """A new key, shown once; the old one stops working."""
+        from .. import mcp_server
+
+        refused = self._need_login(request)
+        if refused:
+            return refused
+        await self._body(request)
+        key = await asyncio.to_thread(mcp_server.new_key, self.secrets_dir)
+        log.info("A new key for AI assistants was made; the old one no longer works")
+        return self._json({"key": key})
 
     def _need_login(self, request: web.Request) -> web.Response | None:
         return None if self._authorised(request) else self._json({"error": "log in first"}, 401)
