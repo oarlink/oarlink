@@ -374,3 +374,5 @@ header button, header a.btn { min-height: 44px; }
   #rowing.coached .bandbar { margin: 4px 6px; }
   #rowing.coached .grid4 .tile { padding: 4px; }
 }
+/* WCAG 1.4.10 reflow (21 Dec 2026): the header fits 320 px; the place name shrinks to nothing first */
+@media (max-width: 360px) { header #where { min-width: 0; } header button { padding: 6px 8px; } }

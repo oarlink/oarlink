@@ -99,7 +99,27 @@ function techTiles(tech) {
   }).join("");
 }
 
+// WCAG 1.1.1 (21 Dec 2026): each chart says in words what it shows, for a screen reader. Only the
+// label changes, no live region: it is read when the rower moves to it, not at every stroke.
+function describe(canvas, text) {
+  canvas.setAttribute("role", "img");
+  if (canvas.getAttribute("aria-label") !== text) canvas.setAttribute("aria-label", text);
+}
+function peakAt(curve) {
+  if (!curve || curve.length < 2) return null;
+  let at = 0;
+  curve.forEach((v, i) => { if (v > curve[at]) at = i; });
+  return Math.round((100 * at) / (curve.length - 1));
+}
+function curveWords(curve, steady) {
+  const p = peakAt(curve), s = peakAt(steady);
+  if (p === null) return s === null ? "Force curve: no stroke yet" : `Your Easy stroke from last time: peak force at ${s}% of the drive`;
+  return `Force curve of the stroke: peak force at ${p}% of the drive` + (s === null ? "" : `; your Easy stroke peaks at ${s}%`);
+}
+
 function drawRhythm(canvas, rhythm) {
+  describe(canvas, `Rhythm: drive ${rhythm.drive_s.toFixed(1)} s, recovery ${rhythm.recovery_s.toFixed(1)} s, ` +
+    `ratio 1 to ${rhythm.ratio.toFixed(1)}, aim 1 to ${(rhythm.aim ?? 2).toFixed(1)}`);
   const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
   canvas.width = w * dpr; canvas.height = h * dpr;
@@ -110,6 +130,7 @@ function drawRhythm(canvas, rhythm) {
 }
 
 function drawCurve(canvas, curve, steady, colour, gapHalf = "back", labels = true, stall = null, grid = false) {
+  describe(canvas, curveWords(curve, steady));
   const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
   canvas.width = w * dpr; canvas.height = h * dpr;
@@ -139,6 +160,7 @@ function drawWaiting(canvas, steady, rowing, waiting) {
   const text = noCurve ? "This rower sends no force curve"
     : has ? (rowing ? "Your Easy stroke from last time: yours comes over it" : "Your Easy stroke from last time")
     : rowing ? "Your stroke shows here after a few strokes" : "Your stroke shows here once you row";
+  describe(canvas, has ? `${text} (its peak force at ${peakAt(steady)}% of the drive)` : text);
   g.fillStyle = C.dim;
   const size = Math.max(14, Math.min(26, h / 9));
   g.font = `${size}px system-ui, sans-serif`;
@@ -937,6 +959,8 @@ function lapsTable(laps) {
 }
 
 function drawTimeline(canvas, strokes, iv, bands) {
+  describe(canvas, `Power${strokes.some((r) => r.heart_rate) ? " and heart rate" : ""} through the session: ` +
+    `${strokes.length} strokes${Array.isArray(iv) && iv.length ? `, ${iv.length} hard effort${iv.length === 1 ? "" : "s"} marked` : ""}`);
   const box = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
   canvas.width = Math.max(1, box.width * dpr); canvas.height = Math.max(1, box.height * dpr);
   const g = canvas.getContext("2d");
@@ -1083,7 +1107,7 @@ function renderSession(s) {
     return `<div class="tile card">
       <div class="top"><span class="name">I${i.index} · ${fmtTime(i.duration_s)} · ${i.power_w} W</span>
         <span class="pct" style="color:${ratingColour(i)}" title="Finish: the force in the back half of the drive, against your Easy rowing">finish ${signed(i.finish_pct, "%")}</span></div>
-      <canvas data-i="${i.index}"></canvas>
+      <canvas data-i="${i.index}" aria-hidden="true"></canvas>
       <div class="sub">${i.stroke_rate_spm} spm · ${Math.round(i.length_cm)} cm (${signed(Math.round(i.length_delta_cm), "")}) · peak ${i.peak_n} N</div>
       ${i.peak_spread_pct !== undefined ? `<div class="sub">peak at ${i.peak_at_pct}% ±${Math.round(i.peak_spread_pct)} (steady ${i.steady_peak_at_pct}% ±${Math.round(i.steady_peak_spread_pct)})</div>` : ""}
       ${i.hr_peak ? `<div class="sub">♥ ${i.hr_avg ?? "–"} avg · ${i.hr_peak} peak${i.hr_recovery !== null && i.hr_recovery !== undefined ? ` · −${i.hr_recovery} in 1 min after` : ""}</div>` : ""}
@@ -1131,6 +1155,17 @@ const shortDate = (epoch) => { const d = new Date(epoch * 1000); return `${d.get
 
 // A small chart: dated points (or weekly bars), optional green band and zero line.
 function drawChart(canvas, { xs, series, bars = false, band = null, zero = null, fmt = (v) => `${v}` }) {
+  const tile = canvas.closest(".chart");
+  const title = tile ? tile.querySelector(".label").textContent.toLowerCase() : "chart";
+  const legend = tile && tile.querySelector(".legend") ? ` (${tile.querySelector(".legend").textContent})` : "";
+  const filled = series.map((s) => s.values.filter((x) => x !== null && x !== undefined)).filter((v) => v.length);
+  const words = filled.map((v, n) => {
+    const line = filled.length > 1 ? `set ${n + 1}: ` : "";
+    if (v.length === 1) return `${line}${fmt(v[0])}`;
+    const a = fmt(v[0]), b = fmt(v[v.length - 1]);
+    return `${line}${a === b ? `steady at ${a}` : `from ${a} to ${b}`} over ${v.length} ${bars ? "weeks" : "sessions"}`;
+  });
+  describe(canvas, `${title}${legend}: ${words.length ? words.join("; ") : "no data yet"}`);
   const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
   canvas.width = w * dpr; canvas.height = h * dpr;

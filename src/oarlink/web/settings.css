@@ -13,13 +13,13 @@ button { padding: .45rem .9rem; margin: .3rem .3rem .3rem 0; }
   padding: .6rem 1rem; border-radius: 8px; background: #fff3cd; color: #5a4500; box-shadow: 0 2px 8px #0003; }
 #message:empty { display: none; }
 #message.ok { background: #e6f4ea; color: #1e4620; }
-.muted { color: #777; font-size: .9rem; }
+.muted { color: #666; font-size: .9rem; }
 [hidden] { display: none; }
 /* Settings most people never need, folded away */
 details.advanced { margin: 0.8em 0; }
 details.advanced summary { cursor: pointer; font-weight: 600; margin-bottom: 0.4em; }
 
-.hint { color: #999; font-size: 0.9em; margin: 4px 0 12px; }
+.hint { color: #666; font-size: 0.9em; margin: 4px 0 12px; }
 
 /* Groups (13 Dec 2026): one heading per part, fields that depend on a switch shown only with it */
 fieldset { border: 1px solid #ddd; border-radius: 10px; margin: 1rem 0; padding: .4rem 1rem .8rem; }
@@ -53,7 +53,7 @@ input[type=number] { width: 8rem; padding: .35rem; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 body.setup { font-size: 1.1rem; }
 .setup-head { margin-bottom: 1rem; }
-.steps { display: flex; flex-wrap: wrap; gap: .3rem .9rem; list-style: none; padding: 0; margin: .4rem 0 0; color: #777; font-size: .95rem; }
+.steps { display: flex; flex-wrap: wrap; gap: .3rem .9rem; list-style: none; padding: 0; margin: .4rem 0 0; color: #666; font-size: .95rem; }
 .steps li { counter-increment: step; }
 .steps li::before { content: counter(step) ". "; }
 .steps li[aria-current] { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
@@ -104,7 +104,7 @@ body.two-columns { max-width: 72rem; }
 #side { position: sticky; top: .5rem; display: flex; flex-direction: column; gap: .2rem; }
 #side a { display: flex; justify-content: space-between; gap: .6rem; align-items: baseline; min-height: 44px;
   padding: .6rem .8rem; border-radius: 10px; color: inherit; text-decoration: none; }
-#side a small { color: #777; font-size: .85rem; text-align: right; }
+#side a small { color: #666; font-size: .85rem; text-align: right; }
 #side a small.warn { color: #c62828; margin: 0; }
 #side a[aria-current] { background: #e8f0fe; font-weight: 600; }
 #panes fieldset { margin-top: 0; }
@@ -152,8 +152,8 @@ body.setup { max-width: 62rem; }
 .login-card:has(.pinpad button) #login-button { display: none; }  /* the pad's OK logs in */
 
 /* A choice that waits for something done elsewhere (settings-rules.js) */
-label.cannot { color: #888; }
-label .why { color: #b26a00; font-size: .9rem; }
+label.cannot { color: #757575; }
+label .why { color: #965a00; font-size: .9rem; }
 @media (prefers-color-scheme: dark) { label.cannot { color: #777; } label .why { color: #f5af2d; } }
 
 /* The brand (21 Dec 2026): the logo and name at the top of each page, with the pages beside it */
@@ -179,7 +179,7 @@ label.field .name { font-weight: 600; }
 .unit-input { display: flex; align-items: center; gap: .5rem; }
 .unit-input input[type=number] { width: 9rem; min-height: 44px; font-size: 1.05rem; padding: .35rem .6rem; }
 .unit-input .unit { color: #666; }
-label.field .help { color: #777; font-size: .88rem; }
+label.field .help { color: #666; font-size: .88rem; }
 .field-error { color: #c62828; font-weight: 600; font-size: .9rem; }
 input[aria-invalid="true"] { border-color: #c62828 !important; outline: 2px solid #c6282855; }
 @media (prefers-color-scheme: dark) {
@@ -223,3 +223,4 @@ label:has(> input[type=checkbox]) > input, label:has(> input[type=radio]) > inpu
   .actions.dirty #logout, .actions.dirty a.btn { display: none; }
 }
 .split[hidden] { display: none; }
+/* WCAG 1.4.3 (21 Dec 2026): grey text on white at 4.5:1 or more; #777 measured 4.48 */

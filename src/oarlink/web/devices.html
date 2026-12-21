@@ -36,7 +36,8 @@ like a pairing screen. Dark like the coach page, readable at arm's length on a t
   .facts { color: var(--dim); font-size: 15px; }
   .tile .btn { margin-top: auto; align-self: flex-start; }
   .cols { display: grid; grid-template-columns: 3fr 2fr; gap: 14px; padding: 14px 20px 24px; }
-  @media (max-width: 800px) { .cols { grid-template-columns: 1fr; } }
+  @media (max-width: 800px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+  .box { min-width: 0; overflow-wrap: anywhere; } .known { flex-wrap: wrap; }
   .box { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; }
   .box h2 { font-size: 18px; margin: 2px 0 8px; }
   .app { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
@@ -54,6 +55,9 @@ like a pairing screen. Dark like the coach page, readable at arm's length on a t
   @media (max-width: 520px) { header { padding: 10px 12px; gap: 8px; } .brand span { display: none; }
     header .pages a { padding: 10px 12px; } h1, .sub, #problems { margin-left: 12px; margin-right: 12px; }
     .tiles, .cols { padding-left: 12px; padding-right: 12px; } }
+  /* WCAG 1.4.10 reflow: 320 px wide without scrolling sideways */
+  @media (max-width: 360px) { header { gap: 6px; padding: 8px; } header .pages { gap: 4px; }
+    header .pages a { padding: 8px 9px; } }
 </style>
 </head>
 <body>
