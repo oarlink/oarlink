@@ -471,12 +471,19 @@ const radioPick = (id) => $(id).dataset.want !== undefined ? $(id).dataset.want 
 const escHtml = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 function radioRow(r) {
-  const what = { apps: " offers to apps", sources: " reads", unused: ": not used", missing: "" }[r.role] || "";
-  const count = r.role === "apps" ? ` (${r.used} of ${r.limit})`
-    : r.role === "sources" ? ` (${r.used}; tested without loss up to ${r.limit})` : "";
-  const items = r.items.length ? `: ${escHtml(r.items.join(", "))}` : "";
-  const over = r.over.length && r.role !== "missing" ? ` <b>No place: ${escHtml(r.over.join(", "))}.</b>` : "";
-  return `<li${r.over.length ? ' class="warn"' : ""}><b>${escHtml(r.label)}</b>${what}${items}${count}${over}</li>`;
+  const list = (items) => escHtml(items.join(", "));
+  if (r.missing) return `<li class="warn"><b>${escHtml(r.label)}</b>: ${list(r.missing)}</li>`;
+  const parts = [];
+  if (r.apps) {
+    const over = r.apps.over.length ? ` <b>No place: ${list(r.apps.over)}.</b>` : "";
+    parts.push(`offers to apps: ${list(r.apps.items) || "nothing"} (${r.apps.used} of ${r.apps.limit})${over}`);
+  }
+  if (r.reads) {
+    const tested = r.reads.shared ? `tested beside an app: ${r.reads.limit}` : `tested without loss up to ${r.reads.limit}`;
+    parts.push(`reads: ${list(r.reads.items) || "nothing yet"} (${r.reads.used}; ${tested})`);
+  }
+  const warn = (r.apps && r.apps.over.length) || (r.reads && r.reads.used > r.reads.limit);
+  return `<li${warn ? ' class="warn"' : ""}><b>${escHtml(r.label)}</b> ${parts.join("; ") || "not used"}</li>`;
 }
 
 function fillPicks(adapters) {
@@ -498,7 +505,7 @@ async function refreshRadios() {
     const r = await api("/api/radio-plan", formSettings());
     if (ask !== radioAsk) return [];
     if (r.adapters.length) fillPicks(r.adapters);
-    const over = r.radios.flatMap((x) => x.over);
+    const over = r.radios.flatMap((x) => x.missing || (x.apps ? x.apps.over : []));
     $("radio-plan").innerHTML = r.error ? `<li class="warn">${escHtml(r.error)}</li>`
       : r.radios.map(radioRow).join("") || "<li>No Bluetooth radio found.</li>";
     $("radio-hint").hidden = !over.length;

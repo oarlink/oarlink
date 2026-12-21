@@ -17,6 +17,7 @@ from bleak import BleakClient
 from bleak.backends.device import BLEDevice
 from bleak.backends.scanner import AdvertisementData
 
+from . import ble_backend
 from .scan import ScanHub
 
 log = logging.getLogger(__name__)
@@ -44,7 +45,7 @@ class BleLink:
         matcher: Callable[[BLEDevice, AdvertisementData], bool],
         address: str | None = None,
         exclude: Callable[[], set[str]] = set,
-        client_factory: Callable[..., BleakClient] = BleakClient,
+        client_factory: Callable[..., BleakClient] | None = None,
         quiet: Callable[[], bool] = lambda: False,
         hold: Callable[[], bool] = lambda: False,
     ) -> None:
@@ -98,7 +99,8 @@ class BleLink:
             disconnected = asyncio.Event()
             try:
                 async with self.hub.paused():
-                    client = self._client_factory(
+                    factory = self._client_factory or ble_backend.client_factory(self.adapter)
+                    client = factory(
                         device,
                         disconnected_callback=lambda _, ev=disconnected: ev.set(),
                         bluez={"adapter": self.adapter},

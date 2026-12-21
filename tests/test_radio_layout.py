@@ -67,34 +67,45 @@ def test_capacity_counts_per_radio() -> None:
     s = settings(ftms=True, pm5=True, cps=True, heart_rate_sensor=True, smartrow_copy=True)
     s.heart_rate.ble_strap = True
     rows = {r["radio"]: r for r in radio_layout.capacity(s, ALL, "smartrow")}
-    assert rows["hci0"]["role"] == "sources" and rows["hci0"]["items"] == ["Rower", "Bluetooth strap"]
-    assert (rows["hci0"]["used"], rows["hci0"]["limit"], rows["hci0"]["exact"]) == (2, 6, False)
-    assert (rows["hci2"]["items"], rows["hci2"]["limit"]) == (["FTMS rower", "PM5"], 3)
-    assert (
-        rows["hci1"]["items"] == ["Bike", "Heart rate sensor", "SmartRow copy"] and rows["hci1"]["over"] == []
-    )
+    reads = rows["hci0"]["reads"]
+    assert rows["hci0"]["apps"] is None and reads["items"] == ["Rower", "Bluetooth strap"]
+    assert (reads["used"], reads["limit"], reads["shared"]) == (2, 6, False)
+    assert (rows["hci2"]["apps"]["items"], rows["hci2"]["apps"]["limit"]) == (["FTMS rower", "PM5"], 3)
+    assert rows["hci1"]["apps"]["items"] == ["Bike", "Heart rate sensor", "SmartRow copy"]
+    assert rows["hci1"]["apps"]["over"] == [] and rows["hci1"]["reads"] is None
 
 
 def test_too_much_on_one_dongle_shows() -> None:
     s = settings(ftms=True, pm5=True, cps=True, heart_rate_sensor=True, smartrow_copy=True)
     rows = radio_layout.capacity(s, [BUILTIN, DONGLE], "smartrow")
-    apps = next(r for r in rows if r["role"] == "apps")
+    apps = next(r["apps"] for r in rows if r["apps"])
     assert apps["used"] == 5 and apps["over"] == ["Heart rate sensor", "SmartRow copy"]
+    assert radio_layout.no_place(rows) == ["Heart rate sensor", "SmartRow copy"]
 
 
-def test_without_a_dongle_the_built_in_radio_offers_one() -> None:
-    rows = radio_layout.capacity(settings(ftms=True, pm5=True), [BUILTIN], "s4")
-    assert rows[0]["role"] == "apps" and rows[0]["limit"] == 1 and rows[0]["over"] == ["PM5"]
+def test_one_radio_offers_one_device_and_reads_the_sources_too() -> None:
+    s = settings(ftms=True, pm5=True, smartrow_copy=False)
+    s.heart_rate.ble_strap = True
+    lay = radio_layout.layout(s, [BUILTIN], "smartrow")
+    assert lay.plan.shared and lay.plan.source("rower") == BUILTIN and lay.plan.source("strap") == BUILTIN
+    row = radio_layout.capacity(s, [BUILTIN], "smartrow")[0]
+    assert row["apps"]["limit"] == 1 and row["apps"]["over"] == ["PM5"]
+    assert row["reads"] == {"items": ["Rower", "Bluetooth strap"], "used": 2, "limit": 1, "shared": True}
 
 
-def test_no_radio_for_the_apps_or_sources_is_said() -> None:
+def test_one_radio_without_apps_stays_with_bluez() -> None:
+    s = settings(ftms=False, pm5=False, smartrow_copy=False)
+    lay = radio_layout.layout(s, [BUILTIN], "smartrow")
+    assert (lay.plan.central, lay.plan.peripheral, lay.plan.shared) == (BUILTIN, None, False)
+    assert lay.plan.source("rower") == BUILTIN
+
+
+def test_no_radio_for_the_apps_is_said() -> None:
     s = settings(ftms=True, pm5=False, smartrow_copy=False)
     s.radio.rower = DONGLE.mac
     rows = radio_layout.capacity(s, [BUILTIN, DONGLE], "smartrow")
-    assert rows[-1]["label"] == "No radio for the apps" and rows[-1]["over"] == ["FTMS rower"]
-    assert next(r for r in rows if r["radio"] == "hci1")["items"] == ["Rower"]
-    rows = radio_layout.capacity(settings(ftms=True), [BUILTIN], "smartrow")  # one radio: apps only
-    assert rows[-1]["label"] == "No radio for the sources"
+    assert rows[-1]["label"] == "No radio for the apps" and rows[-1]["missing"] == ["FTMS rower"]
+    assert next(r for r in rows if r["radio"] == "hci1")["reads"]["items"] == ["Rower"]
 
 
 def test_sources_counted_from_the_settings() -> None:

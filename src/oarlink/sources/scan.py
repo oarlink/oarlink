@@ -15,9 +15,10 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
-from bleak import BleakScanner
 from bleak.backends.device import BLEDevice
 from bleak.backends.scanner import AdvertisementData
+
+from . import ble_backend
 
 log = logging.getLogger(__name__)
 
@@ -28,8 +29,10 @@ Found = tuple[BLEDevice, AdvertisementData]
 
 
 class ScanHub:
-    def __init__(self, adapter: str, scanner_factory: Callable[..., Any] = BleakScanner) -> None:
+    def __init__(self, adapter: str, scanner_factory: Callable[..., Any] | None = None) -> None:
         self.adapter = adapter
+        # None: bleak, or Bumble when the radio is shared with the apps (ble_backend), chosen at
+        # each start because the apps' radio is shared only once its output exists
         self._factory = scanner_factory
         self._waiting: list[tuple[Matcher, asyncio.Future[Found]]] = []
         self._scanner: Any = None
@@ -80,7 +83,8 @@ class ScanHub:
     async def _ensure_running(self) -> None:
         async with self._lock:
             if self._scanner is None and not self._paused:
-                scanner = self._factory(self._detected, bluez={"adapter": self.adapter})
+                factory = self._factory or ble_backend.scanner_factory(self.adapter)
+                scanner = factory(self._detected, bluez={"adapter": self.adapter})
                 await scanner.start()
                 self._scanner = scanner
                 log.debug("Scanning on %s", self.adapter)

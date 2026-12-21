@@ -10,6 +10,7 @@ loss in the radio test (radio.SOURCES_TESTED).
 
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -78,6 +79,9 @@ def layout(s: Settings, adapters: list[radio.Adapter], kind: str | None = None) 
     apps = wanted_for_apps(s, kind)
     if plan.peripheral is None:
         return Layout(plan, [], apps)
+    if plan.shared and not apps:
+        # one radio and nothing for apps: BlueZ keeps it and reads the sources as usual
+        return Layout(radio.Plan(plan.peripheral, None, sources=plan.sources))
     rowing = [k for k in apps if k in ROWING]
     rest = [k for k in apps if k not in ROWING]
     # The second dongle only when the cycling profiles, the heart rate sensor or the copies would
@@ -88,8 +92,7 @@ def layout(s: Settings, adapters: list[radio.Adapter], kind: str | None = None) 
     if plan.second is not None and rowing and any(k not in COPIES for k in rest):
         return Layout(plan, [(plan.peripheral, rowing), (plan.second, rest)])
     first = plan.peripheral
-    plan = radio.Plan(plan.central, first, sources=plan.sources)
-    return Layout(plan, [(first, apps)])
+    return Layout(dataclasses.replace(plan, second=None), [(first, apps)])
 
 
 def label(a: radio.Adapter) -> str:
@@ -97,28 +100,32 @@ def label(a: radio.Adapter) -> str:
 
 
 def capacity(s: Settings, adapters: list[radio.Adapter], kind: str | None = None) -> list[dict[str, Any]]:
-    """Per radio: what it does, what is on it, and how much fits; for the Settings page."""
+    """Per radio: what it offers the apps and what it reads, and how much fits; for Settings.
+    Each row: radio, mac, label, apps {items, used, limit, over} or None, reads {items, used,
+    limit, shared} or None; then a row with `missing` for what has no radio at all."""
     lay = layout(s, adapters, kind)
     plan, sources = lay.plan, wanted_sources(s, kind)
     rows: list[dict[str, Any]] = []
     for a in adapters:
-        row: dict[str, Any] = {"radio": a.name, "mac": a.mac, "label": label(a)}
-        reads = [k for k in sources if (src := plan.source(k)) is not None and src.name == a.name]
+        row: dict[str, Any] = {"radio": a.name, "mac": a.mac, "label": label(a), "apps": None, "reads": None}
         group = next((g for adapter, g in lay.groups if adapter.name == a.name), None)
         if group is not None:
             limit = radio.APP_PLACES_DONGLE if a.usb else radio.APP_PLACES_BUILT_IN
-            row.update(
-                role="apps", items=[LABELS[k] for k in group], used=len(group), limit=limit, exact=True
-            )
-            row["over"] = [LABELS[k] for k in group[limit:]]
-        elif any(x.name == a.name for x in plan.source_radios):
-            limit = radio.SOURCES_TESTED[a.usb]
-            row.update(
-                role="sources", items=[LABELS[k] for k in reads], used=len(reads), limit=limit, exact=False
-            )
-            row["over"] = []
-        else:
-            row.update(role="unused", items=[], used=0, limit=0, exact=True, over=[])
+            row["apps"] = {
+                "items": [LABELS[k] for k in group],
+                "used": len(group),
+                "limit": limit,
+                "over": [LABELS[k] for k in group[limit:]],
+            }
+        reads = [k for k in sources if (src := plan.source(k)) is not None and src.name == a.name]
+        if any(x.name == a.name for x in plan.source_radios):
+            together = group is not None
+            row["reads"] = {
+                "items": [LABELS[k] for k in reads],
+                "used": len(reads),
+                "limit": radio.SOURCES_TESTED_SHARED if together else radio.SOURCES_TESTED[a.usb],
+                "shared": together,
+            }
         rows.append(row)
     missing_apps = [LABELS[k] for k in lay.unplaced]
     missing_sources = [LABELS[k] for k in sources if plan.source(k) is None]
@@ -129,5 +136,13 @@ def capacity(s: Settings, adapters: list[radio.Adapter], kind: str | None = None
     return rows
 
 
+def no_place(rows: list[dict[str, Any]]) -> list[str]:
+    """Everything that has no place, from capacity()."""
+    out: list[str] = []
+    for r in rows:
+        out += r.get("missing") or (r["apps"] or {}).get("over") or []
+    return out
+
+
 def _missing(title: str, items: list[str]) -> dict[str, Any]:
-    return {"radio": None, "label": title, "role": "missing", "items": items, "over": items}
+    return {"radio": None, "mac": None, "label": title, "apps": None, "reads": None, "missing": items}

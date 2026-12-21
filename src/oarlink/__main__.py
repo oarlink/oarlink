@@ -692,7 +692,7 @@ class Runtime:
             plan.peripheral.name if plan.peripheral else "none",
             f", cycling profiles on {plan.second.name}" if plan.second else "",
             "".join(f", {role} on {a.name}" for role, a in plan.sources.items()),
-            " (one radio: only an S4 rower)" if plan.one_radio else "",
+            " (one radio: the apps' radio reads the sources too)" if plan.shared else "",
         )
         if use_ble and s.outputs.smartrow_copy and smartrow:
             self.bridge = PulleyBridge()
@@ -768,6 +768,10 @@ class Runtime:
                     keys_file=str(keys_dir / ("bluetooth-keys.json" if n == 0 else "bluetooth-keys-2.json")),
                     on_lost=functools.partial(self.radio_lost, adapter),
                 )
+                if plan.shared and adapter is plan.peripheral:
+                    from .sources import ble_backend
+
+                    ble_backend.share(adapter.name, ble)  # the sources are read through its Bumble device
                 if n == len(groups) - 1:
                     copy_host = ble
                     if self.bridge is not None:

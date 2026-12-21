@@ -225,7 +225,8 @@ class BleOutput:
 
     def connections(self, persona: Persona | None = None) -> list[Connection]:
         """The apps' connections, all or those of one persona."""
-        every = list(self.device.connections.values()) if self.device else []
+        # not the radio's own links to a source, when the sources share this radio (ble_backend)
+        every = [c for c in (self.device.connections.values() if self.device else []) if not _ours(c)]
         if persona is None:
             return every
         return [c for c in every if self.persona_of(c) is persona]
@@ -243,6 +244,8 @@ class BleOutput:
         return hidden
 
     def _on_connection(self, connection: Connection) -> None:
+        if _ours(connection):
+            return  # a source this radio reads (ble_backend), not an app
         persona = self.persona_of(connection)
         label = persona.label if persona else "unknown device"
         log.info(
@@ -383,6 +386,11 @@ class BleOutput:
             return False
         cccd = self.device.gatt_server.subscribers.get(connection, {}).get(characteristic.handle)
         return cccd is not None and len(cccd) == 2 and bool(cccd[0] & 0x03)
+
+
+def _ours(connection: Any) -> bool:
+    """A link this radio made itself, as central, to read a source."""
+    return getattr(connection, "role", None) == hci.Role.CENTRAL
 
 
 def guard_hci_socket(source: Any) -> None:

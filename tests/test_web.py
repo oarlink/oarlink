@@ -350,11 +350,11 @@ def test_radio_plan_for_the_form_as_it_is(tmp_path):
         body = {"outputs": {"ftms": True, "pm5": True, "cps": True, "heart_rate_sensor": True}}
         r = await (await client.post("/api/radio-plan", json=body, headers=h)).json()
         dongle = next(x for x in r["radios"] if x["radio"] == "hci1")
-        assert dongle["limit"] == 3 and "Heart rate sensor" in dongle["over"]
+        assert dongle["apps"]["limit"] == 3 and "Heart rate sensor" in dongle["apps"]["over"]
         assert [a["label"] for a in r["adapters"]] == ["Built-in radio", "Dongle 00:03"]
         moved = {"radio": {"rower": "A8:29:DC:00:00:03"}, "source": {"kind": "smartrow"}}
         r = await (await client.post("/api/radio-plan", json=moved, headers=h)).json()
-        assert next(x for x in r["radios"] if x["radio"] == "hci1")["role"] == "sources"
+        assert next(x for x in r["radios"] if x["radio"] == "hci1")["reads"]["items"] == ["Rower"]
         assert r["radios"][-1]["label"] == "No radio for the apps"
         bad = await client.post("/api/radio-plan", json={"radio": {"nope": 1}}, headers=h)
         assert bad.status == 400

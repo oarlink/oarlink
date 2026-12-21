@@ -34,7 +34,7 @@ from bleak.backends.scanner import AdvertisementData
 from ..metrics import Capabilities
 from ..protocols import smartrow as proto
 from ..pulley import CharSpec, PulleyBridge, PulleySnapshot, ServiceSpec
-from . import Emit
+from . import Emit, ble_backend
 from .scan import ScanHub
 
 log = logging.getLogger(__name__)
@@ -191,7 +191,7 @@ class SmartRowSource:
 
     async def _connect(self, device: BLEDevice) -> BleakClient:
         self._disconnected.clear()
-        client = BleakClient(
+        client: BleakClient = ble_backend.client_factory(self.adapter)(
             device,
             disconnected_callback=lambda _: self._disconnected.set(),
             bluez={"adapter": self.adapter},

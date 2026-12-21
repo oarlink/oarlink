@@ -189,6 +189,7 @@ def give_back(adapter: Adapter) -> None:
 APP_PLACES_DONGLE = 3
 APP_PLACES_BUILT_IN = 1
 SOURCES_TESTED = {False: 6, True: 3}  # usb -> devices read without loss in the test
+SOURCES_TESTED_SHARED = 1  # read by the apps' radio beside an app (the test's both-roles part)
 SOURCE_ROLES = ("rower", "strap", "seat_pod")
 
 
@@ -197,12 +198,14 @@ class Plan:
     """Which radio does what. No central: no Bluetooth rower or strap. No peripheral: no FTMS.
     second: a second dongle for the apps, which takes the cycling profiles (CPS, CSC, bike) so the
     first keeps its places for the rowing apps; None: everything on the peripheral.
-    sources: a radio of its own for a source (rower, strap, seat_pod); the others use the central."""
+    sources: a radio of its own for a source (rower, strap, seat_pod); the others use the central.
+    shared: no central, so the apps' radio reads the sources too, through Bumble (ble_backend)."""
 
     central: Adapter | None
     peripheral: Adapter | None
     second: Adapter | None = None
     sources: dict[str, Adapter] = field(default_factory=dict)
+    shared: bool = False
 
     @property
     def peripherals(self) -> list[Adapter]:
@@ -214,7 +217,8 @@ class Plan:
 
     def source(self, role: str) -> Adapter | None:
         """The radio that reads this source."""
-        return self.sources.get(role, self.central)
+        own = self.sources.get(role) or self.central
+        return own or (self.peripheral if self.shared else None)
 
     @property
     def source_radios(self) -> list[Adapter]:
@@ -290,13 +294,14 @@ def plan(
     own = {role: a for role, a in own.items() if c is None or a.name != c.name}
     if p is not None and p.name in {a.name for a in own.values()}:
         raise RuntimeError(f"{p.name} reads a source, so it cannot serve the apps")
+    shared = c is None and p is not None
     if p is None or second == "off":
-        return Plan(c, p, sources=own)
+        return Plan(c, p, sources=own, shared=shared)
     taken = {a.name for a in (c, p) if a is not None} | reading
     if second and second != "auto":
         s = _find(adapters, second)
         if s.name in taken:
             raise RuntimeError(f"the second peripheral {s.name} already has another role")
-        return Plan(c, p, s, sources=own)
+        return Plan(c, p, s, sources=own, shared=shared)
     spare = _by_mac([a for a in adapters if a.usb and a.name not in taken])
-    return Plan(c, p, spare[0] if spare else None, sources=own)
+    return Plan(c, p, spare[0] if spare else None, sources=own, shared=shared)
