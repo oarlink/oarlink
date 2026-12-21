@@ -186,3 +186,40 @@ input[aria-invalid="true"] { border-color: #c62828 !important; outline: 2px soli
   .unit-input .unit, label.field .help { color: #999; }
   .field-error { color: #ef9a9a; }
 }
+
+/* Every device (21 Dec 2026): fields, lists and buttons of at least 44 px (48 on a touch screen),
+   a tick box with its whole line to tap, one column below a landscape tablet, and a header that fits
+   a phone */
+input[type=text], input[type=password], input[type=number], input:not([type]), select, textarea, button, a.btn {
+  min-height: 44px; font-size: 1rem; }
+a.btn { display: inline-flex; align-items: center; }
+label:has(> input[type=checkbox]), label:has(> input[type=radio]) { display: flex; gap: .6rem; align-items: center;
+  min-height: 44px; margin: .2rem 0; cursor: pointer; }
+label:has(> input[type=checkbox]) > input, label:has(> input[type=radio]) > input { flex: none; }
+@media (pointer: coarse) {
+  input[type=text], input[type=password], input[type=number], input:not([type]), select, textarea, button, a.btn,
+  label:has(> input[type=checkbox]), label:has(> input[type=radio]) { min-height: 48px; }
+}
+@media (max-width: 900px) {
+  .split { grid-template-columns: 1fr; }
+  #side { position: static; }
+}
+@media (max-width: 520px) {
+  .brandbar { gap: .4rem; }
+  .brand span { display: none; }
+  .brandbar .pages a { padding: .5rem .7rem; }
+}
+#panes button.back { margin: 0 0 .6rem; border: 0; background: none; color: #1565c0; font-weight: 600; padding-left: 0; }
+@media (prefers-color-scheme: dark) { #panes button.back { background: none; border: 0; color: #8ab4f8; } }
+@media (max-width: 900px) { #side { flex-direction: column; } #side a { flex: none; } }
+/* On a narrow screen each section reads as a step further: a chevron at the end */
+@media (max-width: 900px) { #side a { justify-content: flex-start; align-items: center; } #side a small { margin-left: auto; } #side a::after { content: "\203A"; color: #888; font-size: 1.3rem; margin-left: .2rem; } }
+#side[hidden], #panes button.back[hidden] { display: none; }
+@media (max-width: 900px) { #side a small.warn { margin-left: auto; } }
+/* A phone (21 Dec 2026): the save bar stays in view only while there is something to save; with no
+   changes it sits at the end of the section, so the fields get the screen */
+@media (max-width: 900px) {
+  .actions:not(.dirty) { position: static; }
+  .actions.dirty #logout, .actions.dirty a.btn { display: none; }
+}
+.split[hidden] { display: none; }

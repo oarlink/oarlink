@@ -50,6 +50,10 @@ like a pairing screen. Dark like the coach page, readable at arm's length on a t
   .muted { color: var(--dim); font-size: 14px; }
   .known { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
   .known .grow { flex: 1; } .known .btn { min-height: 44px; }
+  /* A phone (21 Dec 2026): the name gives way so the three pages fit beside the logo */
+  @media (max-width: 520px) { header { padding: 10px 12px; gap: 8px; } .brand span { display: none; }
+    header .pages a { padding: 10px 12px; } h1, .sub, #problems { margin-left: 12px; margin-right: 12px; }
+    .tiles, .cols { padding-left: 12px; padding-right: 12px; } }
 </style>
 </head>
 <body>

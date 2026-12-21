@@ -140,10 +140,19 @@ function drawWaiting(canvas, steady, rowing, waiting) {
     : has ? (rowing ? "Your Easy stroke from last time: yours comes over it" : "Your Easy stroke from last time")
     : rowing ? "Your stroke shows here after a few strokes" : "Your stroke shows here once you row";
   g.fillStyle = C.dim;
-  g.font = `${Math.max(14, Math.min(26, h / 9))}px system-ui, sans-serif`;
+  const size = Math.max(14, Math.min(26, h / 9));
+  g.font = `${size}px system-ui, sans-serif`;
   g.textAlign = "center";
   g.textBaseline = "middle";
-  g.fillText(text, w / 2, has ? h - 22 : h / 2, w - 24);  // under the shape, which peaks mid-tile
+  // Whole words on as many lines as it needs, never squeezed (a phone, 21 Dec 2026)
+  const lines = [];
+  for (const word of text.split(" ")) {
+    const last = lines.length ? lines[lines.length - 1] : null;
+    if (last !== null && g.measureText(last + " " + word).width <= w - 24) lines[lines.length - 1] = last + " " + word;
+    else lines.push(word);
+  }
+  const step = size * 1.25, bottom = has ? h - 22 : h / 2 + ((lines.length - 1) * step) / 2;
+  lines.forEach((line, i) => g.fillText(line, w / 2, bottom - (lines.length - 1 - i) * step));  // under the shape
 }
 
 // The live curves' force scale (the coach's force_scale: fixed for the row, from the last session's Easy

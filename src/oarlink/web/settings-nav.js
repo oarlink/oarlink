@@ -24,6 +24,16 @@
   document.body.classList.add("two-columns");
 
   let current = sessionStorage.getItem("settings-section") || "rower";
+  // A phone or a tablet upright (21 Dec 2026): the list of sections first, then one section with a
+  // way back, instead of the list above the form and the chosen section a scroll away
+  const narrow = window.matchMedia("(max-width: 900px)");
+  let listOpen = narrow.matches && !location.hash;
+  const back = document.createElement("button");
+  back.type = "button";
+  back.className = "back";
+  back.textContent = "\u2039 All settings";
+  back.hidden = true;
+  panes.prepend(back);
   const val = (id) => ($(id) ? $(id).value : "");
   const on = (id) => Boolean($(id) && $(id).checked);
   const picked = (id) => { const el = $(id); return el && el.selectedOptions[0] ? el.selectedOptions[0].textContent : ""; };
@@ -51,20 +61,29 @@
     details: () => "",
   };
 
+  // The links are made once and then only updated: the status, read every second, redraws this,
+  // and a link replaced between finger down and up loses the tap (21 Dec 2026)
   function drawNav() {
-    nav.replaceChildren(...sections.map((s) => {
-      const a = document.createElement("a");
-      a.href = `#${s.id}`;
-      a.dataset.id = s.id;
-      if (s.id === current) a.setAttribute("aria-current", "page");
-      const name = document.createElement("span");
-      name.textContent = s.dataset.section;
-      const state = document.createElement("small");
-      state.textContent = (STATE[s.id] || (() => ""))();
-      if (state.textContent === "no place left") state.className = "warn";
-      a.append(name, state);
-      return a;
-    }));
+    if (nav.children.length !== sections.length) {
+      nav.replaceChildren(...sections.map((s) => {
+        const a = document.createElement("a");
+        a.href = `#${s.id}`;
+        a.dataset.id = s.id;
+        const name = document.createElement("span");
+        name.textContent = s.dataset.section;
+        a.append(name, document.createElement("small"));
+        return a;
+      }));
+    }
+    const list = narrow.matches && listOpen;
+    sections.forEach((s, i) => {
+      const a = nav.children[i], state = a.querySelector("small");
+      if (s.id === current && !list) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+      const text = (STATE[s.id] || (() => ""))();
+      if (state.textContent !== text) state.textContent = text;
+      state.className = text === "no place left" ? "warn" : "";
+    });
   }
 
   function apply() {
@@ -73,10 +92,13 @@
     title.hidden = !loggedIn;
     if (!loggedIn) return;
     if (!sections.some((s) => s.id === current)) current = "rower";
-    for (const s of sections) s.hidden = s.id !== current;
+    const list = narrow.matches && listOpen;
+    for (const s of sections) s.hidden = list || s.id !== current;
     $("settings").hidden = false;  // the form holds most sections, and the save bar
-    $("pi-actions").hidden = current !== "pi-actions";
-    $("details").hidden = current !== "details";
+    $("pi-actions").hidden = list || current !== "pi-actions";
+    $("details").hidden = list || current !== "details";
+    nav.hidden = narrow.matches && !listOpen;
+    back.hidden = !narrow.matches || listOpen;
     drawNav();
   }
 
@@ -85,6 +107,7 @@
     if (!a) return;
     e.preventDefault();
     current = a.dataset.id;
+    listOpen = false;
     sessionStorage.setItem("settings-section", current);
     history.replaceState(null, "", `#${current}`);
     apply();
@@ -94,10 +117,17 @@
   // A link such as /settings#coach (the Devices page) opens that section
   const fromHash = () => {
     const id = location.hash.slice(1);
-    if (sections.some((s) => s.id === id)) current = id;
+    if (sections.some((s) => s.id === id)) { current = id; listOpen = false; }
   };
   fromHash();
   window.addEventListener("hashchange", () => { fromHash(); apply(); });
+  back.addEventListener("click", () => {
+    listOpen = true;
+    history.replaceState(null, "", location.pathname);
+    apply();
+    window.scrollTo(0, 0);
+  });
+  narrow.addEventListener("change", apply);
 
   // Login, logout and filling the form are in settings.js: apply after each
   const wrapFn = (name, after) => {
@@ -127,6 +157,7 @@
     const n = countChanges();
     $("changes").textContent = n ? `${n} change${n > 1 ? "s" : ""} · saving restarts Oarlink (about 10 s)` : "No changes";
     $("undo").hidden = !n;
+    $("changes").closest(".actions").classList.toggle("dirty", n > 0);
     drawNav();
   }
   wrapFn("fillForm", () => { syncRowerFromKind(); baseline = snapshot(); drawChanges(); apply(); });
