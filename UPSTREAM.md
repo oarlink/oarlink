@@ -7,11 +7,11 @@ automatically. After a review, move the commit here forward.
 
 | Project | Repository and branch | Reviewed up to | Date |
 |---|---|---|---|
-| PiRowFlo | [inonoob/pirowflo](https://github.com/inonoob/pirowflo) `master` | `0a2dec33868db2e936e23c0198eb5377c2c9ca97` | 2026-12-14 |
+| PiRowFlo | [inonoob/pirowflo](https://github.com/inonoob/pirowflo) `master` | `d09632cafbb6aa60ef1f87172b3b97e27294abe1` | 2026-12-21 |
 | SmartRowBridge | [madooroy/SmartRowBridge](https://github.com/madooroy/SmartRowBridge) `main` | `727622db3a80b2c0ddd64a4b145e5e9dbfcbc1fa` | 2026-12-14 |
 | Open Rowing Monitor | [JaapvanEkris/openrowingmonitor](https://github.com/JaapvanEkris/openrowingmonitor) `main` | `502d077acaf86812051f1686f0f75dfb7685a036` | 2026-05-08 |
 | Open Rowing Monitor, development | [JaapvanEkris/openrowingmonitor](https://github.com/JaapvanEkris/openrowingmonitor) `0.9.8-In-Development` | `c670e08ca42243d3eefd36271b9d38fcc5a9bbcd` | 2026-12-12 |
-| qdomyos-zwift | [cagnulein/qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) `master` | `1c7c3bf63087a04e5b679fad4980429c3d156a9d` | 2026-12-20 |
+| qdomyos-zwift | [cagnulein/qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) `master` | `47bdddc40b483aaccec700eb47502f04bef03cb2` | 2026-12-21 |
 
 What to look for in new commits:
 
@@ -33,7 +33,7 @@ Libraries Oarlink pins, and what a new release would let it drop:
 
 | Library | Pinned | Waiting for |
 |---|---|---|
-| [Bumble](https://github.com/google/bumble) | 0.0.236 | a release with PR #1058 (issue #1057): then a static address of its own for the device, and after a Fenix test the workaround goes; a release with PR #1061 (issue #1056): then Oarlink's own handling of a vanished dongle in `ble.py` goes |
+| [Bumble](https://github.com/google/bumble) | 0.0.236 | a release with PR #1058 (issue #1057; merged 17 Dec 2026, not yet in a PyPI release): then a static address of its own for the device, and after a Fenix test the workaround goes; a release with PR #1061 (issue #1056): then Oarlink's own handling of a vanished dongle in `ble.py` goes |
 | [openant](https://github.com/Tigge/openant) | 1.3.4 | a release after 1.3.4: then the temporary workaround goes |
 
 Oarlink's own additions to ported files, to keep apart when taking over upstream changes:
