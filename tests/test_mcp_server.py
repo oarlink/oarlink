@@ -114,9 +114,51 @@ def test_the_route_is_off_until_turned_on_and_needs_the_key(tmp_path):
         h = {"Origin": origin}
         assert (await client.post("/api/mcp/key", json={}, headers=h)).status == 401
         assert (await client.post("/api/login", json={"pin": PIN}, headers=h)).status == 200
-        assert (await (await client.get("/api/mcp")).json()) == {"enabled": True, "key_set": True}
+        state = await (await client.get("/api/mcp")).json()
+        assert state["enabled"] and state["key_set"]
         made = await (await client.post("/api/mcp/key", json={}, headers=h)).json()
         assert made["key"].startswith("oarlink_")
         assert (await client.post("/mcp", json=hello, headers=auth)).status == 401  # the old key stopped
 
     run(on, tmp_path, sessions_dir=sessions, tweak=lambda s: setattr(s.mcp, "enabled", True))
+
+
+def test_the_key_keeps_when_it_was_made_and_last_used_and_can_be_removed(tmp_path):
+    assert mcp_server.key_info(tmp_path) == {"key_set": False, "created_at": None, "last_used_at": None}
+    mcp_server.note_use(tmp_path, now=1000.0)  # no key: nothing to note
+    mcp_server.new_key(tmp_path)
+    info = mcp_server.key_info(tmp_path)
+    assert info["key_set"] and info["created_at"] and info["last_used_at"] is None
+    mcp_server.note_use(tmp_path, now=2_000_000_000.0)
+    mcp_server.note_use(tmp_path, now=2_000_000_100.0)  # within 10 minutes: not written again
+    assert mcp_server.key_info(tmp_path)["last_used_at"] == 2_000_000_000.0
+    mcp_server.note_use(tmp_path, now=2_000_000_700.0)
+    assert mcp_server.key_info(tmp_path)["last_used_at"] == 2_000_000_700.0
+    assert "oarlink_" not in (tmp_path / mcp_server.KEY_FILE).read_text()
+    mcp_server.remove_key(tmp_path)
+    assert not mcp_server.key_info(tmp_path)["key_set"]
+    mcp_server.remove_key(tmp_path)  # twice: fine
+
+
+def test_the_page_shows_the_dates_and_removes_the_key(tmp_path):
+    sessions = tmp_path / "sessions"
+    sessions.mkdir()
+    key = mcp_server.new_key(tmp_path)
+    hello = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
+
+    async def scenario(client, origin):
+        h = {"Origin": origin}
+        assert (
+            await client.post("/mcp", json=hello, headers={"Authorization": f"Bearer {key}"})
+        ).status == 200
+        assert (await client.post("/api/mcp/remove", json={}, headers=h)).status == 401
+        assert (await client.post("/api/login", json={"pin": PIN}, headers=h)).status == 200
+        state = await (await client.get("/api/mcp")).json()
+        assert state["key_set"] and state["created_at"] and state["last_used_at"]
+        assert (await client.post("/api/mcp/remove", json={}, headers=h)).status == 200
+        assert not (await (await client.get("/api/mcp")).json())["key_set"]
+        assert (
+            await client.post("/mcp", json=hello, headers={"Authorization": f"Bearer {key}"})
+        ).status == 401
+
+    run(scenario, tmp_path, sessions_dir=sessions, tweak=lambda s: setattr(s.mcp, "enabled", True))

@@ -22,6 +22,7 @@ import ipaddress
 import json
 import logging
 import secrets
+import time
 from pathlib import Path
 from typing import Any
 
@@ -31,7 +32,10 @@ from .session_views import SessionViews
 
 log = logging.getLogger(__name__)
 
-KEY_FILE = "mcp.json"  # beside the settings, readable by the service only: {"key_sha256": ...}
+KEY_FILE = (
+    "mcp.json"  # beside the settings, readable by the service only: the key's hash, when made, last used
+)
+USED_EVERY_S = 600.0  # "last used" is written at most this often (not a file write per request)
 VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26")  # newest first; the newest is offered
 INSTRUCTIONS = (
     "Oarlink's saved rowing sessions from an indoor rower, read only. Start with search_sessions; "
@@ -56,15 +60,40 @@ def new_key(secrets_dir: Path) -> str:
     from .uploads import save_secret
 
     key = "oarlink_" + secrets.token_urlsafe(32)
-    save_secret(key_path(secrets_dir), {"key_sha256": _sha(key)})
+    save_secret(key_path(secrets_dir), {"key_sha256": _sha(key), "created_at": time.time()})
     return key
 
 
 def has_key(secrets_dir: Path) -> bool:
+    return bool(key_info(secrets_dir)["key_set"])
+
+
+def key_info(secrets_dir: Path) -> dict[str, Any]:
+    """For the Settings page: is there a key, when it was made and last used (epoch seconds). No secret."""
     from .uploads import read_secret
 
-    data = read_secret(key_path(secrets_dir))
-    return bool(data and data.get("key_sha256"))
+    data = read_secret(key_path(secrets_dir)) or {}
+    return {
+        "key_set": bool(data.get("key_sha256")),
+        "created_at": data.get("created_at"),
+        "last_used_at": data.get("last_used_at"),
+    }
+
+
+def note_use(secrets_dir: Path, now: float | None = None) -> None:
+    """A request with the key came in: keep when, at most every USED_EVERY_S."""
+    from .uploads import read_secret, save_secret
+
+    now = time.time() if now is None else now
+    data = read_secret(key_path(secrets_dir)) or {}
+    if not data.get("key_sha256") or now - float(data.get("last_used_at") or 0) < USED_EVERY_S:
+        return
+    save_secret(key_path(secrets_dir), {**data, "last_used_at": now})
+
+
+def remove_key(secrets_dir: Path) -> None:
+    """No key: every assistant is refused until a new one is made."""
+    key_path(secrets_dir).unlink(missing_ok=True)
 
 
 def key_ok(secrets_dir: Path, header: str) -> bool:

@@ -302,6 +302,7 @@ class WebServer:
         app.router.add_get("/mcp", self._mcp_get)
         app.router.add_get("/api/mcp", self._mcp_status)
         app.router.add_post("/api/mcp/key", self._mcp_key)
+        app.router.add_post("/api/mcp/remove", self._mcp_remove)
         app.router.add_get("/sw.js", self._file("sw.js", "text/javascript"))
         app.router.add_get("/icon-192.png", self._file("icon-192.png", "image/png"))
         # the tab's icon: a plainer logo that still reads at 16 to 32 px
@@ -772,6 +773,10 @@ class WebServer:
             return web.json_response({"error": "the key from Settings, AI assistants, please"}, status=401,
                                      headers={"WWW-Authenticate": 'Bearer realm="oarlink"'})  # fmt: skip
         try:
+            await asyncio.to_thread(mcp_server.note_use, self.secrets_dir)
+        except OSError as exc:  # the answer matters more than the date
+            log.warning("Could not note the MCP key's use: %s", exc)
+        try:
             message = await request.json()
         except (json.JSONDecodeError, UnicodeDecodeError):
             return self._json(mcp_server._error(None, -32700, "not JSON"), 400)
@@ -791,9 +796,19 @@ class WebServer:
         refused = self._need_login(request)
         if refused:
             return refused
-        return self._json(
-            {"enabled": self.settings.mcp.enabled, "key_set": mcp_server.has_key(self.secrets_dir)}
-        )
+        return self._json({"enabled": self.settings.mcp.enabled, **mcp_server.key_info(self.secrets_dir)})
+
+    async def _mcp_remove(self, request: web.Request) -> web.Response:
+        """The key removed: every assistant is refused until a new one is made."""
+        from .. import mcp_server
+
+        refused = self._need_login(request)
+        if refused:
+            return refused
+        await self._body(request)
+        await asyncio.to_thread(mcp_server.remove_key, self.secrets_dir)
+        log.info("The key for AI assistants was removed")
+        return self._json({"ok": True})
 
     async def _mcp_key(self, request: web.Request) -> web.Response:
         """A new key, shown once; the old one stops working."""

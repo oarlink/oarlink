@@ -595,10 +595,13 @@ $("settings").addEventListener("change", () => { clearTimeout(radioTimer); radio
 async function mcpState() {
   try {
     const r = await api("/api/mcp");
-    $("mcp-state").textContent = r.key_set
-      ? "A key is set. Make a new one if you lost it: the old one then stops working."
-      : "No key yet: make one, then turn this on and save.";
+    const when = (t) => new Date(t * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+    $("mcp-state").textContent = !r.key_set ? "No key yet: make one, then turn this on and save."
+      : `A key is set, made ${r.created_at ? when(r.created_at) : "before dates were kept"}; ` +
+        (r.last_used_at ? `last used ${when(r.last_used_at)} (to within 10 minutes).` : "not used yet.") +
+        " A new key stops the old one.";
     $("mcp-key-button").textContent = r.key_set ? "Make a new key" : "Make a key";
+    $("mcp-remove").hidden = !r.key_set;
   } catch (e) { /* not logged in yet */ }
 }
 $("mcp-key-button").addEventListener("click", async () => {
@@ -614,6 +617,16 @@ $("mcp-key-button").addEventListener("click", async () => {
   } catch (e) {
     say(`No key made: ${e.message}`);
   }
+});
+$("mcp-remove").addEventListener("click", async () => {
+  if (!confirm("Remove the key? Every AI assistant using it is refused until you make a new one.")) return;
+  try {
+    await api("/api/mcp/remove", {});
+    $("mcp-key-box").hidden = true;
+    $("mcp-command").value = "";
+    say("Key removed. No assistant can read your sessions now.", true);
+    mcpState();
+  } catch (e) { say(`Not removed: ${e.message}`); }
 });
 $("mcp-copy").addEventListener("click", () => {
   const box = $("mcp-command");
