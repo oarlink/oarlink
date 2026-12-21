@@ -1,4 +1,5 @@
 import asyncio
+from pathlib import Path
 
 import pytest
 
@@ -422,3 +423,22 @@ def test_my_devices_only_this_one_and_forget(tmp_path):
     _server, events, path = run(scenario, tmp_path, known=known)
     assert known.entries("rower") == known.entries("strap") == []
     assert settings_mod.load(path).source.rower_address == "" and events["restarts"] == 2
+
+
+def test_settings_page_ids_are_unique_and_its_scripts_are_served(tmp_path):
+    """21 Dec 2026 (U2): a section named "claude" took the id of the live table's cell, and the page
+    wrote the report's state over the whole section."""
+    import re
+    from collections import Counter
+
+    from oarlink import web
+
+    for page in ("settings.html", "devices.html", "setup.html", "coach.html"):
+        html = (Path(web.__file__).parent / page).read_text(encoding="utf-8")
+        twice = [i for i, n in Counter(re.findall(r'\bid="([^"]+)"', html)).items() if n > 1]
+        assert twice == [], page
+
+    async def scenario(client, origin):
+        assert (await client.get("/settings-nav.js")).status == 200
+
+    run(scenario, tmp_path)

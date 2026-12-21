@@ -15,27 +15,27 @@
 <div id="message" role="status" aria-live="polite"></div>
 <div class="muted" id="source">…</div>
 
-<details class="now">
-<summary>Details</summary>
+<section id="details" data-section="Live details" hidden>
+<h2>Live details</h2>
 <table>
-  <tr><td>State</td><td id="state">–</td></tr>
-  <tr><td>Distance</td><td class="big" id="distance">–</td></tr>
-  <tr><td>Time</td><td class="big" id="elapsed">–</td></tr>
-  <tr><td>Strokes</td><td id="strokes">–</td></tr>
-  <tr><td>Stroke rate</td><td id="rate">–</td></tr>
-  <tr><td>Pace /500 m</td><td id="pace">–</td></tr>
-  <tr><td>Power</td><td id="power">–</td></tr>
-  <tr><td>Heart rate</td><td id="hr">–</td></tr>
-  <tr><td>Batteries</td><td id="batteries">–</td></tr>
-  <tr><td>Outputs</td><td id="outputs">–</td></tr>
-  <tr><td>Session</td><td id="session">–</td></tr>
-  <tr><td>Coach</td><td id="coach">–</td></tr>
-  <tr><td>Uploads</td><td id="uploads">–</td></tr>
-  <tr><td>Claude's report</td><td id="claude">–</td></tr>
+  <tr><td>State</td><td id="now-state">–</td></tr>
+  <tr><td>Distance</td><td class="big" id="now-distance">–</td></tr>
+  <tr><td>Time</td><td class="big" id="now-elapsed">–</td></tr>
+  <tr><td>Strokes</td><td id="now-strokes">–</td></tr>
+  <tr><td>Stroke rate</td><td id="now-rate">–</td></tr>
+  <tr><td>Pace /500 m</td><td id="now-pace">–</td></tr>
+  <tr><td>Power</td><td id="now-power">–</td></tr>
+  <tr><td>Heart rate</td><td id="now-hr">–</td></tr>
+  <tr><td>Batteries</td><td id="now-batteries">–</td></tr>
+  <tr><td>Outputs</td><td id="now-outputs">–</td></tr>
+  <tr><td>Session</td><td id="now-session">–</td></tr>
+  <tr><td>Coach</td><td id="now-coach">–</td></tr>
+  <tr><td>Uploads</td><td id="now-uploads">–</td></tr>
+  <tr><td>Claude's report</td><td id="now-claude">–</td></tr>
 </table>
-</details>
+</section>
 
-<h2>Settings</h2>
+<h2 id="settings-title">Settings</h2>
 <p class="ok" id="strava-result" role="status" hidden></p>
 <p class="warn" id="settings-problem" role="alert" hidden></p>
 <div id="login">
@@ -44,9 +44,22 @@
   <button id="login-button">Log in</button>
 </div>
 <form id="settings" hidden>
-  <fieldset id="rower">
+  <fieldset id="rower" data-section="Rower">
     <legend>Rower</legend>
-    <label>Rower
+    <label>Kind of rower
+      <select id="rower-type">
+        <option value="auto">Find it myself</option>
+        <option value="smartrow">SmartRow pulley</option>
+        <option value="s4">WaterRower S4 monitor (USB)</option>
+        <option value="concept2">Concept2</option>
+        <option value="ftms">A Bluetooth rower that apps see as FTMS (such as a ComModule)</option>
+        <option value="brand">A Bluetooth rower with its own protocol</option>
+        <option value="flywheel">A sensor at the flywheel</option>
+        <option value="other">Kettler Coach S or NordicTrack with iFit</option>
+      </select>
+    </label>
+    <label id="rower-model-row" hidden>Which one <select id="rower-model"></select></label>
+    <label hidden>Rower
       <select id="source-kind">
         <option value="auto">Automatic (SmartRow, then S4 or Concept2 on USB, then PM5 or FTMS rower)</option>
         <option value="smartrow">SmartRow</option>
@@ -77,7 +90,7 @@
     <button type="button" id="forget">Look for another rower</button>
   </fieldset>
 
-  <fieldset id="apps">
+  <fieldset id="apps" data-section="Apps and watches">
     <legend>Apps and watches</legend>
     <label>Name the apps see <input type="text" id="name" maxlength="20"></label>
     <label><input type="checkbox" id="ftms"> Rowing apps: Zwift, Kinomap, EXR, CityRow <span class="muted">(Bluetooth FTMS rower)</span></label>
@@ -100,7 +113,7 @@
     </label>
   </fieldset>
 
-  <fieldset id="heart-rate">
+  <fieldset id="heart-rate" data-section="Heart rate and room">
     <legend>Heart rate and room</legend>
     <label><input type="checkbox" id="ant-strap"> Heart rate from an ANT+ strap</label>
     <label><input type="checkbox" id="ble-strap"> Heart rate from a Bluetooth strap (with beat-to-beat intervals for HRV)</label>
@@ -108,14 +121,14 @@
     <label><input type="checkbox" id="temperature-ant"> Room temperature from an ANT+ sensor beside the rower (such as a Garmin Tempe)</label>
   </fieldset>
 
-  <fieldset id="radios">
+  <fieldset id="radios" data-section="Bluetooth radios">
     <legend>Bluetooth radios</legend>
     <p class="muted">What goes on which radio with the choices on this page, before you save. Each dongle offers up to 3 devices to apps; the Pi's own radio, without a dongle, offers 1.</p>
     <ul id="radio-plan"></ul>
     <p class="warn" id="radio-hint" hidden>Turn off what you don't use, or add a dongle. Under Advanced, a source can move to another radio.</p>
   </fieldset>
 
-  <fieldset id="coach">
+  <fieldset id="coach" data-section="Coach">
     <legend>Coach</legend>
     <label><input type="checkbox" id="coach-on"> Interval coach (needs a rower that measures the force curve: SmartRow, Concept2 or a flywheel sensor)</label>
     <div data-show="coach-on">
@@ -136,7 +149,7 @@
     </div>
   </fieldset>
 
-  <fieldset id="sensors">
+  <fieldset id="sensors" data-section="Sensors on the rower">
     <legend>Sensors on the rower</legend>
     <label>Seat sensor
       <select id="coach-seat-kind">
@@ -159,7 +172,7 @@
       <input type="text" id="handle-phyphox" autocomplete="off"></label>
   </fieldset>
 
-  <fieldset id="uploads">
+  <fieldset id="uploads" data-section="Sessions and uploads">
     <legend>Sessions and uploads</legend>
     <label><input type="checkbox" id="save-sessions"> Save sessions</label>
     <div class="links">
@@ -186,7 +199,7 @@
     <label><input type="checkbox" id="strava"> Upload to Strava</label>
   </fieldset>
 
-  <fieldset>
+  <fieldset id="claude" data-section="Claude's report">
     <legend>Claude's report</legend>
     <label><input type="checkbox" id="claude-on"> Claude's report on each session (AI; sends the session's
       totals and the coach's analysis, heart rate included, to Anthropic) <span class="hint" id="claude-key"></span></label>
@@ -214,7 +227,7 @@
     </div>
   </fieldset>
 
-  <fieldset>
+  <fieldset id="home-assistant" data-section="Home Assistant">
     <legend>Home Assistant</legend>
     <label><input type="checkbox" id="mqtt"> Publish to an MQTT broker</label>
     <div data-show="mqtt">
@@ -226,7 +239,7 @@
     </div>
   </fieldset>
 
-  <fieldset>
+  <fieldset id="peloton-part" data-section="Peloton">
     <legend>Peloton</legend>
     <label><input type="checkbox" id="peloton"> Peloton's row classes on the coach page (sign in first: oarlink --setup-peloton)</label>
     <div data-show="peloton">
@@ -234,8 +247,8 @@
     </div>
   </fieldset>
 
-  <details class="advanced">
-    <summary>Advanced</summary>
+  <fieldset id="advanced" data-section="Advanced">
+    <legend>Advanced</legend>
     <label>Only this rower (its address; empty: the first one found) <input type="text" id="rower-address" autocomplete="off"></label>
     <label>Only this Bluetooth heart rate strap (its address, e.g. A0:9E:1A:12:34:56; empty: the first one heard)
       <input type="text" id="strap-address" autocomplete="off"></label>
@@ -251,16 +264,18 @@
     <label>Radio for the Bluetooth strap <select id="radio-strap"></select></label>
     <label>Radio for the seat pod <select id="radio-seat-pod"></select></label>
     <p class="muted">A dongle chosen for a source reads with the Pi's Bluetooth and is no longer used for apps.</p>
-  </details>
+  </fieldset>
 
   <div class="actions">
+    <span id="changes" class="muted" aria-live="polite"></span>
+    <button type="button" id="undo" hidden>Undo</button>
     <button type="submit" class="primary">Save and restart</button>
     <button type="button" id="logout">Log out</button>
     <a class="btn" href="/setup">Step by step</a>
   </div>
 </form>
 <!-- Away from "Save and restart" (20 Dec 2026: the two buttons sat close together) -->
-<section id="pi-actions" hidden>
+<section id="pi-actions" data-section="Oarlink and the Pi" hidden>
   <h2>Oarlink and the Pi</h2>
   <h3>Updates</h3>
   <p id="upd-text">Not checked yet.</p>
@@ -279,5 +294,6 @@
   <button type="button" id="shutdown" class="danger">Shut down the Pi</button>
 </section>
 <script src="/settings.js"></script>
+<script src="/settings-nav.js"></script>
 </body>
 </html>

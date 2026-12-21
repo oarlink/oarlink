@@ -97,19 +97,19 @@ async function refresh() {
     const s = await api("/api/status");
     const m = s.metrics || {};
     show("source", `${s.source.name} — ${s.source.connected ? "connected" : "not connected"}`);
-    show("state", m.state || "–");
-    show("distance", m.distance_m != null ? `${Math.round(m.distance_m)} m` : "–");
-    show("elapsed", clock(m.elapsed_s));
-    show("strokes", m.strokes != null ? String(m.strokes) : "–");
-    show("rate", m.stroke_rate_spm != null ? `${m.stroke_rate_spm.toFixed(1)} /min` : "–");
-    show("pace", m.pace_s_per_500m ? clock(m.pace_s_per_500m) : "–");
-    show("power", m.power_w != null ? `${Math.round(m.power_w)} W` : "–");
-    show("batteries", (s.batteries || []).map((b) =>
+    show("now-state", m.state || "–");
+    show("now-distance", m.distance_m != null ? `${Math.round(m.distance_m)} m` : "–");
+    show("now-elapsed", clock(m.elapsed_s));
+    show("now-strokes", m.strokes != null ? String(m.strokes) : "–");
+    show("now-rate", m.stroke_rate_spm != null ? `${m.stroke_rate_spm.toFixed(1)} /min` : "–");
+    show("now-pace", m.pace_s_per_500m ? clock(m.pace_s_per_500m) : "–");
+    show("now-power", m.power_w != null ? `${Math.round(m.power_w)} W` : "–");
+    show("now-batteries", (s.batteries || []).map((b) =>
       `${b.name} ${b.percent != null ? b.percent + "%" : b.status}${b.level !== "ok" ? ` (${b.level})` : ""}` +
       (b.time ? (b.stale ? `, not seen for ${ago(b.time).replace(" ago", "")}` : `, ${ago(b.time)}`) : ""))
       .join(", ") || "– (none reported yet)");
-    show("hr", m.heart_rate_bpm ? `${m.heart_rate_bpm} bpm (${m.heart_rate_source})` : "–");
-    show("outputs", Object.entries(s.outputs || {}).map(([key, value]) =>
+    show("now-hr", m.heart_rate_bpm ? `${m.heart_rate_bpm} bpm (${m.heart_rate_source})` : "–");
+    show("now-outputs", Object.entries(s.outputs || {}).map(([key, value]) =>
       value && value.failed ? `${key} (did not start: ${value.failed})`
       : value && value.connected === false && value.broker  // MQTT (14 Dec 2026 trial: a refusal showed nowhere)
         ? `${key} (${value.broker}: not connected${value.error ? `, ${value.error}` : ""})`
@@ -119,15 +119,15 @@ async function refresh() {
         ? `${key} (${value.devices.map((d) => d.label + (d.apps ? `: ${d.apps} app(s)` : "")).join(", ")})`
         : key).join(", ") || "–");
     const rec = (s.outputs || {}).sessions;
-    show("session", !rec ? "not saved" :
+    show("now-session", !rec ? "not saved" :
       rec.current ? `${rec.current}: ${rec.strokes} strokes` : rec.last_saved ? `last saved: ${rec.last_saved}` : "–");
-    show("coach", coachText((s.outputs || {}).coach));
+    show("now-coach", coachText((s.outputs || {}).coach));
     $("coach-numbers").textContent = numbersText((s.outputs || {}).coach);
     const ups = Object.entries((rec && rec.uploads) || {})
       .map(([name, u]) => `${name}: ${u.set_up ? (u.last || "set up") : "not set up"}`);
-    show("uploads", ups.join("; ") || "–");
+    show("now-uploads", ups.join("; ") || "–");
     const cl = s.claude;  // only when Claude's reports are on
-    show("claude", !cl ? "off" : cl.problem ? `not written: ${cl.problem}` : cl.last || "no session yet");
+    show("now-claude", !cl ? "off" : cl.problem ? `not written: ${cl.problem}` : cl.last || "no session yet");
     $("claude-problem").hidden = !(cl && cl.problem);
     $("claude-problem").textContent = cl && cl.problem ? `The last report was not written: ${cl.problem}.` : "";
     loggedIn(s.logged_in);
