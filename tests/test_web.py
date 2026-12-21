@@ -442,3 +442,18 @@ def test_settings_page_ids_are_unique_and_its_scripts_are_served(tmp_path):
         assert (await client.get("/settings-nav.js")).status == 200
 
     run(scenario, tmp_path)
+
+
+def test_a_wrong_pin_says_how_many_tries_are_left(tmp_path):
+    async def scenario(client, origin):
+        h = {"Origin": origin}
+        r = await client.post("/api/login", json={"pin": "000000"}, headers=h)
+        assert r.status == 401 and (await r.json())["tries_left"] == 4
+        page = await (await client.get("/settings")).text()
+        assert (
+            '<form id="login"' in page
+            and 'autocomplete="current-password"' in page
+            and "Forgot the PIN?" in page
+        )
+
+    run(scenario, tmp_path)

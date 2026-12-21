@@ -67,7 +67,9 @@ class FtmsSource:
         exclude: Callable[[], set[str]] = set,
     ) -> None:
         self.name = "FTMS rower"
-        self.link = BleLink("FTMS rower", adapter, hub or ScanHub(adapter), is_ftms_rower, address, exclude)
+        self.link = BleLink(
+            "FTMS rower", adapter, hub or ScanHub(adapter), is_ftms_rower, address, exclude, role="rower"
+        )
         self.decoder = ftms.FtmsDecoder()
         self.heart_rate_errors = 0
         self.rower_chars = 0  # Rower Data characteristics on the connected rower

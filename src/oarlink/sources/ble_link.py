@@ -49,8 +49,11 @@ class BleLink:
         client_factory: Callable[..., BleakClient] | None = None,
         quiet: Callable[[], bool] = lambda: False,
         hold: Callable[[], bool] = lambda: False,
+        role: str | None = None,
     ) -> None:
         self.label = label
+        # "rower" or "seat_pod": a device Oarlink knows goes first (known_devices.Preference)
+        self.prefer = known_devices.Preference(role) if role else None
         # True while the device must be left alone: not looked for, and let go when connected
         # (20 Dec 2026: the H10 by Bluetooth beside its ANT+ heart rate filled the Pi's radio)
         self.hold = hold
@@ -85,7 +88,7 @@ class BleLink:
             return (adv.local_name or device.name) == self.pinned_name and self.matcher(device, adv)
         if self.address:
             return address == self.address
-        return self.matcher(device, adv)
+        return self.matcher(device, adv) and (self.prefer is None or self.prefer.allows(device, adv))
 
     async def run(self, on_connected: Callable[[BleakClient], Awaitable[None]]) -> None:
         """Forever: find, connect, call on_connected (subscribe), wait for the link to drop."""

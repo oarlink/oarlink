@@ -65,6 +65,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from . import known_devices
 from .seat import SeatWriter
 
 log = logging.getLogger(__name__)
@@ -572,6 +573,7 @@ class PodSeatSensor:
         self.looked = False  # the look at start is over
         self.hub = hub
         self.address = address.strip().upper() or None
+        self.prefer = known_devices.Preference("seat_pod")  # a pod Oarlink knows goes first
         self.readings: deque[tuple[int, float, float, int]] = deque(maxlen=BUFFER_READINGS)
         self.seq = 0
         self._link: Any = None
@@ -625,7 +627,9 @@ class PodSeatSensor:
             return False
         if self.address and address != self.address:
             return False
-        return SERVICE in {u.lower() for u in adv.service_uuids}
+        return SERVICE in {u.lower() for u in adv.service_uuids} and (
+            bool(self.address) or self.prefer.allows(device, adv)
+        )
 
     async def _look(self) -> None:
         """Listen for the pod's advertising, without connecting: is it there?"""

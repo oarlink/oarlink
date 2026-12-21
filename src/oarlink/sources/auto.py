@@ -24,6 +24,7 @@ from collections.abc import Awaitable, Callable
 from bleak.backends.device import BLEDevice
 from bleak.backends.scanner import AdvertisementData
 
+from .. import known_devices
 from ..metrics import Capabilities
 from ..protocols import smartrow
 from . import Emit, Source
@@ -59,6 +60,7 @@ class AutoSource:
         self.pm_usb_present = pm_usb_present  # a Concept2 PM on a USB cable
         self.factory = factory
         self.hub = hub  # None: no radio for Bluetooth rowers (one-radio setup)
+        self.prefer = known_devices.Preference("rower")  # a rower Oarlink knows goes first
         self.s4_present = s4_present
         self.exclude = exclude
         self.poll_s = poll_s
@@ -83,7 +85,7 @@ class AutoSource:
         def wanted(device: BLEDevice, adv: AdvertisementData) -> bool:
             if device.address.upper() in {a.upper() for a in self.exclude()}:
                 return False
-            return matcher(device, adv)
+            return matcher(device, adv) and self.prefer.allows(device, adv)
 
         return wanted
 

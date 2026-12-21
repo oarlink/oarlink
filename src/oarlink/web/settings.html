@@ -38,11 +38,30 @@
 <h2 id="settings-title">Settings</h2>
 <p class="ok" id="strava-result" role="status" hidden></p>
 <p class="warn" id="settings-problem" role="alert" hidden></p>
-<div id="login">
+<!-- The login (21 Dec 2026, after David's remark that it was hardly best practice): a real form, so Enter
+logs in and a password manager can fill it; says why, how long a login lasts, what a wrong PIN means,
+and what to do when the PIN is gone. -->
+<form id="login" class="login-card" novalidate>
   <p id="no-pin" hidden>No PIN yet. <a href="/setup">Set up Oarlink</a>: a few questions, a PIN, and you can row.</p>
-  <label id="pin-row">PIN <input type="password" id="pin" inputmode="numeric" autocomplete="current-password"></label>
-  <button id="login-button">Log in</button>
-</div>
+  <div id="pin-row">
+    <h2>Log in to change the settings</h2>
+    <p class="muted">The PIN keeps others on your network from changing Oarlink. Rowing needs no login.</p>
+    <input type="text" name="username" value="oarlink" autocomplete="username" hidden>
+    <label for="pin">PIN</label>
+    <div class="pin-field">
+      <input type="password" id="pin" name="pin" inputmode="numeric" pattern="[0-9]*" maxlength="12"
+        autocomplete="current-password" aria-describedby="login-error login-note" required>
+      <button type="button" id="pin-show" aria-pressed="false" aria-controls="pin">Show</button>
+    </div>
+    <p id="login-error" class="warn" role="alert" hidden></p>
+    <button type="submit" id="login-button" class="primary">Log in</button>
+    <p id="login-note" class="muted">You stay logged in on this device for six months.</p>
+    <details class="forgot"><summary>Forgot the PIN?</summary>
+      <p class="muted">Choose a new one on the Pi, over SSH:<br>
+        <code>sudo -u oarlink /opt/oarlink/venv/bin/python -m oarlink --set-pin</code><br>
+        then <code>sudo systemctl restart oarlink</code>.</p></details>
+  </div>
+</form>
 <form id="settings" hidden>
   <fieldset id="rower" data-section="Rower">
     <legend>Rower</legend>

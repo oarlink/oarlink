@@ -835,11 +835,13 @@ class Runtime:
                     pod_copy.offer(ble, pod_bridge)
                 outputs.append(ble)
         background = []
+        from . import known_devices
         from .known_devices import FILE as KNOWN_FILE
         from .known_devices import KnownDevices
 
         # My devices (Devices page): the rower, straps and seat pods used, kept beside the sessions
         known = KnownDevices(Path(s.sessions.directory).parent / KNOWN_FILE if s.sessions.save else None)
+        known_devices.ACTIVE = known  # searches for a rower or seat pod prefer what it knows
         recorder = None  # (set below with sessions.save; the strap hands it the RR intervals)
         reporter = None  # Claude's reports, when on
         strap_radio = plan.source("strap")

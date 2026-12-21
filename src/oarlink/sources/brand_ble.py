@@ -60,7 +60,9 @@ class BrandRowerSource:
         """`protocols`: the one chosen in Settings; None: any that is found automatically."""
         self.protocols = protocols
         self.protocol: Protocol | None = protocols[0] if protocols and len(protocols) == 1 else None
-        self.link = BleLink("rower", adapter, hub or ScanHub(adapter), self._matches, address, exclude)
+        self.link = BleLink(
+            "rower", adapter, hub or ScanHub(adapter), self._matches, address, exclude, role="rower"
+        )
         self.decoder: Decoder | None = None
         self.write_char: str | None = None
         self.ftms: ftms.FtmsDecoder | None = None

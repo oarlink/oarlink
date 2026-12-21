@@ -155,3 +155,47 @@ class KnownDevices:
             log.info("Forgot %s %s", "the" if key else "every", f"{role} {key}" if key else role)
             self._save()
         return gone
+
+
+# The devices of this run (set by the runtime), which a search for a rower or a seat pod looks at
+ACTIVE: KnownDevices | None = None
+# A device Oarlink hasn't used waits this long while one it knows may still show up (a SmartRow is
+# woken by a pull, a pod by moving the seat); then it is taken, and known from then on
+KNOWN_FIRST_S = 30.0
+
+
+class Preference:
+    """A rower or seat pod Oarlink knows goes before a new one, as for the strap (heartrate_ble):
+    on 21 Dec 2026 only the strap had this, and with two rowers or pods around Oarlink took whichever
+    it heard first. A new one is taken when no known one has been heard for KNOWN_FIRST_S."""
+
+    def __init__(
+        self, role: str, wait_s: float = KNOWN_FIRST_S, clock: Callable[[], float] = time.monotonic
+    ) -> None:
+        self.role = role
+        self.wait_s = wait_s
+        self.clock = clock
+        self.heard = clock()  # at the start a known one gets its chance first
+        self._told: set[str] = set()
+
+    def allows(self, device: Any, adv: Any) -> bool:
+        known = ACTIVE
+        if known is None or not known.entries(self.role):
+            return True
+        address = str(getattr(device, "address", "")).upper()
+        name = getattr(adv, "local_name", None) or getattr(device, "name", None)
+        if known.knows(self.role, address, name):
+            self.heard = self.clock()
+            return True
+        if self.clock() - self.heard < self.wait_s:
+            if address not in self._told:
+                self._told.add(address)
+                log.info(
+                    "%s [%s] is a %s Oarlink hasn't used; taken if none it knows shows up within %.0f s",
+                    name or "A device",
+                    address,
+                    self.role.replace("_", " "),
+                    self.wait_s,
+                )
+            return False
+        return True

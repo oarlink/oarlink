@@ -58,7 +58,9 @@ class Pm5Source:
         exclude: Callable[[], set[str]] = set,
     ) -> None:
         self.name = "Concept2 PM5"
-        self.link = BleLink("Concept2 PM5", adapter, hub or ScanHub(adapter), is_pm5, address, exclude)
+        self.link = BleLink(
+            "Concept2 PM5", adapter, hub or ScanHub(adapter), is_pm5, address, exclude, role="rower"
+        )
         self.decoder = Pm5Decoder()
 
     @property

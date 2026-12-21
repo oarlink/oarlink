@@ -48,3 +48,26 @@ def test_the_old_strap_file_is_taken_over(tmp_path):
     )
     k = KnownDevices(tmp_path / "known-devices.json")
     assert k.knows("strap", "A0:9E:1A:00:00:01", None)
+
+
+def test_a_known_rower_goes_first_then_a_new_one_after_a_while(tmp_path, monkeypatch):
+    """21 Dec 2026: as for the strap, a rower (or seat pod) Oarlink knows is taken before a new one."""
+    from types import SimpleNamespace as NS
+
+    from oarlink import known_devices
+
+    k = KnownDevices(tmp_path / "known-devices.json")
+    k.remember("rower", PULLEY, "SmartRow 1234")
+    monkeypatch.setattr(known_devices, "ACTIVE", k)
+    now = [0.0]
+    p = known_devices.Preference("rower", wait_s=30, clock=lambda: now[0])
+    mine, other = NS(address=PULLEY, name=None), NS(address="E1:00:00:00:00:09", name=None)
+    adv = NS(local_name="SmartRow")
+    assert not p.allows(other, adv)  # the known one gets its chance first
+    now[0] = 20
+    assert p.allows(mine, adv)
+    now[0] = 45
+    assert not p.allows(other, adv)  # the known one was heard 25 s ago
+    now[0] = 51
+    assert p.allows(other, adv)
+    assert known_devices.Preference("seat_pod").allows(other, adv)  # no pod known: any pod

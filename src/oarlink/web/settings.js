@@ -75,7 +75,12 @@ async function api(path, body) {
   };
   const response = await fetch(path, options);
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || response.statusText);
+  if (!response.ok) {
+    const e = new Error(data.error || response.statusText);
+    e.status = response.status;
+    e.data = data;
+    throw e;
+  }
   return data;
 }
 
@@ -141,6 +146,7 @@ async function refresh() {
       pinSet = a.pin_set;
       settingsProblem(a.settings_problem);
       $("no-pin").hidden = pinSet; $("pin-row").hidden = !pinSet; $("login-button").hidden = !pinSet;
+      if (pinSet) $("pin").focus();
     }
   } catch (e) {
     show("source", "Oarlink does not answer (restarting?)");
@@ -348,15 +354,40 @@ for (const b of document.querySelectorAll("button.forget")) {
   }
 }
 
-$("login-button").addEventListener("click", async () => {
+function loginError(text) {
+  $("login-error").textContent = text || "";
+  $("login-error").hidden = !text;
+  $("pin").setAttribute("aria-invalid", text ? "true" : "false");
+}
+
+$("login").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const pin = $("pin").value.trim();
+  if (!/^\d{4,12}$/.test(pin)) { loginError("Type your PIN: digits only."); $("pin").focus(); return; }
+  $("login-button").disabled = true;
   try {
-    await api("/api/login", { pin: $("pin").value });
+    await api("/api/login", { pin });
     $("pin").value = "";
+    loginError("");
     say("");
     refresh();
   } catch (e) {
-    say(e.message);
+    const left = e.data && e.data.tries_left;
+    loginError(e.status === 429 ? "Too many wrong PINs. Wait a minute, then try again."
+      : e.status === 401 ? `That PIN is not right.${left ? ` ${left} more ${left === 1 ? "try" : "tries"} before a one-minute pause.` : ""}`
+      : e.message);
+    $("pin").select();
+  } finally {
+    $("login-button").disabled = false;
   }
+});
+
+$("pin-show").addEventListener("click", () => {
+  const show = $("pin").type === "password";
+  $("pin").type = show ? "text" : "password";
+  $("pin-show").textContent = show ? "Hide" : "Show";
+  $("pin-show").setAttribute("aria-pressed", String(show));
+  $("pin").focus();
 });
 
 $("settings").addEventListener("submit", async (event) => {

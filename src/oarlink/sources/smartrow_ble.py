@@ -31,6 +31,7 @@ from bleak.backends.characteristic import BleakGATTCharacteristic
 from bleak.backends.device import BLEDevice
 from bleak.backends.scanner import AdvertisementData
 
+from .. import known_devices
 from ..metrics import Capabilities
 from ..protocols import smartrow as proto
 from ..pulley import CharSpec, PulleyBridge, PulleySnapshot, ServiceSpec
@@ -84,6 +85,7 @@ class SmartRowSource:
         self.adapter = adapter
         self.hub = hub or ScanHub(adapter)  # shared with the heart rate strap
         self.address = address.upper() if address else None  # pinned after the first connection
+        self.prefer = known_devices.Preference("rower")  # a pulley Oarlink knows goes first
         self.exclude_addresses = {a.upper() for a in exclude_addresses}
         self.rest_after_s = rest_after_s
         self.idle_s = idle_s  # seconds without rowing, from the session (for the rest)
@@ -122,7 +124,9 @@ class SmartRowSource:
             return False  # our own virtual devices, advertising from the other adapter
         if self.address:
             return device.address.upper() == self.address
-        return proto.SERVICE_UUID in (u.lower() for u in adv.service_uuids)
+        return proto.SERVICE_UUID in (u.lower() for u in adv.service_uuids) and self.prefer.allows(
+            device, adv
+        )
 
     async def _scan(self) -> tuple[BLEDevice, AdvertisementData]:
         log.info("Looking on %s for the SmartRow pulley (pull the handle to wake it)", self.adapter)

@@ -122,3 +122,24 @@ input[type=checkbox] { width: 1.3rem; height: 1.3rem; vertical-align: -.25rem; }
   #side a[aria-current] { background: #1d2a3d; }
   #side a small.warn { color: #ef9a9a; }
 }
+
+/* The login (21 Dec 2026): a card with a clear title, a field of a PIN's size, Show, and the
+   error beside the field */
+.login-card { max-width: 26rem; margin: 2rem 0; padding: 1.2rem 1.4rem; border: 1px solid #ddd; border-radius: 14px; }
+.login-card h2 { margin-top: 0; }
+.login-card label { margin-bottom: .3rem; font-weight: 600; }
+.pin-field { display: flex; gap: .5rem; }
+.pin-field input { flex: 1; min-height: 48px; font-size: 1.4rem; letter-spacing: .3em; padding: .3rem .6rem; }
+.pin-field button, #login-button { min-height: 48px; }
+#login-button { width: 100%; font-size: 1.05rem; margin: .6rem 0 .2rem; }
+.login-card details.forgot summary { cursor: pointer; }
+.login-card code { font-size: .85rem; word-break: break-all; }
+@media (prefers-color-scheme: dark) { .login-card { border-color: #333; } }
+
+/* U7 (21 Dec 2026): setup used a 42rem column on a landscape tablet, with the long lists one under
+   the other; now wider, and the choices in two columns where there is room */
+body.setup { max-width: 62rem; }
+@media (min-width: 900px) {
+  body.setup fieldset.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
+  body.setup fieldset.choices > label.choice { margin: .4rem 0; }
+}

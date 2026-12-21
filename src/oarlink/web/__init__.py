@@ -699,7 +699,9 @@ class WebServer:
                 log.warning(
                     "Web login locked for %.0f s for %s after %d wrong PINs", LOCKOUT_S, who, MAX_FAILURES
                 )
-            return self._json({"error": "wrong PIN"}, 401)
+            left = MAX_FAILURES - self._failures.get(who, 0)
+            tries_left = left if left < MAX_FAILURES else None  # None: just locked, the count starts again
+            return self._json({"error": "wrong PIN", "tries_left": tries_left}, 401)
         self._failures.pop(who, None)
         response = self._json({"ok": True})
         self._log_in(response)
