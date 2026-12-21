@@ -231,7 +231,7 @@ button.accent { border-color: var(--green); color: var(--green); }
 #cd.go .what { font-size: min(14vh, 11vw); font-weight: 800; }
 #pipVideo { position: fixed; width: 2px; height: 2px; opacity: 0; pointer-events: none; bottom: 0; right: 0; }
 a.btn { text-decoration: none; display: inline-block; }
-#note { color: var(--amber); }
+#note { color: var(--fg); } #note.warn { color: var(--amber); }
 #drillBtn.on { border-color: var(--amber); color: var(--amber); }
 
 /* The phone on the handle: its QR code */

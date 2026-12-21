@@ -213,29 +213,41 @@ and what to do when the PIN is gone. -->
 
   <fieldset id="uploads" data-section="Sessions and uploads">
     <legend>Sessions and uploads</legend>
-    <label><input type="checkbox" id="save-sessions"> Save sessions</label>
-    <div class="links">
-      <p>intervals.icu: <b id="ln-intervals">–</b> <button type="button" class="forget" data-service="intervals" hidden>Unlink</button></p>
-      <details class="linkform"><summary>Link intervals.icu</summary>
-        <p class="hint">intervals.icu: Settings, Developer settings, API key.</p>
-        <label>API key <input type="password" id="k-intervals" autocomplete="off"></label>
-        <button type="button" id="b-intervals">Link</button></details>
-      <p>Strava: <b id="ln-strava">–</b> <button type="button" class="forget" data-service="strava" hidden>Unlink</button></p>
-      <details class="linkform"><summary>Link Strava</summary>
-        <p class="hint">Make your own API application at strava.com/settings/api, with "Authorization Callback
-          Domain" <b class="cb-domain"></b>. Then its Client ID and Client Secret:</p>
-        <label>Client ID <input type="text" id="k-strava-id" inputmode="numeric" autocomplete="off"></label>
-        <label>Client Secret <input type="password" id="k-strava-secret" autocomplete="off"></label>
-        <button type="button" id="b-strava">Link Strava</button></details>
+    <!-- 21 Dec 2026 (David): first what you want, then what it takes; the linking only once the
+         service is chosen, and the intervals.icu choice asked as the question it is -->
+    <label><input type="checkbox" id="save-sessions"> Save sessions on the Pi</label>
+    <p class="hint">For Progress, the coach's comparisons with earlier rows, Claude's report and the uploads below. Off: nothing is kept after a row.</p>
+    <div data-show="save-sessions">
+      <div class="service">
+        <label><input type="checkbox" id="intervals"> Send each session to intervals.icu</label>
+        <div data-show="intervals" class="service-body">
+          <p class="link-state"><span id="ln-intervals">–</span> <button type="button" class="forget" data-service="intervals" hidden>Unlink</button></p>
+          <div class="linkform" id="lf-intervals">
+            <p class="hint">Your API key, from intervals.icu: Settings, Developer settings.</p>
+            <label>API key <input type="password" id="k-intervals" autocomplete="off"></label>
+            <button type="button" id="b-intervals">Link intervals.icu</button>
+          </div>
+          <fieldset class="question" id="intervals-mode-q">
+            <legend>Does intervals.icu also get your rows from Strava?</legend>
+            <label><input type="radio" name="intervals-mode" id="im-activity" value="activity"> No: send each session (the FIT file)</label>
+            <label><input type="radio" name="intervals-mode" id="im-note" value="note"> Yes: send only the coach's analysis, as a note on that day, so the row isn't there twice</label>
+          </fieldset>
+        </div>
+      </div>
+      <div class="service">
+        <label><input type="checkbox" id="strava"> Send each session to Strava</label>
+        <div data-show="strava" class="service-body">
+          <p class="link-state"><span id="ln-strava">–</span> <button type="button" class="forget" data-service="strava" hidden>Unlink</button></p>
+          <div class="linkform" id="lf-strava">
+            <p class="hint">Make your own API application at strava.com/settings/api, with "Authorization Callback
+              Domain" <b class="cb-domain"></b>. Then its Client ID and Client Secret:</p>
+            <label>Client ID <input type="text" id="k-strava-id" inputmode="numeric" autocomplete="off"></label>
+            <label>Client Secret <input type="password" id="k-strava-secret" autocomplete="off"></label>
+            <button type="button" id="b-strava">Link Strava</button>
+          </div>
+        </div>
+      </div>
     </div>
-    <label><input type="checkbox" id="intervals"> Upload to intervals.icu</label>
-    <label data-show="intervals">Send to intervals.icu as
-      <select id="intervals-mode">
-        <option value="activity">An activity (the FIT file)</option>
-        <option value="note">A note in the calendar (when the row comes there from Strava)</option>
-      </select>
-    </label>
-    <label><input type="checkbox" id="strava"> Upload to Strava</label>
   </fieldset>
 
   <fieldset id="claude" data-section="Claude's report">
@@ -243,11 +255,14 @@ and what to do when the PIN is gone. -->
     <label><input type="checkbox" id="claude-on"> Claude's report on each session (AI; sends the session's
       totals and the coach's analysis, heart rate included, to Anthropic) <span class="hint" id="claude-key"></span></label>
     <p class="warn" id="claude-problem" hidden></p>
-    <p>Key: <b id="ln-claude">–</b> <button type="button" class="forget" data-service="claude" hidden>Remove</button></p>
-    <details class="linkform"><summary>Enter Claude's key</summary>
-      <p class="hint">console.anthropic.com, API keys. About 2 cents a session.</p>
-      <label>API key <input type="password" id="k-claude" autocomplete="off"></label>
-      <button type="button" id="b-claude">Check and save</button></details>
+    <div data-show="claude-on" class="service-body">
+      <p class="link-state"><span id="ln-claude">–</span> <button type="button" class="forget" data-service="claude" hidden>Remove the key</button></p>
+      <div class="linkform" id="lf-claude">
+        <p class="hint">Your API key, from console.anthropic.com, API keys. About 2 cents a session.</p>
+        <label>API key <input type="password" id="k-claude" autocomplete="off"></label>
+        <button type="button" id="b-claude">Check and save</button>
+      </div>
+    </div>
     <div data-show="claude-on">
       <label class="field"><span class="name">What you train for</span>
         <input type="text" id="claude-goal" maxlength="200" placeholder="For example: a 2k under 7:30 in March">

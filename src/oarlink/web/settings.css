@@ -229,3 +229,11 @@ label:has(> input[type=checkbox]) > input, label:has(> input[type=radio]) > inpu
 .split[hidden] { display: none; }
 /* WCAG 1.4.3 (21 Dec 2026): grey text on white at 4.5:1 or more; #777 measured 4.48 */
 :where([data-theme="dark"]) .hint { color: #a0a0a0; }
+/* Sessions and uploads (21 Dec 2026): each service a block, its linking under its tick */
+.service { margin: .6rem 0; }
+.service-body { margin: .2rem 0 .8rem 2rem; }
+.link-state { margin: .3rem 0; }
+.linkform { border-left: 3px solid #1f6fc5; padding: .2rem 0 .4rem .9rem; margin: .4rem 0; }
+.linkform[hidden] { display: none; }
+fieldset.question { border: 0; padding: 0; margin: .6rem 0; }
+fieldset.question legend { font-weight: 600; padding: 0; margin-bottom: .2rem; }

@@ -214,10 +214,17 @@ async function install(version, question) {
 let sessionRunning = false;
 function drawLinks(links) {
   const l = links || {};
-  const put = (id, link, text) => { $(id).textContent = link && link.linked ? text : "not linked"; };
-  put("ln-intervals", l.intervals, `linked${l.intervals && l.intervals.name ? ` as ${l.intervals.name}` : ""}`);
-  put("ln-strava", l.strava, `linked${l.strava && l.strava.name ? ` as ${l.strava.name}` : ""}`);
-  put("ln-claude", l.claude, "saved");
+  // Linked: who as, and Unlink. Not linked: the form to link, at once (no fold to open first)
+  const put = (id, form, link, linked, missing) => {
+    const ok = Boolean(link && link.linked);
+    $(id).textContent = ok ? linked : missing;
+    $(id).className = ok ? "ok" : "warn";
+    $(form).hidden = ok;
+  };
+  const as = (x) => (x && x.name ? ` as ${x.name}` : "");
+  put("ln-intervals", "lf-intervals", l.intervals, `Linked${as(l.intervals)}.`, "Not linked yet: link it here, then save.");
+  put("ln-strava", "lf-strava", l.strava, `Linked${as(l.strava)}.`, "Not linked yet: link it here, then save.");
+  put("ln-claude", "lf-claude", l.claude, "Key saved.", "No key yet: enter it here, then save.");
   for (const b of document.querySelectorAll("button.forget")) b.hidden = !(l[b.dataset.service] && l[b.dataset.service].linked);
   for (const el of document.querySelectorAll(".cb-domain")) el.textContent = location.hostname;
 }
@@ -286,7 +293,7 @@ async function fillForm() {
   $("witmotion-on").checked = settings.witmotion.enabled;
   $("witmotion-address").value = settings.witmotion.address;
   $("ant-device-number").value = settings.outputs.ant_device_number;
-  $("claude-key").textContent = claudeKey ? "" : "(enter its key below first)";
+  $("claude-key").textContent = "";
   $("mqtt").checked = settings.mqtt.enabled;
   $("mqtt-broker").value = settings.mqtt.broker;
   $("mqtt-port").value = settings.mqtt.port;
@@ -298,7 +305,7 @@ async function fillForm() {
   mcpState();  // the key's state, now that the page is logged in
   $("peloton-calendar").checked = settings.peloton.calendar;
   $("intervals").checked = settings.uploads.intervals;
-  $("intervals-mode").value = settings.uploads.intervals_mode;
+  $(settings.uploads.intervals_mode === "note" ? "im-note" : "im-activity").checked = true;
   $("strava").checked = settings.uploads.strava;
   for (const [id, key] of Object.entries(RADIO_PICKS)) $(id).dataset.want = settings.radio[key] || "";
   showDependents();
@@ -460,7 +467,7 @@ function formSettings() {
       username: $("mqtt-username").value.trim(),
       topic: $("mqtt-topic").value.trim(),
     },
-    uploads: { intervals: $("intervals").checked, intervals_mode: $("intervals-mode").value, strava: $("strava").checked },
+    uploads: { intervals: $("intervals").checked, intervals_mode: $("im-note").checked ? "note" : "activity", strava: $("strava").checked },
     temperature: {
       ant: $("temperature-ant").checked,
       sensor_number: parseInt($("temperature-number").value, 10) || 0,

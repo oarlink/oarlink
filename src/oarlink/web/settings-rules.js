@@ -27,7 +27,6 @@
     ["coach-seat-kind", () => on("coach-on")],
     ["coach-technique", () => on("coach-on") && val("coach-seat-kind") !== "off"],
     ["coach-seat", () => on("coach-on") && val("coach-seat-kind") === "port"],
-    ["intervals-mode", () => on("intervals") && on("save-sessions")],
     ["rower-address", () => !NO_BLUETOOTH.includes(kind())],
     ["radio-rower", () => !NOT_BLE.includes(kind())],
     ["strap-address", () => on("ble-strap")],
@@ -41,12 +40,8 @@
   ];
   // [the input, when it can be chosen, why not]: greyed with the reason otherwise
   const ENABLE = [
-    ["intervals", () => on("save-sessions") && linked("ln-intervals"),
-      () => (on("save-sessions") ? "Link intervals.icu below first." : "Needs Save sessions.")],
-    ["strava", () => on("save-sessions") && linked("ln-strava"),
-      () => (on("save-sessions") ? "Link Strava below first." : "Needs Save sessions.")],
-    ["claude-on", () => on("save-sessions") && /^saved/.test($("ln-claude").textContent),
-      () => (on("save-sessions") ? "Enter Claude's key below first." : "Needs Save sessions.")],
+    // 21 Dec 2026 (David): choose first, link after; the linking shows under the tick
+    ["claude-on", () => on("save-sessions"), () => "Needs Save sessions (Sessions and uploads)."],
   ];
 
   const holder = (id) => { const el = $(id); return el ? el.closest("label") || el : null; };

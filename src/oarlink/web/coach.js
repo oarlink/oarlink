@@ -2739,8 +2739,8 @@ async function keepAwake() {
   if (!("wakeLock" in navigator) || document.visibilityState !== "visible" || wakeLock) return;
   try {
     wakeLock = await navigator.wakeLock.request("screen");
-    $("awake").hidden = false;
-    wakeLock.addEventListener("release", () => { wakeLock = null; $("awake").hidden = true; });
+    // No "screen on" in the header (21 Dec 2026, David: what is it for?): nothing to do about it
+    wakeLock.addEventListener("release", () => { wakeLock = null; });
   } catch (e) { /* not allowed here (battery saver, not secure, ...): the screen times out as usual */ }
 }
 document.addEventListener("visibilitychange", keepAwake);  // the lock is dropped whenever the page is hidden
@@ -2754,8 +2754,6 @@ const awakeVideo = Object.assign(document.createElement("video"),
 awakeVideo.setAttribute("playsinline", ""); awakeVideo.setAttribute("muted", "");
 awakeVideo.style.cssText = "position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:0;bottom:0";
 document.body.appendChild(awakeVideo);
-awakeVideo.addEventListener("playing", () => { $("awake").hidden = false; });
-awakeVideo.addEventListener("pause", () => { if (!wakeLock) $("awake").hidden = true; });
 async function awakeByVideo() {
   if (wakeLock || "wakeLock" in navigator && window.isSecureContext) return;  // the real lock is there
   if (document.visibilityState === "visible" && awakeVideo.paused) awakeVideo.play().catch(() => {});
@@ -2839,12 +2837,13 @@ $("alertsBtn").addEventListener("click", (e) => {
 document.addEventListener("click", (e) => { if (!e.target.closest("#alerts")) closeAlerts(); });
 
 let noteTimer = null;
-function note(text) {
+function note(text, warn = false) {  // amber only for what went wrong
   const el = $("note");
   el.textContent = text;
+  el.className = warn ? "warn" : "";
   el.hidden = !text;
   clearTimeout(noteTimer);
-  if (text) noteTimer = setTimeout(() => { el.hidden = true; }, 8000);
+  if (text) noteTimer = setTimeout(() => { el.hidden = true; }, 5000);  // a passing word, gone in 5 s
 }
 
 // The PIN, asked where it is needed; resolves true once logged in (the cookie lasts months on this device).
@@ -2880,16 +2879,17 @@ async function sessionAction(action, on = true, retried = false) {
     });
     const answer = await r.json().catch(() => ({}));
     if (r.status === 401 && !retried) return (await askPin()) ? sessionAction(action, on, true) : undefined;
-    if (r.status === 401) return note("Not logged in");
-    if (!r.ok) return note(answer.error || `Failed (${r.status})`);
-    if (action === "drill") note(answer.drill ? "Marked as drills" : "No longer drills");
+    if (r.status === 401) return note("Not logged in", true);
+    if (!r.ok) return note(answer.error || `Failed (${r.status})`, true);
+    // The button says on or off; a word only on, on what it does (21 Dec 2026)
+    if (action === "drill") note(answer.drill ? "Drills: saved, without the coach's analysis" : "");
     else if (action === "discard") note(answer.session ? "Session discarded (in the discarded folder)" +
       (answer.uploaded && answer.uploaded.length ? `; already uploaded to ${answer.uploaded.join(" and ")}: delete it there` : "")
       : "No session to discard");
-    else if (answer.session && answer.saved === false) note(`Not saved: ${answer.error || "the Pi could not write it"}. Oarlink keeps trying`);
+    else if (answer.session && answer.saved === false) note(`Not saved: ${answer.error || "the Pi could not write it"}. Oarlink keeps trying`, true);
     else note(answer.session ? "Session saved; uploads go now" : "Too short to keep");
     loadSessions();
-  } catch (e) { note("Can't reach the Pi"); }
+  } catch (e) { note("Can't reach the Pi", true); }
 }
 
 $("drillBtn").addEventListener("click", () => sessionAction("drill", !(state && state.session && state.session.drill)));
