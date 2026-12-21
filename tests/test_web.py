@@ -441,6 +441,8 @@ def test_settings_page_ids_are_unique_and_its_scripts_are_served(tmp_path):
     async def scenario(client, origin):
         assert (await client.get("/settings-nav.js")).status == 200
         assert (await client.get("/pinpad.js")).status == 200
+        assert (await client.get("/settings-rules.js")).status == 200
+        assert (await client.get("/logo.svg")).status == (await client.get("/logo-mark.svg")).status == 200
 
     run(scenario, tmp_path)
 

@@ -328,6 +328,24 @@ def from_dict(data: dict[str, Any]) -> Settings:
         if key not in {f.name for f in fields(Settings)}:
             log.warning("Unknown settings section [%s] ignored", key)
     s.validate()
+    tidy(s)
+    return s
+
+
+def tidy(s: Settings) -> Settings:
+    """Switch off what cannot apply given the rest (21 Dec 2026: the page kept "keep the Bluetooth
+    strap connected beside ANT+" on while no Bluetooth strap was on). The Settings page hides or
+    greys the same choices (web/settings-rules.js); here a file or a request can't keep them either."""
+    hr = s.heart_rate
+    hr.ble_beside_ant = hr.ble_beside_ant and hr.ant_strap and hr.ble_strap
+    o = s.outputs
+    for_apps = o.ftms or o.pm5
+    o.heart_rate_sensor = o.heart_rate_sensor and for_apps and (hr.ant_strap or hr.ble_strap)
+    o.smartrow_copy = o.smartrow_copy and for_apps and s.source.kind in ("auto", "smartrow")
+    o.seat_pod_copy = o.seat_pod_copy and for_apps and s.coach.enabled and s.coach.seat_sensor == "pod"
+    if not s.sessions.save:  # uploads and Claude's report work on saved sessions
+        s.uploads.intervals = s.uploads.strava = False
+        s.claude.enabled = False
     return s
 
 

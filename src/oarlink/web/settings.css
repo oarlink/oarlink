@@ -150,3 +150,25 @@ body.setup { max-width: 62rem; }
 .pinpad button.primary { font-size: 1.2rem; }
 .pinpad button.del { font-size: 1.4rem; }
 .login-card:has(.pinpad button) #login-button { display: none; }  /* the pad's OK logs in */
+
+/* A choice that waits for something done elsewhere (settings-rules.js) */
+label.cannot { color: #888; }
+label .why { color: #b26a00; font-size: .9rem; }
+@media (prefers-color-scheme: dark) { label.cannot { color: #777; } label .why { color: #f5af2d; } }
+
+/* The brand (21 Dec 2026): the logo and name at the top of each page, with the pages beside it */
+.brandbar { display: flex; align-items: center; gap: 1rem; padding: .5rem 0 .7rem; margin-bottom: .4rem;
+  border-bottom: 1px solid #ddd; }
+.brand { display: flex; align-items: center; gap: .6rem; text-decoration: none; color: #0f2b4b; }
+.brand img { border-radius: 10px; }
+.brand span { font-size: 1.45rem; font-weight: 750; letter-spacing: .01em; }
+.brandbar .pages { margin-left: auto; display: flex; gap: .3rem; }
+.brandbar .pages a { padding: .55rem .9rem; min-height: 44px; display: inline-flex; align-items: center;
+  border-radius: 10px; color: inherit; text-decoration: none; }
+.brandbar .pages a[aria-current] { background: #e3f6fe; color: #0f2b4b; font-weight: 600; }
+.login-logo, .setup-logo { display: block; border-radius: 16px; margin-bottom: .6rem; }
+@media (prefers-color-scheme: dark) {
+  .brandbar { border-bottom-color: #333; }
+  .brand { color: #fff; }
+  .brandbar .pages a[aria-current] { background: #12324f; color: #7fd8fd; }
+}

@@ -300,6 +300,8 @@ class WebServer:
         app.router.add_get("/icon-192.png", self._file("icon-192.png", "image/png"))
         # the tab's icon: a plainer logo that still reads at 16 to 32 px
         app.router.add_get("/favicon.svg", self._file("favicon.svg", "image/svg+xml"))
+        app.router.add_get("/logo.svg", self._file("logo.svg", "image/svg+xml"))
+        app.router.add_get("/logo-mark.svg", self._file("logo-mark.svg", "image/svg+xml"))
         app.router.add_get("/favicon-32.png", self._file("favicon-32.png", "image/png"))
         app.router.add_get("/favicon.ico", self._file("favicon-32.png", "image/png"))
         app.router.add_get("/icon-512.png", self._file("icon-512.png", "image/png"))
@@ -320,6 +322,7 @@ class WebServer:
         app.router.add_get("/settings.js", self._file("settings.js", "text/javascript"))
         app.router.add_get("/settings-nav.js", self._file("settings-nav.js", "text/javascript"))
         app.router.add_get("/pinpad.js", self._file("pinpad.js", "text/javascript"))
+        app.router.add_get("/settings-rules.js", self._file("settings-rules.js", "text/javascript"))
         app.router.add_get("/settings.css", self._file("settings.css", "text/css"))
         app.router.add_get("/api/status", self._get_status)
         app.router.add_get("/api/settings", self._get_settings)

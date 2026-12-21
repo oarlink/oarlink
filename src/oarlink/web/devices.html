@@ -15,7 +15,12 @@ like a pairing screen. Dark like the coach page, readable at arm's length on a t
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.35 system-ui, sans-serif; }
   header { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
-  header a, .btn { color: var(--fg); background: #262626; border: 1px solid #3a3a3a; border-radius: 10px;
+  .brand { display: flex; align-items: center; gap: 10px; color: var(--fg); text-decoration: none; }
+  .brand img { border-radius: 10px; }
+  .brand span { font-size: 22px; font-weight: 750; }
+  .pages { margin-left: auto; display: flex; gap: 8px; }
+  .pages a[aria-current] { background: #12324f; border-color: #42c5fb; color: #7fd8fd; }
+  header .pages a, .btn { color: var(--fg); background: #262626; border: 1px solid #3a3a3a; border-radius: 10px;
     padding: 10px 16px; min-height: 48px; display: inline-flex; align-items: center; text-decoration: none; font-size: 16px; }
   header .grow { flex: 1; }
   h1 { font-size: 26px; margin: 18px 20px 2px; }
@@ -48,10 +53,11 @@ like a pairing screen. Dark like the coach page, readable at arm's length on a t
 </style>
 </head>
 <body>
-<header>
-  <a href="/">&lsaquo; Live</a>
-  <span class="grow"></span>
-  <a href="/settings">Settings</a>
+<header class="brandbar dark">
+  <a class="brand" href="/" title="Back to rowing"><img src="/logo.svg" alt="" width="44" height="44"><span>Oarlink</span></a>
+  <nav class="pages" aria-label="Pages">
+    <a href="/">Live</a><a href="/devices" aria-current="page">Devices</a><a href="/settings">Settings</a>
+  </nav>
 </header>
 <h1>Devices</h1>
 <p class="sub">What Oarlink is connected to now.</p>

@@ -10,8 +10,13 @@
 <link rel="apple-touch-icon" href="/icon-192.png">
 </head>
 <body>
-<p><a href="/">&lsaquo; Live</a> · <a href="/devices">Devices</a></p>
-<h1>Oarlink settings</h1>
+<header class="brandbar">
+  <a class="brand" href="/" title="Back to rowing"><img src="/logo.svg" alt="" width="44" height="44"><span>Oarlink</span></a>
+  <nav class="pages" aria-label="Pages">
+    <a href="/">Live</a><a href="/devices">Devices</a><a href="/settings" aria-current="page">Settings</a>
+  </nav>
+</header>
+<h1>Settings</h1>
 <div id="message" role="status" aria-live="polite"></div>
 <div class="muted" id="source">…</div>
 
@@ -35,7 +40,7 @@
 </table>
 </section>
 
-<h2 id="settings-title">Settings</h2>
+<h2 id="settings-title" class="sr">Settings sections</h2>
 <p class="ok" id="strava-result" role="status" hidden></p>
 <p class="warn" id="settings-problem" role="alert" hidden></p>
 <!-- The login (21 Dec 2026, after David's remark that it was hardly best practice): a real form, so Enter
@@ -44,6 +49,7 @@ and what to do when the PIN is gone. -->
 <form id="login" class="login-card" novalidate>
   <p id="no-pin" hidden>No PIN yet. <a href="/setup">Set up Oarlink</a>: a few questions, a PIN, and you can row.</p>
   <div id="pin-row">
+    <img class="login-logo" src="/logo.svg" alt="" width="64" height="64">
     <h2>Log in to change the settings</h2>
     <p class="muted">The PIN keeps others on your network from changing Oarlink. Rowing needs no login.</p>
     <input type="text" name="username" value="oarlink" autocomplete="username" hidden>
@@ -315,6 +321,7 @@ and what to do when the PIN is gone. -->
 </section>
 <script src="/pinpad.js"></script>
 <script src="/settings.js"></script>
+<script src="/settings-rules.js"></script>
 <script src="/settings-nav.js"></script>
 </body>
 </html>

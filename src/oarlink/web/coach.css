@@ -333,3 +333,7 @@ table.laps .dim { color: var(--dim); }
 #cStack .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
 
 @media (pointer: coarse) { #classes select, #classes input, #classes .dd summary { font-size: max(16px, var(--label)) !important; } }  /* iOS zooms in on smaller */
+
+/* The logo (21 Dec 2026): small at the start of the header, large on the screen before rowing */
+header .head-logo { flex: none; width: 1.7em; height: 1.7em; border-radius: .35em; }
+.message .msg-logo { width: min(34vmin, 260px); height: auto; display: block; margin: 0 auto 2vmin; }

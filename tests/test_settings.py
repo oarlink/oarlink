@@ -17,7 +17,21 @@ def test_round_trip(tmp_path):
     s.heart_rate.ble_strap = False
     path = tmp_path / "settings.toml"
     settings.save(s, path)
-    assert settings.load(path) == s
+    assert settings.load(path) == settings.tidy(s)
+
+
+def test_what_cannot_apply_is_not_kept():
+    """21 Dec 2026: the page kept the Bluetooth strap beside ANT+ while no Bluetooth strap was on."""
+    s = settings.Settings()
+    s.heart_rate.ant_strap, s.heart_rate.ble_strap, s.heart_rate.ble_beside_ant = True, False, True
+    s.source.kind = "s4"
+    s.outputs.smartrow_copy = s.outputs.seat_pod_copy = True
+    s.sessions.save = False
+    s.uploads.intervals = s.claude.enabled = True
+    t = settings.from_dict(settings.asdict(s)) if hasattr(settings, "asdict") else settings.tidy(s)
+    assert not (t.heart_rate.ble_beside_ant or t.outputs.smartrow_copy or t.outputs.seat_pod_copy)
+    assert not (t.uploads.intervals or t.claude.enabled)
+    assert t.heart_rate.ant_strap and not t.heart_rate.ble_strap  # the choices themselves stay
 
 
 def test_unknown_keys_are_ignored(tmp_path, caplog):

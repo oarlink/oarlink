@@ -536,6 +536,8 @@ async function refreshRadios() {
     const r = await api("/api/radio-plan", formSettings());
     if (ask !== radioAsk) return [];
     if (r.adapters.length) fillPicks(r.adapters);
+    window.radioAdapters = r.adapters;  // settings-rules.js: without a dongle, the one-radio choice
+    if (window.applyRules) window.applyRules();
     const over = r.radios.flatMap((x) => x.missing || (x.apps ? x.apps.over : []));
     $("radio-plan").innerHTML = r.error ? `<li class="warn">${escHtml(r.error)}</li>`
       : r.radios.map(radioRow).join("") || "<li>No Bluetooth radio found.</li>";
