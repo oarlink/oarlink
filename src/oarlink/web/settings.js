@@ -272,6 +272,8 @@ async function fillForm() {
   $("handle-phyphox").value = settings.handle.phyphox;
   $("coach-technique").value = settings.coach.technique_level || "easy";
   $("claude-on").checked = settings.claude.enabled;
+  $("claude-goal").value = settings.claude.goal || "";
+  $("claude-per-week").value = settings.claude.sessions_per_week || "";
   $("claude-effort").value = settings.claude.effort;
   if (![...$("claude-model").options].some((o) => o.value === settings.claude.model)) {
     $("claude-model").add(new Option(settings.claude.model, settings.claude.model));  // set in the file
@@ -461,7 +463,10 @@ function formSettings() {
       ant: $("temperature-ant").checked,
       sensor_number: parseInt($("temperature-number").value, 10) || 0,
     },
-    claude: { enabled: $("claude-on").checked, effort: $("claude-effort").value, model: $("claude-model").value },
+    claude: {
+      enabled: $("claude-on").checked, effort: $("claude-effort").value, model: $("claude-model").value,
+      goal: $("claude-goal").value.trim(), sessions_per_week: parseInt($("claude-per-week").value, 10) || 0,
+    },
     peloton: { enabled: $("peloton").checked, calendar: $("peloton-calendar").checked },
     radio: { rower: radioPick("radio-rower"), strap: radioPick("radio-strap"), seat_pod: radioPick("radio-seat-pod") },
   };

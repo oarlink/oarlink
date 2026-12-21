@@ -1063,7 +1063,9 @@ function renderSession(s) {
     const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
     const list = (title, xs) => xs && xs.length ? `<p class="sub">${title}</p><ul class="findings">${xs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
     $("ssClaude").innerHTML = `<p>${esc(cl.summary)}</p>` + list("Went well", cl.went_well) + list("To watch", cl.to_watch) +
-      (cl.next_session ? `<p class="sub">Next session</p><p>${esc(cl.next_session)}</p>` : "");
+      (cl.next_session ? `<p class="sub">Next session</p><p>${esc(cl.next_session)}</p>` : "") + workoutHtml(cl.next_workout);
+    const ready = $("ssClaude").querySelector("button.ready");
+    if (ready) ready.addEventListener("click", () => putReady(ready, s.id));
   }
   $("ssCards").innerHTML = iv.map((i) => {
     const flags = [i.legs_late ? "LATE PUSH" : "", i.peak_wanders ? "PEAK LESS CONSISTENT" : "", i.uneven ? "UNEVEN" : "", i.transition ? `TRANSITION ${i.stall_pct}%` : "",
@@ -1213,6 +1215,32 @@ function renderBests(d) {
   $("pBestsLabel").innerHTML = (d.weeks ? "BESTS IN THIS PERIOD" : "BESTS SO FAR") +
     ` <span style="color:${C.dim};letter-spacing:0">· any stretch inside a row counts · not test efforts yet</span>`;
   $("pBests").innerHTML = cells.join("");
+}
+
+// The next workout from Claude's report (open point 12): its steps, and a button that puts it in the
+// workouts folder, where it starts with the next stroke.
+function workoutHtml(w) {
+  if (!w || !w.steps || !w.steps.length) return "";
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const total = w.steps.reduce((a, s) => a + (s.minutes || 0), 0);
+  const rows = w.steps.map((s) => `<li><b style="color:${ZONE_COLOURS[s.zone] || C.fg}">${s.minutes} min ${esc(s.zone)}</b>` +
+    `${s.spm ? ` at ${s.spm}/min` : ""}${s.note ? ` · ${esc(s.note)}` : ""}</li>`).join("");
+  return `<p class="sub">${esc(w.name)} · ${total} min</p><ul class="findings">${rows}</ul>` +
+    `<p><button class="ready">Put ready for the next row</button> <span class="hint" id="readyMsg"></span></p>`;
+}
+async function putReady(button, sessionId) {
+  button.disabled = true;
+  try {
+    const r = await fetch("/api/workout/ready", { method: "POST", headers: { "Content-Type": "application/json" },
+                                                  body: JSON.stringify({ session: sessionId }) });
+    const data = await r.json().catch(() => ({}));
+    if (r.status === 401) throw new Error("Log in under Settings first.");
+    if (!r.ok) throw new Error(data.error || r.statusText);
+    $("readyMsg").textContent = "Ready: it starts with your next stroke.";
+  } catch (e) {
+    $("readyMsg").textContent = e.message;
+    button.disabled = false;
+  }
 }
 
 function renderProgress(d) {

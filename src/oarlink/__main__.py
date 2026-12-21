@@ -277,6 +277,8 @@ def claude_reporter(args: argparse.Namespace, s: settings_mod.Settings) -> Any:
         model=s.claude.model,
         effort=s.claude.effort,
         language=s.claude.language,
+        goal=s.claude.goal,
+        sessions_per_week=s.claude.sessions_per_week,
     )
     if not reporter.configured():
         log.warning("Claude reports are on but there is no key (python -m oarlink --setup-claude)")

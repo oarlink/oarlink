@@ -42,6 +42,9 @@ def run(scenario, tmp_path, **kw):
     peloton_index = kw.pop("peloton_index", None)
     list_radios = kw.pop("list_radios", None)
     known = kw.pop("known", None)
+    sessions_dir = kw.pop("sessions_dir", None)
+    if "tweak" in kw:
+        kw.pop("tweak")(s)
     server = WebServer(
         status=lambda: {
             "source": {"name": "SmartRow", "connected": True},
@@ -56,6 +59,7 @@ def run(scenario, tmp_path, **kw):
         peloton_index=peloton_index,
         list_radios=list_radios,
         known=known,
+        sessions_dir=sessions_dir,
         **({"clock": clock} if clock else {}),
     )
 
@@ -461,3 +465,41 @@ def test_a_wrong_pin_says_how_many_tries_are_left(tmp_path):
         )
 
     run(scenario, tmp_path)
+
+
+def test_the_next_workout_is_put_ready(tmp_path):
+    """Open point 12: Claude's next workout as a FIT file in the workouts folder."""
+    from oarlink import recording, workout
+    from oarlink.uploads import save_secret
+
+    sessions, workouts = tmp_path / "sessions", tmp_path / "workouts"
+    sessions.mkdir()
+    sid = "2026-12-21T090000"
+    bands = [
+        ["Recovery", None, 104],
+        ["Easy", 104, 159],
+        ["Moderate", 159, 212],
+        ["Challenging", 212, 268],
+        ["Max", 268, None],
+    ]
+    recording.write_json(recording.session_path(sessions, sid), {"id": sid, "coach": {"power_bands": bands}})
+    plan = {"name": "Easy 30", "steps": [{"minutes": 30, "zone": "Easy", "spm": 20, "note": ""}]}
+    from oarlink.claude_report import report_path
+
+    save_secret(report_path(sessions, sid), {"summary": "x", "next_workout": plan})
+
+    def tweak(s):
+        s.coach.workouts = str(workouts)
+
+    async def scenario(client, origin):
+        h = {"Origin": origin}
+        assert (await client.post("/api/workout/ready", json={"session": sid}, headers=h)).status == 401
+        await client.post("/api/login", json={"pin": PIN}, headers=h)
+        r = await (await client.post("/api/workout/ready", json={"session": sid}, headers=h)).json()
+        assert r["ok"] and r["file"] == f"next-{sid}.fit"
+        bad = await client.post("/api/workout/ready", json={"session": "nope"}, headers=h)
+        assert bad.status == 404
+
+    run(scenario, tmp_path, sessions_dir=sessions, tweak=tweak)
+    w = workout.read_fit(str(workouts / f"next-{sid}.fit"))
+    assert w.name == "Easy 30" and (w.steps[0].low_w, w.steps[0].high_w) == (104, 159)

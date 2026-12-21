@@ -248,6 +248,12 @@ and what to do when the PIN is gone. -->
       <label>API key <input type="password" id="k-claude" autocomplete="off"></label>
       <button type="button" id="b-claude">Check and save</button></details>
     <div data-show="claude-on">
+      <label class="field"><span class="name">What you train for</span>
+        <input type="text" id="claude-goal" maxlength="200" placeholder="For example: a 2k under 7:30 in March">
+        <small class="help">In your own words. The report fits its next session to it.</small></label>
+      <label class="field"><span class="name">Sessions a week</span>
+        <span class="unit-input"><input type="number" id="claude-per-week" min="1" max="14" inputmode="numeric" data-empty="not said"></span>
+        <small class="help">How often you row; with the last four weeks, it decides how hard the next one is.</small></label>
       <label>Claude model (cost per session, roughly)
         <select id="claude-model">
           <option value="claude-opus-5-5">Claude Opus 5.5 (a few cents)</option>

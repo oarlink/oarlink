@@ -128,6 +128,27 @@ FIELDS: dict[int, dict[str, tuple[int, ...]]] = {
         "scale": (6, UINT8, 1),
         "units": (8, STRING, 1, 16),
     },
+    # A planned workout (workout_file.py): the next session Claude's report suggests, ready to row
+    26: {
+        "sport": (4, ENUM, 1),
+        "num_valid_steps": (6, UINT16, 1),
+        "wkt_name": (8, STRING, 1, 32),
+        "sub_sport": (11, ENUM, 1),
+    },
+    27: {
+        "message_index": (254, UINT16, 1),
+        "wkt_step_name": (0, STRING, 1, 32),
+        "duration_type": (1, ENUM, 1),
+        "duration_value": (2, UINT32, 1),
+        "target_type": (3, ENUM, 1),
+        "target_value": (4, UINT32, 1),
+        "custom_target_value_low": (5, UINT32, 1),
+        "custom_target_value_high": (6, UINT32, 1),
+        "intensity": (7, ENUM, 1),
+        "secondary_target_type": (19, ENUM, 1),
+        "secondary_custom_target_value_low": (21, UINT32, 1),
+        "secondary_custom_target_value_high": (22, UINT32, 1),
+    },
     FILE_ID: {
         "type": (0, ENUM, 1),
         "manufacturer": (1, UINT16, 1),

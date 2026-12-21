@@ -338,6 +338,7 @@ class WebServer:
         app.router.add_post("/api/update/check", self._update_check)
         app.router.add_post("/api/update/install", self._update_install)
         app.router.add_post("/api/session", self._session_action)
+        app.router.add_post("/api/workout/ready", self._workout_ready)
         app.router.add_get("/setup", self._file("setup.html", "text/html"))
         app.router.add_get("/setup.js", self._file("setup.js", "text/javascript"))
         app.router.add_post("/api/setup/pin", self._first_pin)
@@ -858,6 +859,38 @@ class WebServer:
         if why_not is not None:
             return self._json({"error": why_not}, 409)
         return self._json({"ok": True, "installing": version})
+
+    async def _workout_ready(self, request: web.Request) -> web.Response:
+        """Put the next workout from a session's Claude report in the workouts folder (open point 12):
+        it starts with the next stroke, as any workout file put there (workout.py)."""
+        if (refused := self._need_login(request)) is not None:
+            return refused
+        body = await self._body(request)
+        session_id = str(body.get("session", ""))
+        folder = self.settings.coach.workouts
+        directory = self.sessions.directory if self.sessions is not None else None
+        if not folder or directory is None:
+            return self._json({"error": "no workouts folder (Settings, Coach)"}, 400)
+        from .. import recording
+        from ..claude_report import read_report
+        from ..workout_file import workout_file
+
+        if not recording.ID_PATTERN.match(session_id):
+            return self._json({"error": "no such session"}, 404)
+        report = read_report(directory, session_id) or {}
+        plan = report.get("next_workout")
+        if not plan or not plan.get("steps"):
+            return self._json({"error": "this report has no workout to put ready"}, 404)
+        try:
+            record = recording.read(directory, session_id)
+            bands = (record.get("coach") or record).get("power_bands") or []
+            data = workout_file(str(plan.get("name") or "Next session"), plan["steps"], bands)
+            path = Path(folder) / f"next-{session_id}.fit"
+            await asyncio.to_thread(path.parent.mkdir, parents=True, exist_ok=True)
+            await asyncio.to_thread(path.write_bytes, data)
+        except (OSError, ValueError) as exc:
+            return self._json({"error": f"could not put it ready ({exc})"}, 500)
+        return self._json({"ok": True, "name": plan.get("name"), "file": path.name})
 
     async def _session_action(self, request: web.Request) -> web.Response:
         """The coach page's Drills, Discard and Done (session_control.py)."""

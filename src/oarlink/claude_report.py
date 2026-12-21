@@ -57,6 +57,10 @@ Write a short report for the rower, as a coach would after the session:
 - to_watch: up to three points to watch or work on.
 - next_session: one concrete suggestion for the next session (duration, intensity, stroke rate,
   one thing to focus on).
+- next_workout: the same suggestion as steps Oarlink can put ready to row: a short name, and steps
+  of whole minutes in one of the session's power zones (power_bands: Recovery, Easy, Moderate,
+  Challenging, Max), each with a stroke rate when it matters (0: free) and a few words. Start with
+  an easy warm-up and end with a cool-down. Keep it to what next_session says.
 
 Rules:
 - Use only the numbers in the JSON and in the background below. Never invent a number, a
@@ -72,6 +76,18 @@ Rules:
   drifts up at the same power; mention it only when it helps explain what the coach found.
 - No medical advice. Heart rate and HRV are for training load only.
 - Plain sentences, no markdown, no emoji. Write in the language the request names.
+
+The rower's plan (in the request, if given): plan.goal is what they train for, in their own words;
+plan.sessions_per_week how often they row. training_load: the last four weeks, each with its
+sessions, distance, rowing time and the minutes per power zone and heart rate zone. Fit the next
+session into that: after a hard one an easy one; more hard rowing only when the weeks show room
+for it.
+
+Background on building training (Seiler and Kjerland 2006, and Seiler's later work on endurance
+athletes, rowers among them): most training time, about 80 %, at a low intensity (Easy, below the
+first ventilatory threshold), and about 20 % hard; little in between. Hard sessions are spread out,
+with easy days after them. Load grows step by step from week to week, with an easier week now and
+then. Give this as orientation and with its source, not as a rule for this rower.
 
 Background: what the data means, and what rowing research says about it.
 
@@ -145,8 +161,33 @@ SCHEMA: dict[str, Any] = {
         "went_well": {"type": "array", "items": {"type": "string"}},
         "to_watch": {"type": "array", "items": {"type": "string"}},
         "next_session": {"type": "string"},
+        "next_workout": {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string"},
+                "steps": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "minutes": {"type": "integer"},
+                            "zone": {
+                                "type": "string",
+                                "enum": ["Recovery", "Easy", "Moderate", "Challenging", "Max"],
+                            },
+                            "spm": {"type": "integer"},
+                            "note": {"type": "string"},
+                        },
+                        "required": ["minutes", "zone", "spm", "note"],
+                        "additionalProperties": False,
+                    },
+                },
+            },
+            "required": ["name", "steps"],
+            "additionalProperties": False,
+        },
     },
-    "required": ["summary", "went_well", "to_watch", "next_session"],
+    "required": ["summary", "went_well", "to_watch", "next_session", "next_workout"],
     "additionalProperties": False,
 }
 
@@ -169,6 +210,7 @@ COACH_KEYS = (
     "technique",
     "workout",
     "findings",
+    "power_bands",
 )
 INTERVAL_DROP = ("curve", "window_curve", "stroke_curves")
 
@@ -239,8 +281,21 @@ def history_facts(record: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-def request_text(record: dict[str, Any], history: list[dict[str, Any]], language: str) -> str:
-    data = {"session": session_facts(record), "earlier_sessions": [history_facts(r) for r in history]}
+def request_text(
+    record: dict[str, Any],
+    history: list[dict[str, Any]],
+    language: str,
+    plan: dict[str, Any] | None = None,
+    load: list[dict[str, Any]] | None = None,
+) -> str:
+    data: dict[str, Any] = {
+        "session": session_facts(record),
+        "earlier_sessions": [history_facts(r) for r in history],
+    }
+    if plan and any(plan.values()):
+        data["plan"] = {k: v for k, v in plan.items() if v}
+    if load:
+        data["training_load"] = load
     return f"Language: {language}\n\n" + json.dumps(data, ensure_ascii=False, sort_keys=True)
 
 
@@ -291,7 +346,10 @@ class ClaudeReporter:
         effort: str = "medium",
         language: str = "English",
         client: Any = None,
+        goal: str = "",
+        sessions_per_week: int = 0,
     ) -> None:
+        self.plan = {"goal": goal.strip(), "sessions_per_week": sessions_per_week}
         self.directory = directory
         self.key_file = key_file
         self.model = model
@@ -374,8 +432,30 @@ class ClaudeReporter:
             log.info("Claude report for session %s written", session_id)
             return report
 
+    def load(self) -> list[dict[str, Any]]:
+        """The last four weeks: sessions, distance, time, minutes per zone (session_views.progress)."""
+        from .session_views import SessionViews
+
+        try:
+            weeks = SessionViews(self.directory).progress(weeks=4)["by_week"][-4:]
+        except Exception:  # the load is extra: never a reason for no report
+            log.exception("Claude report: no training load")
+            return []
+        return [
+            {
+                "week_of": w["week"],
+                "sessions": w["sessions"],
+                "km": round(w["distance_m"] / 1000, 1),
+                "minutes": round(w["rowing_s"] / 60),
+                "power_zone_minutes": {k: round(v / 60) for k, v in (w.get("power_zones_s") or {}).items()},
+                "hr_zone_minutes": {k: round(v / 60) for k, v in (w.get("hr_zones_s") or {}).items()},
+            }
+            for w in weeks
+        ]
+
     async def _write(self, record: dict[str, Any]) -> dict[str, Any]:
         history = earlier(self.directory, record)
+        load = await asyncio.to_thread(self.load)
         response = await self.client().beta.messages.create(
             model=self.model,
             max_tokens=MAX_TOKENS,
@@ -383,7 +463,9 @@ class ClaudeReporter:
             fallbacks="default",  # a declined request is run again on a model the API picks
             system=[{"type": "text", "text": SYSTEM, "cache_control": {"type": "ephemeral"}}],
             output_config={"effort": self.effort, "format": {"type": "json_schema", "schema": SCHEMA}},
-            messages=[{"role": "user", "content": request_text(record, history, self.language)}],
+            messages=[
+                {"role": "user", "content": request_text(record, history, self.language, self.plan, load)}
+            ],
         )
         if response.stop_reason == "refusal":
             raise RuntimeError("declined")
@@ -397,6 +479,7 @@ class ClaudeReporter:
             "went_well": [str(x) for x in data.get("went_well", [])][:3],
             "to_watch": [str(x) for x in data.get("to_watch", [])][:3],
             "next_session": str(data.get("next_session", "")),
+            "next_workout": data.get("next_workout") or None,
             "model": getattr(response, "model", self.model),
             "written_at": time.time(),
             "tokens": {

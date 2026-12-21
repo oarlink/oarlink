@@ -194,6 +194,8 @@ class ClaudeSettings:
     model: str = "claude-opus-5-5"
     effort: str = "medium"  # low | medium | high: how much it thinks (and costs)
     language: str = "English"  # the report's language, e.g. Dutch
+    goal: str = ""  # what you train for, in your own words; the report fits the next session to it
+    sessions_per_week: int = 0  # how often you row; 0: not said
 
 
 @dataclass
@@ -275,6 +277,8 @@ class Settings:
             raise ValueError("coach.ftp_w must be 0-1000")
         if not 0 <= self.coach.w_prime_j <= 100_000:
             raise ValueError("coach.w_prime_j must be 0-100000")
+        if not 0 <= self.claude.sessions_per_week <= 14 or len(self.claude.goal) > 200:
+            raise ValueError("claude.sessions_per_week must be 0-14 and claude.goal at most 200 characters")
         if self.coach.weight_kg and not 30 <= self.coach.weight_kg <= 200:
             raise ValueError("coach.weight_kg must be 30-200 (or 0: not used)")
         if self.coach.max_hr and not 100 <= self.coach.max_hr <= 230:

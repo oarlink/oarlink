@@ -251,3 +251,23 @@ def test_claude_gets_the_curves_shape_and_the_background_to_explain_it(tmp_path)
     system = claude_report.SYSTEM
     assert "Kleshnev" in system and "rise70_pct" in system and "with its source" in system
     assert "Quiske" not in system
+
+
+def test_the_plan_and_the_load_go_in_and_a_workout_comes_back(tmp_path):
+    """Open point 12 (21 Dec 2026): the goal, sessions a week and the last weeks' load go to Claude;
+    the next session comes back as steps that can be put ready."""
+    now = time.time()
+    save(tmp_path, "2026-12-12T090000", now)
+    workout = {
+        "name": "Easy 30",
+        "steps": [{"minutes": 30, "zone": "Easy", "spm": 20, "note": "legs stopped"}],
+    }
+    fake, messages = client(reply={**REPLY, "next_workout": workout})
+    rep = ClaudeReporter(
+        tmp_path, tmp_path / "claude.json", client=fake, goal="2k under 7:30", sessions_per_week=4
+    )
+    report = asyncio.run(rep.ensure("2026-12-12T090000"))
+    assert report["next_workout"] == workout
+    data = json.loads(messages.calls[0]["messages"][0]["content"].split("\n\n", 1)[1])
+    assert data["plan"] == {"goal": "2k under 7:30", "sessions_per_week": 4}
+    assert "next_workout" in messages.calls[0]["output_config"]["format"]["schema"]["required"]

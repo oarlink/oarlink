@@ -138,7 +138,11 @@ class SessionViews:
 
         claude = read_report(self.directory, session_id)
         if claude:
-            out["claude"] = {k: claude[k] for k in ("summary", "went_well", "to_watch", "next_session")}
+            out["claude"] = {
+                k: claude[k]
+                for k in ("summary", "went_well", "to_watch", "next_session", "next_workout")
+                if k in claude
+            }
         self._cache[session_id] = (stamp, out)
         return out
 
