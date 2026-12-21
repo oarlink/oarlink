@@ -391,3 +391,9 @@ header button, header a.btn { min-height: 44px; }
 [data-theme="light"] #classes a { color: #1f5fa8; }
 [data-theme="light"] :focus-visible { outline-color: #1f5fa8; }
 [data-theme="light"] #loginDlg input { background: #fff; color: #111; border-color: #888; }
+/* WCAG 1.4.1 (21 Dec 2026): a week's zones in words on a tap; the technique grade as a sign */
+button.zrow { width: 100%; background: none; border: 0; padding: 4px 0; text-align: left; color: inherit; font: inherit; min-height: 44px; }
+.zmins { color: var(--fg); margin: 0 0 8px 5.5em; font-size: var(--label); }
+.zmins[hidden] { display: none; }
+.tech .mark { font-size: .75em; }
+.tech .good .mark { color: var(--green); } .tech .near .mark { color: var(--amber); } .tech .off .mark { color: var(--red); }

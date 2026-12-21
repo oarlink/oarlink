@@ -65,6 +65,8 @@ let scratchCanvas = null;
 // recovery (grey), a tick where the drive would end at the aim (1:2), and the figures at the right.
 // As display/screens.py phase_segments: the stroke's parts with the seat sensor, catch to catch.
 const PHASE_COLOURS = { slack: "#285282", legs: C.blue, body: "#a0d2fa", parked: "#787878", slide: "#343434", early: C.amber };
+const PHASE_NAMES = { slack: "slack", legs: "legs", body: "body", parked: "still", slide: "slide", early: "early" };
+const PHASE_TEXT = { slack: "#fff", legs: "#000", body: "#000", parked: "#000", slide: "#fff", early: "#000" };
 function phaseSegments(rhythm) {
   const ph = rhythm.phases || {}, drive = rhythm.drive_s, recovery = rhythm.recovery_s;
   let { legs, body, parked, slide, load } = ph;
@@ -89,8 +91,18 @@ function plotRhythm(g, x, y, w, h, rhythm) {
   if (segs) {
     g.save(); g.beginPath(); g.roundRect(x, y, w, h, r); g.clip();
     let at = x;
+    const words = segs ? `${drive.toFixed(1)} s · 1:${rhythm.ratio.toFixed(1)}` : "";
+    g.font = `${Math.round(h * 0.55)}px system-ui, sans-serif`;
+    const roomRight = x + w - 16 - g.measureText(words).width;  // the numbers sit at the right end
     for (const [part, share] of segs) {  // a 1-pixel gap between parts
-      g.fillStyle = PHASE_COLOURS[part]; g.fillRect(at, y, Math.max(0, w * share - 1), h); at += w * share;
+      g.fillStyle = PHASE_COLOURS[part]; g.fillRect(at, y, Math.max(0, w * share - 1), h);
+      // WCAG 1.4.1: each part named where it has room, not told only by its shade (21 Dec 2026)
+      const name = PHASE_NAMES[part], tw = g.measureText(name).width;
+      if (tw + 10 < w * share && at + tw + 6 < roomRight) {
+        g.fillStyle = PHASE_TEXT[part]; g.textAlign = "left"; g.textBaseline = "middle";
+        g.fillText(name, at + 5, y + h / 2 + 1);
+      }
+      at += w * share;
     }
     g.restore();
   } else { g.fillStyle = C.blue; g.beginPath(); g.roundRect(x, y, w * drive / (drive + recovery), h, r); g.fill(); }
@@ -107,7 +119,11 @@ const TECH = [["rhythm", "RHYTHM", "%", "<"], ["legs_stopped", "LEGS STOPPED", "
 function techTiles(tech) {
   return TECH.filter(([k]) => tech.measures[k]).map(([k, name, unit, sign]) => {
     const t = tech.measures[k];
-    return `<div class="${t.grade}"><b>${t.value}${unit}</b>${name} ${sign}${t.target}</div>`;
+    // WCAG 1.4.1: the grade as a sign too, not only the colour of the edge (21 Dec 2026)
+    const mark = { good: "\u2713", near: "~", off: "\u2717" }[t.grade] || "";
+    const said = { good: "on target", near: "near the target", off: "off target" }[t.grade] || "";
+    return `<div class="${t.grade}" aria-label="${name}: ${t.value}${unit}, aim ${sign}${t.target}, ${said}">` +
+      `<b>${t.value}${unit} <span class="mark" aria-hidden="true">${mark}</span></b>${name} ${sign}${t.target}</div>`;
   }).join("");
 }
 
@@ -1330,11 +1346,24 @@ function renderZones(weeks) {
     const parts = ZONES.filter((z) => w.power_zones_s[z]).map((z) =>
       `<i title="${z}: ${Math.round(w.power_zones_s[z] / 60)} min" style="width:${(w.power_zones_s[z] / most) * 100}%;background:${ZONE_COLOURS[z]}"></i>`).join("");
     const day = new Date(`${w.week}T12:00:00`).toLocaleDateString([], { day: "numeric", month: "short" });
-    return `<div class="zrow"><span class="zwk">${day}</span><span class="zbar">${parts}</span>` +
-      `<span class="zsum">${Math.round(total / 60)} min · ${total ? Math.round((easy / total) * 100) : 0}% easy</span></div>`;
-  }).join("") + `<div class="hint">${ZONES.map((z) => `<b style="color:${ZONE_COLOURS[z]}">${z}</b>`).join(" · ")}. ` +
+    const said = ZONES.filter((z) => w.power_zones_s[z]).map((z) => `${z} ${Math.round(w.power_zones_s[z] / 60)} min`).join(", ");
+    return `<button type="button" class="zrow" aria-expanded="false"><span class="zwk">${day}</span>` +
+      `<span class="zbar" role="img" aria-label="${said}">${parts}</span>` +
+      `<span class="zsum">${Math.round(total / 60)} min · ${total ? Math.round((easy / total) * 100) : 0}% easy</span></button>` +
+      `<div class="zmins" hidden>${said}</div>`;
+  }).join("") + `<div class="hint">Left to right: ${ZONES.map((z) => `<b style="color:${ZONE_COLOURS[z]}">${z}</b>`).join(" · ")}. ` +
+    "Tap a week for its minutes per zone. " +
     "Endurance athletes row about 80 % easy (Seiler).</div>";
 }
+
+// A week's minutes per zone in words, on a tap (the bar alone tells the zones only by colour)
+document.addEventListener("click", (e) => {
+  const row = e.target.closest("#pZones .zrow");
+  if (!row) return;
+  const mins = row.nextElementSibling, open = row.getAttribute("aria-expanded") !== "true";
+  row.setAttribute("aria-expanded", String(open));
+  mins.hidden = !open;
+});
 
 function renderProgress(d) {
   renderZones(d.by_week);
