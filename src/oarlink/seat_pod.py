@@ -274,9 +274,8 @@ class PodTrack:
 
     def _movement(self) -> None:
         """The samples from the last rest to this one: positions, if they make a stroke."""
-        if self._cycle is not None:  # strokes without rests until now: the seat is at the back
-            self._cycle = None
-            self.position = BACK_CM
+        if self._cycle is not None:  # strokes without rests until now: the last one ends here
+            self._last_cycle()
             return
         if self.raw[-1][0] - self.raw[0][0] > MAX_SEGMENT_S:
             self._lose("too long")
@@ -329,6 +328,42 @@ class PodTrack:
             self._out(t, base + p)
         self.position = base
         self.forward = -drive_sign
+        self.strokes += 1
+
+    def _last_cycle(self) -> None:
+        """The stroke from the last cycle's end to this rest at the back: it has no next drive to
+        close it, so it is closed here: from the cycle's end place to the rest, still at the back
+        stop. Before 21 Dec 2026 this stroke was dropped: a gap of about 1.8 s each time the rower
+        paused at the back after strokes without a rest."""
+        assert self._cycle is not None
+        t0, cm, _v, _mean = self._cycle
+        self._cycle = None
+        self.position = BACK_CM
+        forward = self.forward
+        moving = [(t, g) for t, g in self.raw if t >= t0]
+        even = self._even(moving) if len(moving) > 2 else None
+        if even is None or forward is None:
+            if even is None and len(moving) > 2:
+                self._lose("gap")
+            return
+        grid, acc = even
+        n = len(acc)
+        if n < 2 or (n - 1) * DT > MAX_SEGMENT_S:
+            self._lose("too long")
+            return
+        # Two unknowns, the starting speed and the acceleration's bias, from the two things known
+        # at the end: still, and at the back stop. (The cycle's own end speed is too rough.)
+        f, duration = forward * G_CMS2, (n - 1) * DT
+        v_rel, x_rel = _integrate([f * g for g in acc])  # with no bias and no starting speed
+        bias = (BACK_CM - cm + v_rel[-1] * duration - x_rel[-1]) / (f * duration**2 / 2)
+        v0 = f * bias * duration - v_rel[-1]
+        xs = [cm + v0 * k * DT + x_rel[k] - f * bias * (k * DT) ** 2 / 2 for k in range(n)]
+        travel = max(xs) - min(xs)
+        if not MIN_TRAVEL_CM <= travel <= MAX_TRAVEL_CM or min(xs) < BACK_CM - MIN_TRAVEL_CM:
+            self._lose("travel")
+            return
+        for t, p in zip(grid, xs, strict=True):
+            self._out(t, p)
         self.strokes += 1
 
     def _one_way(self, grid: list[float], x: list[float], speed: float) -> None:
@@ -448,6 +483,11 @@ class PodTrack:
         self._cycle = (grid[-1], BACK_CM + pos[-1] - lo, forward * v[-1], mean)
         self.position = None
         self.strokes += 1
+        # The samples that came after this cycle's end while it was being worked out (its mark is
+        # known only some tenths of a second later): carried on from it now, or they never got a
+        # position (21 Dec 2026: a gap of about 0.4 s every stroke rowed without a rest at the back)
+        for t, g in self.raw[1:]:
+            self._provisional(t, g)
 
     def _provisional(self, t: float, x_g: float) -> None:
         """After a cycle, positions carried on from its end until the next is worked out (for at

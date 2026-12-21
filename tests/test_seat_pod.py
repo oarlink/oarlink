@@ -198,6 +198,30 @@ def test_strokes_without_a_rest():
     assert found["legs"] == pytest.approx(expected["legs"], abs=0.03)
 
 
+def test_strokes_without_a_rest_leave_no_gaps():
+    """21 Dec 2026: rowing on without a pause at the back left a gap of about 0.4 s every stroke
+    (the samples after a cycle's end, which came in while it was being worked out)."""
+    pts, events = stroke_profile(strokes=10, rest=0.0, recovery=1.4, drive=0.8, lead=1.0, ease=_sine)
+    _, out = track(accelerations(pts))
+    times = [time for time, _ in out if time > events[2][0]]
+    assert max(b - a for a, b in itertools.pairwise(times)) < 0.015
+
+
+def test_the_last_stroke_before_a_rest_is_kept():
+    """21 Dec 2026: the stroke between the last cycle and a pause at the back was dropped (a gap
+    of about 1.8 s each time); now it is closed by the rest: still, at the back stop."""
+    pts, events = stroke_profile(strokes=6, rest=0.0, recovery=1.0, drive=0.7, lead=1.0, ease=_sine)
+    end = pts[-1][0]
+    pts += [(end + 0.01 * (k + 1), 0.0) for k in range(150)]  # then a pause at the back
+    t, out = track(accelerations(pts))
+    times = [time for time, _ in out if time > events[2][0]]
+    assert max(b - a for a, b in itertools.pairwise(times)) < 0.015
+    assert t.why == {}
+    last = [cm for time, cm in out if events[-1][0] - 1.0 < time < events[-1][1]]
+    assert max(last) - min(last) == pytest.approx(TRAVEL, abs=15.0)
+    assert out[-1][1] == pytest.approx(BACK_CM, abs=0.5)
+
+
 class _Clock:
     def __init__(self):
         self.t = 0.0
