@@ -1,0 +1,88 @@
+# Rowers
+
+[Back to the documentation](README.md)
+
+Oarlink reads one rower at a time. Choose it under **Settings, Rower**: first the kind, then the model when there is more than one. Or leave it on **Find it myself**: Oarlink looks for a SmartRow, then a WaterRower S4 or Concept2 on USB, then a Bluetooth rower, and takes one it knows before a new one.
+
+| Rower | How it connects | Force curve (for the coach) |
+|---|---|---|
+| [SmartRow pulley](#smartrow) | Bluetooth | yes |
+| [WaterRower S4 monitor](#waterrower-s4) | USB cable | no |
+| [Concept2 PM5](#concept2) | Bluetooth | yes |
+| [Concept2 PM3, PM4 or PM5](#concept2) | USB cable | yes |
+| [A Bluetooth FTMS rower](#bluetooth-ftms-rowers) (such as the WaterRower ComModule) | Bluetooth | no |
+| [Rowers with their own protocol](#rowers-with-their-own-protocol) | Bluetooth (Kettler: classic Bluetooth; NordicTrack: its tablet) | no |
+| [A rower without electronics](#a-rower-without-electronics) | a sensor at the flywheel, on the Pi's GPIO | yes |
+
+## SmartRow
+
+The SmartRow pulley on a WaterRower, over Bluetooth. Oarlink reads its force curve, stroke length, power and stroke rate, and keeps every message it sends with the session. With a dongle it also offers a **copy of the pulley**, so the SmartRow app keeps working beside Oarlink.
+
+## WaterRower S4
+
+The S4 monitor on a USB cable to the Pi. It reports no battery and stays on while its cable is in: pull the cable from the S4 after rowing.
+
+## Concept2
+
+**PM5 over Bluetooth** (RowErg, SkiErg, BikeErg): Oarlink reads the PM5's own numbers (time, distance, strokes, pace, power, calories, the heart rate of a strap paired with the PM5) and the force curve after each drive. Nothing is written to the PM5 but how often it reports: workouts are set on the PM5 or by an app. Whether a PM5 lets an app on a phone stay connected while Oarlink reads it is not known yet; Concept2 apps can take their data from Oarlink's own PM5 instead.
+
+**PM3, PM4 or PM5 on its USB cable**: Oarlink asks the PM ten times a second for the same numbers and the force curve (CSAFE, as Concept2 describes it). The installer adds a udev rule for it; plug the PM in again after installing if it was already in.
+
+## Bluetooth FTMS rowers
+
+Any rower that apps see as a Bluetooth "FTMS rower", such as the WaterRower ComModule. Some FTMS rowers don't say so in their advertisement (KingSmith, Yosuda, Merach, Yesoul, Kayakpro, Sportstech PROwer and others): Oarlink knows them by name.
+
+## Rowers with their own protocol
+
+Many rowers speak a protocol of their maker's. Oarlink reads the ones [qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) reads, ported from it:
+
+| Rower | Recognised by | Chosen how |
+|---|---|---|
+| Domyos (older consoles; newer Decathlon rowers are FTMS) | `DOMYOS-ROW`, `DOMYOS-WR` | automatically |
+| Echelon | `ECH-ROW`, `ROWSPORT`, `ROW-7S-`, `ROW-S` | automatically |
+| Sportstech | `EW-ST-` | automatically |
+| Sports Plus | `CARE...`, `VMAX...` | automatically |
+| Merach R28, R02 (FitPlus) | `MRK-R28-`, `MRK-R02-`, `XWROW-` | automatically |
+| ProForm and NordicTrack on iFit Bluetooth | `I_RW` | automatically (the usual model); the Sport RL, 750R and Sport RL PFRW48120 in Settings |
+| FitShow | `FS-` (shared with bikes and treadmills) | in Settings |
+| Pafers | `PAFERS_` (shared with treadmills) | in Settings |
+| iConsole and Merach NovaRow R50 | `I-CONSOLE+`, `MRK-R11S-` | in Settings |
+| Kettler Coach S (classic Bluetooth) | its address | in Settings: pair it with the Pi once (`bluetoothctl`: pair, trust), and put its address under Advanced |
+| NordicTrack with an iFit tablet | iFit's log | in Settings: the tablet's IP address with ADB debugging on (`sudo apt install adb`), or the QZ Companion app on the tablet |
+
+These rowers send fewer numbers than a SmartRow or a Concept2. Where one leaves out distance, strokes or calories, Oarlink counts them from speed, stroke rate and power, and works out power from pace (or pace from power) the way Concept2 does. Oarlink never changes a rower's resistance. Newer Echelon rowers ask for the answer to a challenge before they send anything; Oarlink answers it as qdomyos-zwift does (found by Christian Emerson).
+
+## A rower without electronics
+
+Any rower with a flywheel can join with a sensor that gives a pulse each time a magnet on the flywheel passes: a reed switch or a Hall sensor, wired as for [Open Rowing Monitor](https://github.com/JaapvanEkris/openrowingmonitor) (its `docs/hardware_setup_*.md`), between **GPIO 17** (pin 11) and **ground** (pin 9), with the Pi's own pull-up. Oarlink works the pulses out with Open Rowing Monitor's physics, ported to Python: strokes, distance, pace, power, the drag factor and the force curve, so the coach works on it too.
+
+Choose **A sensor at the flywheel** as the rower, then say which rower it is in `/etc/oarlink/settings.toml`:
+
+```toml
+[flywheel]
+profile = "Sportstech_WRX700"
+# rower_settings = "flywheelInertia=0.72, dragFactor=32000"   # own values, with ORM's names
+# gpio_pin = 17
+# flank = "rising"        # rising, falling or both
+# debounce_us = 50
+# capture = "/var/lib/oarlink/flywheel.csv"   # keep every pulse, to replay or share
+```
+
+The profiles are Open Rowing Monitor's: `Concept2_Model_C`, `Concept2_RowErg`, `DKN_R320`, `ForceUSA_R3`, `Generic_Air_Rower`, `KayakFirst_Blue`, `Merach_R50`, `NordicTrack_RX800`, `Oartec_Slider`, `Schwinn_Windrigger`, `Sportstech_WRX700`, `Topiom_V2`, `virtufit` and `DEFAULT`. For another rower, start from the closest one and find its values as Open Rowing Monitor's `docs/rower_settings.md` explains; values from Open Rowing Monitor's `config.js` carry over with the same names. Restart Oarlink after a change.
+
+A recording replays without a sensor, Open Rowing Monitor's own included: `--source replay --replay FILE --replay-kind flywheel`.
+
+- Oarlink reads the pin through the kernel (libgpiod), which stamps each pulse, so a busy Pi doesn't change the measured times. The `gpiod` package comes with the install on 64-bit Raspberry Pi OS; on 32-bit, install it in Oarlink's environment yourself.
+- On a Pi 3B, a rower with 6 magnets (a Concept2) takes about a third of the Pi's time while rowing; rowers with 1 or 2 magnets take very little.
+
+## Tried and untried
+
+| Rower | State | What helps most |
+|---|---|---|
+| SmartRow, WaterRower S4, ComModule | rowed every day | |
+| Concept2 PM5 over Bluetooth | built on Concept2's definition, tried against Oarlink's own PM5 | a report with the PM5's firmware version (Oarlink logs it), and a recording: open [pm5-dump](https://ergarcade.github.io/pm5-dump) in Chrome, connect it to your PM5, select all messages, row a few minutes with some harder strokes, and attach the JSON file |
+| Concept2 PM3, PM4, PM5 on USB | tried against Concept2's examples | a report with the PM's model and firmware |
+| Rowers with their own protocol | checked against qdomyos-zwift's tests and captures | a report with the make and model |
+| A rower with a flywheel sensor | tested with Open Rowing Monitor's recordings of 13 rowers | a report, and a recording of the pulses (`[flywheel] capture`) |
+
+[Open a hardware report](https://github.com/oarlink/oarlink/issues/new?template=hardware-report.yml) with the log from `journalctl -u oarlink`.

@@ -1,0 +1,30 @@
+name: Bug report
+description: Something in Oarlink doesn't work as it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Oarlink version
+      description: Settings, Oarlink and the Pi, or `python -m oarlink --version`.
+      placeholder: "0.1.3"
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Your setup
+      description: The Pi model, the rower, dongles, the ANT+ stick, and the apps or watches involved.
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: "The log around the moment it went wrong: `journalctl -u oarlink --since '10 min ago'`. Leave out keys, tokens and your PIN."
+      render: text

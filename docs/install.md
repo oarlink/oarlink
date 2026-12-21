@@ -1,0 +1,92 @@
+# Install and upkeep
+
+[Back to the documentation](README.md)
+
+## What you need
+
+**Required**
+
+- A **Raspberry Pi** with Bluetooth and Wi-Fi, on **Raspberry Pi OS trixie** (Python 3.11 or newer). Tested on a Raspberry Pi 3B; other models should work but have not been tried.
+- A **rower** Oarlink can read: see [Rowers](rowers.md).
+
+**Recommended**
+
+- A **Bluetooth 5 USB dongle** (tested: TP-Link UB500). With a dongle each device Oarlink offers your apps is a device of its own, and the Pi's built-in radio is left for the rower and the strap. A dongle holds three devices for apps; the built-in radio on its own holds one. Oarlink puts each device on a dongle with room by itself.
+- A **second dongle** if you use many apps at once. A dongle plugged in later is used once nobody rows.
+- An **ANT+ USB stick** (Dynastream ANTUSB2 or ANTUSB-m) for Garmin watches over ANT+, ANT+ straps and an ANT+ temperature sensor.
+- A **heart-rate strap**, ANT+ or Bluetooth. For heart-rate variability: a Bluetooth strap that sends beat-to-beat intervals, such as a Polar H10.
+
+**For the coach**
+
+- A **force curve**: a SmartRow pulley, a Concept2 PM, or a flywheel sensor. Without one, the coach stays quiet.
+- Optional, a **seat sensor**: a TF-Luna lidar behind the rails, or a Quiske pod on the seat. See [Sensors](sensors.md).
+
+## Install
+
+From PyPI, on the Pi:
+
+```sh
+sudo apt install python3-venv
+python3 -m venv ~/oarlink-setup
+~/oarlink-setup/bin/pip install oarlink
+sudo ~/oarlink-setup/bin/oarlink-setup --enable
+```
+
+`~/oarlink-setup` holds only the installer; Oarlink itself goes into `/opt/oarlink`.
+
+Or from a checkout of the repository, for development:
+
+```sh
+sudo apt install git
+git clone https://github.com/oarlink/oarlink.git
+cd oarlink
+sudo sh deploy/install.sh --enable
+```
+
+The installer (`oarlink-setup` runs the same `deploy/install.sh`):
+
+- creates a service user `oarlink` without a login;
+- installs Oarlink in its own virtual environment in `/opt/oarlink`;
+- writes default settings to `/etc/oarlink/settings.toml`, and never overwrites existing ones;
+- keeps sessions and workouts in `/var/lib/oarlink`;
+- installs the systemd service, udev rules for the ANT+ stick and a Concept2 PM, and a polkit rule so the web page can restart and shut down the Pi;
+- with `--enable`, starts Oarlink now and at every boot. Without it: `sudo systemctl enable --now oarlink` later.
+
+Stop other bridges (PiRowFlo, SmartRowBridge) before enabling Oarlink: it takes the Bluetooth dongle and the ANT+ stick for itself.
+
+## The first setup
+
+Open **http://\<your-pi's-name\>.local/** on a tablet or phone on the same Wi-Fi. The first visit sets Oarlink up step by step:
+
+1. **A PIN** of 6 to 12 digits, typed on a number pad. It protects the settings and the session controls; rowing needs no login. A device stays logged in for six months.
+2. **Your rower**: "Find it myself", or a specific one.
+3. **Apps and watches**: what Oarlink offers.
+4. **Heart rate**: ANT+, Bluetooth, or both.
+5. **The coach**: your FTP and heart-rate figures, or taken from intervals.icu.
+6. **Uploads**: intervals.icu, Strava and Claude, each optional.
+7. **Check**: Oarlink shows live whether it finds your rower, your strap and your apps.
+
+Everything can be changed later under **Settings**.
+
+## Updates
+
+**Settings, Oarlink and the Pi**: Oarlink looks on PyPI once a day and shows a new version with what is new. **Install** puts it in and restarts; **Back** returns to the version before. Oarlink never installs an update by itself. From a checkout instead: `git pull && sudo sh deploy/install.sh`.
+
+## Upkeep
+
+| Task | How |
+|---|---|
+| See what Oarlink does | `journalctl -u oarlink -f` |
+| Restart | **Settings, Oarlink and the Pi**, or `sudo systemctl restart oarlink` |
+| Shut down the Pi | **Settings, Oarlink and the Pi**, before you take its power off |
+| Health check (changes nothing) | `sudo bash deploy/health_check.sh` |
+| Backup of sessions, workouts and settings (no keys, tokens or PIN) | `sudo bash deploy/backup.sh` |
+| Hold Oarlink off without uninstalling | `sudo touch /etc/oarlink/disabled` |
+| Uninstall, keeping the settings | `sudo ~/oarlink-setup/bin/oarlink-setup --uninstall` (from a checkout: `sudo sh deploy/install.sh --uninstall`) |
+| Uninstall everything | the same with `--uninstall --purge` |
+
+A **Wi-Fi watchdog** comes with the install (on with `--enable`): it pings the router once a minute and reconnects after two silent minutes, as a Pi can drop off a mesh network without noticing.
+
+**Updates without sudo's password**: `sudo sh deploy/allow_user.sh <user>` lets one user restart Oarlink and install a new wheel (put in `/var/tmp/oarlink-update`, then `sudo oarlink-update`) without typing a password. It is limited to those commands; read the script's header for what it gives away. `--undo <user>` takes it back.
+
+**WaterRower S4**: it stays on while its USB cable is in, even when Oarlink lets go of it, so its batteries run down. Pull the cable from the S4 after rowing.

@@ -1,0 +1,69 @@
+# Contributing to Oarlink
+
+Thanks for helping. Oarlink is meant for every rower, and most rowers, apps and watches are not in the author's home: a report from yours is often the most useful contribution.
+
+## Reporting
+
+- **Something doesn't work**: [open a bug report](https://github.com/oarlink/oarlink/issues/new?template=bug-report.yml).
+- **You tried Oarlink with a rower, app, watch or sensor**, working or not: [open a hardware report](https://github.com/oarlink/oarlink/issues/new?template=hardware-report.yml). See [Rowers, tried and untried](docs/rowers.md#tried-and-untried) for what helps most.
+- **A security problem**: not in an issue; see [SECURITY.md](SECURITY.md).
+
+Add the log from `journalctl -u oarlink` around the moment it went wrong, and the version (Settings, Oarlink and the Pi, or `python -m oarlink --version`). Leave out keys, tokens and your PIN.
+
+## Setting up
+
+```sh
+git clone https://github.com/oarlink/oarlink.git
+cd oarlink
+python -m venv .venv
+.venv/bin/pip install -e .[ble,ant,s4,web,claude,dev]
+```
+
+The extras: `ble`, `ant`, `s4`, `web` and `claude` (the installer takes all of them), and `dev` for the tests and checks. Most of Oarlink runs without a Pi: a recording replays as a rower (`--source replay --replay FILE`), and the web page runs on a laptop.
+
+## Before a pull request
+
+Run what the CI runs:
+
+```sh
+.venv/bin/ruff check . && .venv/bin/ruff format --check .
+.venv/bin/mypy
+.venv/bin/pytest -q
+```
+
+- Add a test for what you change. A test that would have failed before the change is best.
+- Keep one change per pull request, with a description of what it changes and why, and how you tried it (on which rower or recording).
+- Code that comes from another project: say where from, keep its licence terms, and add it to [NOTICE.md](NOTICE.md).
+- Comments and docs explain why, in plain English.
+
+## Layout
+
+```
+src/oarlink/
+  metrics.py, session.py      the shared data model, and a session's totals
+  sources/                     the rowers and sensors (Bluetooth, USB, GPIO, ANT+)
+  rowers/                      rowers with their own protocol
+  flywheel/                    Open Rowing Monitor's physics, for a flywheel sensor
+  protocols/                   pure encoders and decoders (FTMS, PM5, cycling, SmartRow, S4, ANT+, MQTT)
+  outputs/                     the apps' radio and each output, and the coach as an output
+  radio.py, radio_layout.py    which radio does what
+  coach.py, kleshnev.py,       the coach, its figures, rhythm and stroke parts, technique,
+  rhythm.py, phases.py,        ladders and W' balance, planned workouts
+  technique.py, steps.py,
+  workout.py, workout_file.py
+  seat.py, seat_pod.py, handle.py, raw_capture.py
+                               seat sensors, the phone on the handle, raw data beside a session
+  recording.py, session_views.py, fit.py, tcxfile.py
+                               saved sessions, and their files
+  uploads.py, claude_report.py, peloton/
+                               intervals.icu and Strava, Claude's report, Peloton classes
+  known_devices.py, devices_view.py
+                               My devices, and the Devices page
+  web/                         the web pages
+deploy/                        the installer, service, udev and polkit rules, upkeep scripts
+tests/                         unit and replay tests
+```
+
+## Credits and upstream
+
+Oarlink ports work from SmartRowBridge, PiRowFlo, Open Rowing Monitor, qdomyos-zwift and others: [NOTICE.md](NOTICE.md) lists it file by file, and [UPSTREAM.md](UPSTREAM.md) the commits Oarlink has reviewed in each. A fix that belongs in one of those projects is best sent there too.

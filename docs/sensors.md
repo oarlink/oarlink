@@ -1,0 +1,56 @@
+# Sensors
+
+[Back to the documentation](README.md)
+
+All sensors are optional. **Devices** on the live page shows each one: its state, its signal when Oarlink last connected to it, and its battery.
+
+## Heart rate
+
+- **ANT+ strap**: any number of devices can listen to it at the same time.
+- **Bluetooth strap**: gives beat-to-beat intervals for heart-rate variability when the strap sends them, such as a Polar H10. It needs a free Bluetooth connection: an H10 takes two, so a watch and a phone app already on it leave none for Oarlink.
+- While an ANT+ strap gives the heart rate, Oarlink leaves the Bluetooth strap alone: the Pi's built-in radio also reads the rower and the seat pod. A setting keeps it connected, for heart-rate variability.
+- Heart rate can also come from a Concept2 app (through Oarlink's PM5) or from the rower's monitor.
+
+## My devices
+
+Oarlink remembers the rower, straps and seat pods it used, under **Devices, My devices**. One it knows goes before a new one: a new strap only close by (so not a passer-by's watch), a new rower or pod after 30 seconds without a known one. A device whose address stays the same is known by its address; one whose address changes (a phone or tablet passing a rower or heart rate on) by its name.
+
+- **Only this one**: Oarlink uses only that device, for a gym or a house with more of them.
+- **Forget**: for a device you no longer have.
+
+## Room temperature
+
+An ANT+ temperature sensor beside the rower, such as a Garmin Tempe. The temperature goes into the session, the FIT file and Claude's report.
+
+## Seat sensor
+
+For the coach's stroke timing and technique (the coach must be on):
+
+- a **TF-Luna lidar** behind the rails, on a USB serial adapter;
+- a **Quiske pod** (an MbientLab MetaWear board) on the seat. It is always on; Oarlink connects it at your first stroke and lets go after two minutes without one, to spare its battery. A few metres from the Pi its signal is weak.
+
+## Phone on the handle
+
+A phone strapped to the handle sends its motion, which Oarlink puts on its own clock and keeps with the session. Turn it on under **Settings, Sensors on the rower**. Then, on the live page, **Menu, Phone on handle** shows a QR code: the phone opens a page over https (Oarlink's own certificate, accepted once) and taps Start. The free **phyphox** app works too (set the field under it to `auto`, and turn on remote access in phyphox).
+
+## WitMotion motion sensor
+
+A WitMotion WT9011DCL-BT50 on the handle or on your body (for example clamped under your heart-rate strap). Turn it on under **Settings, Sensors on the rower**. Oarlink connects it on the built-in radio, sets it to 50 Hz and keeps everything it sends with the session, for analysis afterwards. Nothing is shown live from it yet.
+
+## Batteries
+
+The heart-rate strap, the seat pod and the temperature sensor report their battery. **Devices** lists them, one line per strap even when it is heard over both ANT+ and Bluetooth. A low battery (20 % or less) shows under **Alerts** before and after rowing, and while rowing only a nearly empty one (10 % or less); the session's findings name the low ones. A sensor not heard for two days gives no more warnings, and after a week it leaves the list.
+
+## Raw data
+
+Every session keeps the raw data of its sensors beside it, all with the same time (seconds from the first stroke), for analysis afterwards:
+
+| File | What |
+|---|---|
+| `<id>.smartrow.csv` | every message of the SmartRow pulley |
+| `<id>.seat.csv` | the seat positions |
+| `<id>.pod.csv`, `<id>.podraw.csv` | the pod's acceleration as the seat tracking used it, and every message it sent |
+| `<id>.handle.csv` | the phone on the handle |
+| `<id>.witmotion.csv` | the WitMotion |
+
+The newest 30 of each kind are kept, in `/var/lib/oarlink/sessions`.

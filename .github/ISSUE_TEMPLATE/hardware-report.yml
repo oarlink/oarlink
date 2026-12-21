@@ -1,0 +1,41 @@
+name: Hardware report
+description: You tried Oarlink with a rower, app, watch, sensor or Pi; tell us how it went, working or not.
+labels: [hardware report]
+body:
+  - type: markdown
+    attributes:
+      value: "Thanks! Oarlink is tested on one setup; reports like yours make it work for everyone. See docs/rowers.md, Tried and untried, for what helps most."
+  - type: input
+    id: device
+    attributes:
+      label: What you tried
+      description: Make and model, and for a Concept2 PM its firmware version.
+      placeholder: "Concept2 RowErg with a PM5, firmware ..."
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: How it went
+      options:
+        - Works
+        - Works in part
+        - Doesn't work
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What worked and what didn't
+      description: Which numbers came through, in which app or watch.
+  - type: input
+    id: version
+    attributes:
+      label: Oarlink version
+      placeholder: "0.1.3"
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: "`journalctl -u oarlink --since '15 min ago'`, while you rowed. Leave out keys, tokens and your PIN."
+      render: text
