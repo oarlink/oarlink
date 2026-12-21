@@ -20,7 +20,6 @@ rate ("nrf51422_HRM"), and kept to that one.
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import time
 from collections.abc import Callable
@@ -31,6 +30,7 @@ from bleak.backends.device import BLEDevice
 from bleak.backends.scanner import AdvertisementData
 
 from .. import battery
+from ..known_devices import KnownDevices
 from ..protocols import heartrate
 from .ble_link import BleLink
 from .scan import ScanHub
@@ -67,13 +67,13 @@ class HeartRateStrap:
         on_rr: Callable[[tuple[float, ...]], None] | None = None,
         quiet: Callable[[], bool] = lambda: False,
         on_battery: Callable[[str, int | None], None] | None = None,
-        memory: Path | None = None,
+        memory: KnownDevices | Path | None = None,
         clock: Callable[[], float] = time.monotonic,
         hold: Callable[[], bool] = lambda: False,
     ) -> None:
         self.on_battery = on_battery  # (the strap's name, its battery %), at each connection
-        self.memory = memory  # the straps used before (a JSON file), preferred over others
-        self.known: dict[str, str] = self._load()  # address -> name
+        # the straps used before (known_devices.py, shared with the Devices page), preferred over others
+        self.memory = memory if isinstance(memory, KnownDevices) else KnownDevices(memory)
         self._too_far: set[str] = set()  # straps logged once as too far away
         self._waiting: set[str] = set()  # new straps logged once as waiting for the known ones
         self.clock = clock
@@ -102,7 +102,7 @@ class HeartRateStrap:
         if not is_strap(device, adv):
             return False
         address = device.address.upper()
-        if address in self.known:
+        if self.memory.knows("strap", address, adv.local_name or device.name):
             self._known_heard = self.clock()
             return True
         rssi = getattr(adv, "rssi", None)
@@ -131,32 +131,15 @@ class HeartRateStrap:
             )
         return False
 
-    def _load(self) -> dict[str, str]:
-        if self.memory is None:
-            return {}
-        try:
-            data = json.loads(self.memory.read_text(encoding="utf-8"))
-            return {str(a).upper(): str(n) for a, n in data.get("straps", {}).items()}
-        except FileNotFoundError:
-            return {}
-        except (OSError, ValueError, AttributeError) as exc:
-            log.warning("The heart rate straps used before could not be read (%s); starting afresh", exc)
-            return {}
+    @property
+    def known(self) -> dict[str, str]:
+        """The straps used before: address (or name, for one whose address changes) -> name."""
+        straps = self.memory.entries("strap")
+        return {e["address"] if e["by"] == "address" else e["name"]: e["name"] for e in straps}
 
     def remember(self, address: str, name: str) -> None:
         """Keep the strap in use for next time (a new one is kept beside the old ones)."""
-        address = address.upper()
-        if self.known.get(address) == name:
-            return
-        self.known[address] = name
-        if self.memory is None:
-            return
-        try:
-            tmp = self.memory.with_name(self.memory.name + ".tmp")
-            tmp.write_text(json.dumps({"straps": self.known}), encoding="utf-8")
-            tmp.replace(self.memory)
-        except OSError as exc:
-            log.warning("The heart rate strap could not be remembered: %s", exc)
+        self.memory.remember("strap", address, name, getattr(self.link, "address_type", None))
 
     @property
     def connected(self) -> bool:

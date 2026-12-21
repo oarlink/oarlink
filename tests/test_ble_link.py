@@ -138,3 +138,41 @@ def test_a_held_link_is_not_looked_for_and_lets_go(monkeypatch, caplog):
     assert clients[0].dropped and "letting it go" in caplog.text
     assert len(found) == 1 and set(sleeps) - {0} == {ble_link.HOLD_CHECK_S}  # not looked for again
     assert "disconnected; looking again" not in caplog.text
+
+
+def test_a_device_whose_address_changes_is_found_again_by_its_name():
+    """21 Dec 2026 (PiRowFlo ff73636): a phone passing a rower on changes its address every few
+    minutes; after the first connection it was looked for at the old address only."""
+
+    class Client:
+        is_connected = True
+
+        def __init__(self, *_a, **_kw):
+            pass
+
+        async def connect(self):
+            pass
+
+    class PhoneHub(Hub):
+        async def find(self, _matcher):
+            return NS(address="5A:11:22:33:44:55", name="SmartRow app", details={}), NS(
+                local_name="SmartRow app"
+            )
+
+    link = BleLink("rower", "hci0", PhoneHub(), lambda d, a: True, client_factory=Client)
+
+    async def go():
+        async def connected(_c):
+            raise asyncio.CancelledError
+
+        with contextlib.suppress(asyncio.CancelledError):
+            await link.run(connected)
+
+    asyncio.run(go())
+    assert link.pinned_name == "SmartRow app"
+    later = NS(address="6B:99:88:77:66:55", name="SmartRow app")
+    assert link._wanted(later, NS(local_name="SmartRow app"))
+    assert not link._wanted(NS(address="6B:00:00:00:00:01", name="Other"), NS(local_name="Other"))
+    # a fixed address stays the way back
+    fixed = BleLink("strap", "hci0", Hub(), lambda d, a: True, address="A0:9E:1A:12:34:56")
+    assert fixed.pinned_name is None and not fixed._wanted(later, NS(local_name="SmartRow app"))

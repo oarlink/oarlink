@@ -423,6 +423,13 @@ def tools(args: argparse.Namespace) -> int | None:
     return asyncio.run(_upload(args, s))
 
 
+def _ble_link(owner: Any) -> Any:
+    """The BleLink a Bluetooth source or the seat pod connects through, if it has one."""
+    inner = getattr(owner, "inner", None) or owner
+    link = getattr(inner, "link", None) or getattr(inner, "_link", None)
+    return link if hasattr(link, "address_type") else None
+
+
 # A dongle plugged in while something for the apps had no place restarts Oarlink after this long
 # without a stroke, so nobody loses their apps mid-row.
 QUIET_FOR_NEW_DONGLE_S = 60.0
@@ -490,6 +497,18 @@ class Runtime:
         task = asyncio.get_running_loop().create_task(restart_when_back())
         self._lost_tasks.add(task)
         task.add_done_callback(self._lost_tasks.discard)
+
+    async def remember_devices(
+        self, known: Any, source: Any, coach: Callable[[], Any], every_s: float = 5.0
+    ) -> None:
+        """Keep the rower and the seat pod in use in My devices (the strap keeps itself): looked at
+        every few seconds, so no source needs to know about it."""
+        while True:
+            await asyncio.sleep(every_s)
+            for role, owner in (("rower", source), ("seat_pod", getattr(coach(), "seat", None))):
+                link = _ble_link(owner)
+                if link is not None and link.connected and link.address:
+                    known.remember(role, link.address, link.device_name, link.address_type)
 
     async def watch_dongles(
         self, adapters: list[radio.Adapter], quiet_s: Callable[[], float], every_s: float = 10.0
@@ -816,6 +835,11 @@ class Runtime:
                     pod_copy.offer(ble, pod_bridge)
                 outputs.append(ble)
         background = []
+        from .known_devices import FILE as KNOWN_FILE
+        from .known_devices import KnownDevices
+
+        # My devices (Devices page): the rower, straps and seat pods used, kept beside the sessions
+        known = KnownDevices(Path(s.sessions.directory).parent / KNOWN_FILE if s.sessions.save else None)
         recorder = None  # (set below with sessions.save; the strap hands it the RR intervals)
         reporter = None  # Claude's reports, when on
         strap_radio = plan.source("strap")
@@ -836,9 +860,7 @@ class Runtime:
                 quiet=lambda: session.hr_source not in (None, "ble_strap"),
                 hold=lambda: not s.heart_rate.ble_beside_ant and session.hr_source == "ant_strap",
                 on_battery=lambda name, pct: self.batteries.report(name, pct),
-                memory=(Path(s.sessions.directory).parent / "heart-rate-straps.json")
-                if s.sessions.save
-                else None,
+                memory=known,
             )
             background.append(strap.run)
 
@@ -1004,6 +1026,7 @@ class Runtime:
                     adapters, lambda: session.idle_s(loop.time()) if session.has_rowed else float("inf")
                 )
             )
+        background.append(lambda: self.remember_devices(known, source, lambda: coach))
         self.app = App(source, outputs, session=session, status_path=args.status_file, background=background)
 
         web_server = None
@@ -1032,6 +1055,7 @@ class Runtime:
                 batteries=self.batteries.all,
                 updater=updater,
                 peloton_index=peloton_paths(args, s).index if s.peloton.enabled else None,
+                known=known,
                 problems=lambda: [
                     *self.problems,
                     *(

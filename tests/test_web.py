@@ -40,6 +40,7 @@ def run(scenario, tmp_path, **kw):
     updater = kw.pop("updater", None)
     peloton_index = kw.pop("peloton_index", None)
     list_radios = kw.pop("list_radios", None)
+    known = kw.pop("known", None)
     server = WebServer(
         status=lambda: {
             "source": {"name": "SmartRow", "connected": True},
@@ -53,6 +54,7 @@ def run(scenario, tmp_path, **kw):
         updater=updater,
         peloton_index=peloton_index,
         list_radios=list_radios,
+        known=known,
         **({"clock": clock} if clock else {}),
     )
 
@@ -381,3 +383,42 @@ def test_devices_page_and_its_api(tmp_path):
         assert v["radios"]["apps_limit"] == 3 and isinstance(v["problems"], list)
 
     run(scenario, tmp_path, list_radios=lambda: radios)
+
+
+def test_my_devices_only_this_one_and_forget(tmp_path):
+    from oarlink.known_devices import KnownDevices
+
+    known = KnownDevices(tmp_path / "known-devices.json")
+    known.remember("rower", "E1:2B:3C:4D:5E:6F", "SmartRow 1234")
+    known.remember("strap", "A0:9E:1A:00:00:01", "Polar H10")
+
+    async def scenario(client, origin):
+        h = {"Origin": origin}
+        v = await (await client.get("/api/devices")).json()
+        assert [d["name"] for d in v["known"]] == ["SmartRow 1234", "Polar H10"] and not v["logged_in"]
+        body = {"role": "rower", "key": "E1:2B:3C:4D:5E:6F", "on": True}
+        assert (await client.post("/api/devices/only", json=body, headers=h)).status == 401
+        await client.post("/api/login", json={"pin": PIN}, headers=h)
+        r = await (await client.post("/api/devices/only", json=body, headers=h)).json()
+        assert r["restarting"]
+        v = await (await client.get("/api/devices")).json()
+        assert v["known"][0]["only_this"] and v["logged_in"]
+        r = await (
+            await client.post(
+                "/api/devices/forget", json={"role": "strap", "key": "A0:9E:1A:00:00:01"}, headers=h
+            )
+        ).json()
+        assert r == {"ok": True, "restarting": False}
+        r = await (
+            await client.post(
+                "/api/devices/forget", json={"role": "rower", "key": "E1:2B:3C:4D:5E:6F"}, headers=h
+            )
+        ).json()
+        assert r["restarting"]
+        assert (
+            await client.post("/api/devices/forget", json={"role": "nope", "key": "x"}, headers=h)
+        ).status == 400
+
+    _server, events, path = run(scenario, tmp_path, known=known)
+    assert known.entries("rower") == known.entries("strap") == []
+    assert settings_mod.load(path).source.rower_address == "" and events["restarts"] == 2

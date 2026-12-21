@@ -233,3 +233,32 @@ def build(
         "radios": radios(radio_rows),
         "problems": problems,
     }
+
+
+ROLE_LABELS = {"rower": "Rower", "strap": "Heart rate strap", "seat_pod": "Seat pod"}
+
+
+def known_list(known: Any, s: Settings) -> list[dict[str, Any]]:
+    """My devices (known_devices.KnownDevices): what Oarlink has used, newest first, and whether a
+    setting holds on to it (only that one is used then)."""
+    held = {
+        "rower": s.source.rower_address.upper(),
+        "strap": s.heart_rate.strap_address.upper(),
+        "seat_pod": s.coach.seat_pod_address.upper(),
+    }
+    out = []
+    for role, label in ROLE_LABELS.items():
+        for e in sorted(known.entries(role), key=lambda e: -e["last"]):
+            out.append(
+                {
+                    "role": role,
+                    "role_label": label,
+                    "name": e["name"] or e["address"],
+                    "address": e["address"],
+                    "by": e["by"],
+                    "key": e["address"] if e["by"] == "address" else e["name"],
+                    "last": e["last"],
+                    "only_this": bool(e["address"]) and e["address"] == held[role],
+                }
+            )
+    return out

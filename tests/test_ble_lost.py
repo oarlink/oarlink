@@ -4,7 +4,9 @@ another hciN) must be noticed, so Oarlink can start afresh instead of leaving th
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import socket
+from types import SimpleNamespace as NS
 from typing import Any, ClassVar
 
 from oarlink import radio
@@ -160,3 +162,28 @@ def test_a_new_dongle_places_the_apps_anew_once_nobody_rows(monkeypatch):
 
     runtime = asyncio.run(go())
     assert runtime.restart_requested and quiet == []
+
+
+def test_the_rower_and_seat_pod_in_use_are_remembered(tmp_path, monkeypatch):
+    """My devices (21 Dec 2026): the runtime keeps what the sources connected to."""
+    from oarlink import __main__ as main
+    from oarlink.known_devices import KnownDevices
+
+    link = NS(connected=True, address="E1:2B:3C:4D:5E:6F", device_name="SmartRow 1234", address_type="random")
+    pod = NS(connected=True, address="F0:00:00:00:00:01", device_name="QUISKE", address_type=None)
+    source = NS(inner=NS(link=link))
+    coach = NS(seat=NS(_link=pod))
+    known = KnownDevices(tmp_path / "known-devices.json")
+    rounds = []
+
+    async def sleep(_s):
+        rounds.append(1)
+        if len(rounds) > 1:
+            raise asyncio.CancelledError
+
+    monkeypatch.setattr(main.asyncio, "sleep", sleep)
+    runtime = main.Runtime.__new__(main.Runtime)
+    with contextlib.suppress(asyncio.CancelledError):
+        asyncio.run(runtime.remember_devices(known, source, lambda: coach))
+    assert [e["name"] for e in known.entries("rower")] == ["SmartRow 1234"]
+    assert [e["name"] for e in known.entries("seat_pod")] == ["QUISKE"]

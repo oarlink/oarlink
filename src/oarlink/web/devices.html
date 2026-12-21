@@ -43,6 +43,8 @@ like a pairing screen. Dark like the coach page, readable at arm's length on a t
   .meter b.u { background: #5c9ded; } .meter b.x { background: var(--warn); }
   .row { display: flex; justify-content: space-between; font-size: 15px; }
   .muted { color: var(--dim); font-size: 14px; }
+  .known { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .known .grow { flex: 1; } .known .btn { min-height: 44px; }
 </style>
 </head>
 <body>
@@ -58,6 +60,10 @@ like a pairing screen. Dark like the coach page, readable at arm's length on a t
 <div class="cols">
   <section class="box"><h2>Apps and watches</h2><div id="apps"></div></section>
   <section class="box"><h2>Places for apps</h2><div id="radios"></div></section>
+  <section class="box" style="grid-column: 1 / -1"><h2>My devices</h2>
+    <p class="muted">What Oarlink has used. A strap it knows goes before a new one. With more rowers or seat pods
+      around, choose <b>Only this one</b>; forget a device you no longer have.</p>
+    <div id="known"></div></section>
 </div>
 <script src="/devices.js"></script>
 </body>

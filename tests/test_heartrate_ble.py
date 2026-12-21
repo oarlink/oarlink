@@ -45,7 +45,8 @@ def test_a_new_strap_only_close_by(tmp_path, caplog):
 def test_the_strap_in_use_is_remembered(tmp_path):
     s, memory = strap(tmp_path)
     s.remember(H10, "Polar H10")
-    assert json.loads(memory.read_text(encoding="utf-8")) == {"straps": {H10: "Polar H10"}}
+    kept = json.loads(memory.read_text(encoding="utf-8"))["strap"]
+    assert [(e["address"], e["name"], e["by"]) for e in kept] == [(H10, "Polar H10", "address")]
     again, _ = strap(tmp_path)
     assert again.wanted(*seen(H10, -95, name="Polar H10"))
 

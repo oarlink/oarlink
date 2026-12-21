@@ -34,6 +34,52 @@ function radios(r) {
   return html;
 }
 
+function ago(t) {
+  if (!t) return "";
+  const days = Math.floor((Date.now() / 1000 - t) / 86400);
+  return days < 1 ? "used today" : days === 1 ? "used yesterday" : `used ${days} days ago`;
+}
+
+function known(list, loggedIn) {
+  if (!list.length) return `<p class="muted">Nothing yet: devices show here once Oarlink has used them.</p>`;
+  return list.map((d) => {
+    const how = d.by === "name" ? "known by its name (its address changes)" : `known by its address ${esc(d.address)}`;
+    const only = d.only_this ? " · <b>only this one</b> (Settings)" : "";
+    const data = `data-role="${esc(d.role)}" data-key="${esc(d.key)}" data-name="${esc(d.name)}"`;
+    const pin = d.by === "address"
+      ? `<button class="btn" data-act="only" data-on="${d.only_this ? "" : "1"}" ${data}>${d.only_this ? "Any one" : "Only this one"}</button>`
+      : "";
+    const button = loggedIn ? `${pin}<button class="btn" data-act="forget" ${data}>Forget</button>` : "";
+    return `<div class="known"><div class="grow"><div>${esc(d.role_label)}: <b>${esc(d.name)}</b></div>` +
+      `<div class="muted">${how} · ${esc(ago(d.last))}${only}</div></div>${button}</div>`;
+  }).join("") + (loggedIn ? "" : `<p class="muted">Log in under <a href="/settings" style="color:inherit">Settings</a> to forget a device.</p>`);
+}
+
+let lastKnown = "";
+
+$("known").addEventListener("click", async (e) => {
+  const b = e.target.closest("button[data-key]");
+  if (!b) return;
+  const forget = b.dataset.act === "forget";
+  if (forget && !confirm(`Forget ${b.dataset.name}? Oarlink then takes it again only like a new device.`)) return;
+  b.disabled = true;
+  try {
+    const r = await fetch(forget ? "/api/devices/forget" : "/api/devices/only", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role: b.dataset.role, key: b.dataset.key, on: b.dataset.on === "1" }),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || r.statusText);
+    lastKnown = "";
+    $("problems").hidden = !data.restarting;
+    $("problems").textContent = data.restarting ? "Oarlink restarts to look afresh…" : "";
+    refresh();
+  } catch (err) {
+    b.disabled = false;
+    alert(err.message);
+  }
+});
+
 async function refresh() {
   try {
     const r = await fetch("/api/devices", { cache: "no-store" });
@@ -42,6 +88,8 @@ async function refresh() {
     $("tiles").innerHTML = v.devices.map(tile).join("");
     $("apps").innerHTML = v.apps.length ? v.apps.map(app).join("") : `<p class="muted">Nothing is offered to apps (Settings, Apps and watches).</p>`;
     $("radios").innerHTML = radios(v.radios);
+    const k = JSON.stringify([v.known, v.logged_in]);  // redrawn only when it changes: keeps a press
+    if (k !== lastKnown) { lastKnown = k; $("known").innerHTML = known(v.known || [], v.logged_in); }
     $("problems").hidden = !v.problems.length;
     $("problems").textContent = v.problems.join(" ");
   } catch (e) {

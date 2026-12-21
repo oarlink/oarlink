@@ -157,6 +157,12 @@ HEART_RATE_LABELS = {
     "rower": "rower",
 }
 COACH_OFF = "coach off (Settings turns it on)"
+# My devices: the setting that holds on to one device of each role (section, field)
+HELD = {
+    "rower": ("source", "rower_address"),
+    "strap": ("heart_rate", "strap_address"),
+    "seat_pod": ("coach", "seat_pod_address"),
+}
 COACH_WAITING = "the coach waits for a force curve (SmartRow, Concept2 or a flywheel sensor)"
 
 
@@ -242,9 +248,11 @@ class WebServer:
         updater: Any = None,  # selfupdate.Updater: Settings' Updates
         peloton_index: Path | None = None,  # Peloton's classes.json (and sync.json beside it); None: off
         list_radios: Callable[[], list[Any]] | None = None,  # the Bluetooth radios (tests give their own)
+        known: Any = None,  # known_devices.KnownDevices: My devices on the Devices page
     ) -> None:
         from .. import radio
 
+        self.known = known
         self.list_radios = list_radios or radio.list_adapters
         self.peloton_index = peloton_index
         self.updater = updater
@@ -305,6 +313,8 @@ class WebServer:
         app.router.add_get("/devices", self._file("devices.html", "text/html"))
         app.router.add_get("/devices.js", self._file("devices.js", "text/javascript"))
         app.router.add_get("/api/devices", self._devices)
+        app.router.add_post("/api/devices/forget", self._forget_device)
+        app.router.add_post("/api/devices/only", self._only_device)
         app.router.add_get("/settings.js", self._file("settings.js", "text/javascript"))
         app.router.add_get("/settings.css", self._file("settings.css", "text/css"))
         app.router.add_get("/api/status", self._get_status)
@@ -510,7 +520,49 @@ class WebServer:
         view = devices_view.build(
             status, self.settings, self._battery_list(), rows, self._problems(status, control)
         )
+        view["known"] = devices_view.known_list(self.known, self.settings) if self.known else []
+        view["logged_in"] = self._authorised(_request)
         return self._json(view)
+
+    async def _only_device(self, request: web.Request) -> web.Response:
+        """Use only this device for its role (its address in Settings), or any one again (on false).
+        Only for a device known by its address; Oarlink restarts to use it."""
+        if (refused := self._need_login(request)) is not None:
+            return refused
+        body = await self._body(request)
+        role, key, on = body.get("role"), body.get("key"), bool(body.get("on"))
+        if role not in HELD or not isinstance(key, str) or not key:
+            return self._json({"error": "say which device"}, 400)
+        section, field_name = HELD[role]
+        return await self._hold(getattr(self.settings, section), field_name, key.upper() if on else "")
+
+    async def _hold(self, part: Any, field_name: str, value: str) -> web.Response:
+        """Set the address a setting holds on to, save, and restart; put back if it can't be saved."""
+        before = getattr(part, field_name)
+        setattr(part, field_name, value)
+        try:
+            await asyncio.to_thread(settings_mod.save, self.settings, self.settings_path)
+        except (OSError, ValueError) as exc:
+            setattr(part, field_name, before)
+            return self._json({"error": f"could not save the settings on the Pi ({exc})"}, 500)
+        self._later(self.restart)
+        return self._json({"ok": True, "restarting": True})
+
+    async def _forget_device(self, request: web.Request) -> web.Response:
+        """Forget a device in My devices. One the settings hold on to (its address in Settings) is
+        let go there too, and Oarlink restarts to look afresh."""
+        if (refused := self._need_login(request)) is not None:
+            return refused
+        body = await self._body(request)
+        role, key = body.get("role"), body.get("key")
+        if self.known is None or role not in HELD or not isinstance(key, str) or not key:
+            return self._json({"error": "say which device to forget"}, 400)
+        self.known.forget(role, key)
+        section, field_name = HELD[role]
+        part = getattr(self.settings, section)
+        if getattr(part, field_name).upper() != key.upper():
+            return self._json({"ok": True, "restarting": False})
+        return await self._hold(part, field_name, "")
 
     async def _sessions_list(self, _request: web.Request) -> web.Response:
         if self.sessions is None:

@@ -17,6 +17,7 @@ from bleak import BleakClient
 from bleak.backends.device import BLEDevice
 from bleak.backends.scanner import AdvertisementData
 
+from .. import known_devices
 from . import ble_backend
 from .scan import ScanHub
 
@@ -62,9 +63,14 @@ class BleLink:
         self.hub = hub
         self.matcher = matcher
         self.address = address.upper() if address else None
+        # After a connection the device is looked for again by its address, or by its name when the
+        # address changes over time (a phone or tablet passing a rower or heart rate on): such an
+        # address was never found again until Oarlink restarted (PiRowFlo ff73636, 21 Dec 2026)
+        self.pinned_name: str | None = None
         self.exclude = exclude  # addresses that are never this device (our own, the rower...)
         self.client: BleakClient | None = None
         self.device_name: str | None = None
+        self.address_type: str | None = None  # "public" or "random", when the stack says
         self._client_factory = client_factory
 
     @property
@@ -75,6 +81,8 @@ class BleLink:
         address = device.address.upper()
         if address in {a.upper() for a in self.exclude()}:
             return False
+        if self.pinned_name:
+            return (adv.local_name or device.name) == self.pinned_name and self.matcher(device, adv)
         if self.address:
             return address == self.address
         return self.matcher(device, adv)
@@ -111,6 +119,9 @@ class BleLink:
                 self.failures = 0
                 self.address = device.address.upper()
                 self.device_name = adv.local_name or device.name
+                self.address_type = known_devices.address_type(device)
+                rotating = known_devices.rotates(self.address, self.address_type)
+                self.pinned_name = self.device_name if rotating and self.device_name else None
                 rssi = getattr(adv, "rssi", None)
                 log.info(
                     "Connected to the %s %s [%s]%s",
