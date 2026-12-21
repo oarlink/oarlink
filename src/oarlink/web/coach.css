@@ -10,7 +10,7 @@ classes view, with Oarlink's wording, and a Settings button to Oarlink's setting
   --pad: clamp(8px, 1.6vmin, 18px);
   --big: clamp(40px, 13vmin, 150px);
   --mid: clamp(28px, 8vmin, 96px);
-  --label: clamp(12px, 2.2vmin, 18px);
+  --label: clamp(13px, 2.7vmin, 24px);  /* UX review U6 (21 Dec 2026): readable from the seat, about 22 px on a tablet */
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
@@ -27,8 +27,22 @@ button:active, a.btn:active { background: var(--faint); }
 header { display: flex; align-items: center; gap: 10px; font-size: var(--label); color: var(--dim); flex-wrap: nowrap;
          min-height: 2.6em; }
 header > button { flex: none; }
-#batteries { margin: 4px 0 0; padding: 6px 12px; border-radius: 6px; background: var(--amber); color: #000;
-  font-size: var(--label); font-weight: 600; }
+/* Alerts (UX review U4, 21 Dec 2026): one button in the header with a count, the list behind it.
+   Only what stops a session being kept (#problems, red) shows as a bar by itself. */
+#alertsBtn { flex: none; border-color: var(--amber); color: var(--amber); }
+#alertsBtn.bad { border-color: var(--red); color: var(--red); }
+#alertsBtn b { display: inline-block; min-width: 1.4em; margin-left: .3em; padding: 0 .3em; border-radius: 1em;
+  background: currentColor; text-align: center; }
+#alertsBtn b span { color: #000; }
+#alerts { position: fixed; z-index: 21; right: max(10px, env(safe-area-inset-right)); top: 3.4em; width: min(34em, 92vw);
+  max-height: 70vh; overflow: auto; background: var(--tile); border: 1px solid var(--faint); border-radius: 12px;
+  padding: 6px 12px; font-size: calc(var(--label) * 1.1); box-shadow: 0 6px 24px #000c; }
+#alerts[hidden] { display: none; }
+#alerts .a { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--faint); }
+#alerts .a:last-child { border-bottom: 0; }
+#alerts .a i { flex: none; width: 6px; border-radius: 3px; background: var(--amber); }
+#alerts .a.bad i { background: var(--red); }
+#alerts a { color: var(--fg); }
 #problems { margin: 4px 0 0; padding: 8px 12px; border-radius: 6px; background: var(--red); color: #fff;
   font-size: var(--label); font-weight: 600; }
 header .dot { width: .8em; height: .8em; border-radius: 50%; background: var(--faint); flex: none; }

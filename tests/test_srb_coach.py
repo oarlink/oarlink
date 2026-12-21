@@ -596,7 +596,9 @@ class EasyCueTest(unittest.TestCase):
     def test_last_sessions_stroke_from_the_start(self):
         r = Rower(ftp=185)
         r.coach = IntervalCoach(ftp=185, reference=lambda: saved_stroke())
-        r.row(40, 105)
+        r.row(1, 105)
+        self.assertTrue(r.state()["steady_curve"])  # the curve tile shows it in the warm-up (U5)
+        r.row(39, 105)
         self.assertIsNone(r.state()["cue"])  # still warming up
         self.assertEqual(r.state()["easy_reference"], "last session")
         r.row(10, 105)

@@ -118,6 +118,34 @@ function drawCurve(canvas, curve, steady, colour, gapHalf = "back", labels = tru
   g.clearRect(0, 0, w, h);
   plotCurve(g, 0, 0, w, h, curve, steady, colour, gapHalf, labels, 1, stall, grid);
 }
+// The curve tile before there is a curve (UX review U5, 21 Dec 2026: it stayed an empty box through the
+// warm-up): the Easy shape it will be held against, when there is one (last session's), and a line
+// saying what comes there.
+function drawWaiting(canvas, steady, rowing, waiting) {
+  const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const g = canvas.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const has = steady && steady.length;
+  if (has) {
+    g.save();
+    g.globalAlpha = 0.5;
+    plotCurve(g, 0, 0, w, h, [], steady, C.dim, "both", false, 1, null, false);
+    g.restore();
+  }
+  const noCurve = waiting && /force curve/i.test(waiting) && !/warming/i.test(waiting);
+  const text = noCurve ? "This rower sends no force curve"
+    : has ? (rowing ? "Your Easy stroke from last time: yours comes over it" : "Your Easy stroke from last time")
+    : rowing ? "Your stroke shows here after a few strokes" : "Your stroke shows here once you row";
+  g.fillStyle = C.dim;
+  g.font = `${Math.max(14, Math.min(26, h / 9))}px system-ui, sans-serif`;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(text, w / 2, has ? h - 22 : h / 2, w - 24);  // under the shape, which peaks mid-tile
+}
+
 // The live curves' force scale (the coach's force_scale: fixed for the row, from the last session's Easy
 // stroke, stepping up by thirds only for a stroke above it): faint lines at each third, no numbers.
 const forceScale = (st) => (st && st.coach && st.coach.force_scale) || { top: 1000, ceiling: 1000 };
@@ -399,7 +427,7 @@ function renderRowing(st) {
     const [text, cueColour] = drift ? [coach.drift, null]
       : CUES[coach.cue] || [coach.waiting || (coach.warming_up ? "warming up" : "learning your Easy stroke"), null];
     if (curve) drawCurve($("rCurve"), coach.stroke_curve, coach.steady_curve, cueColour || C.blue, "both", true, null, forceScale(st));
-    else { const g = $("rCurve").getContext("2d"); g.clearRect(0, 0, $("rCurve").width, $("rCurve").height); }
+    else drawWaiting($("rCurve"), coach.steady_curve, rowing, coach.waiting);
     curveHead("rNote", {}, coach.length_delta_cm !== null && coach.length_delta_cm !== undefined
       ? `length ${signed(coach.length_delta_cm, " cm")}` : "");
     cue.textContent = text;
@@ -733,8 +761,7 @@ async function poll() {
     const same = state && next.time === state.time;  // Oarlink hasn't changed it since the last look
     state = next;
     sessionButtons(state);
-    showProblems(state.problems);
-    showBatteries(state.batteries, state.rowing);
+    showAlerts(state.problems, state.batteries, state.rowing);
     stateAt = performance.now() / 1000 - (state.age_s || 0);  // when Oarlink made it, on this device's clock
     failures = 0;
     if (same && (state.age_s ?? 0) < 2) return;  // nothing new to draw (a stopped Oarlink still shows as stale)
@@ -2564,22 +2591,63 @@ function sessionButtons(st) {
 
 // Problems that stay until they are solved (a full SD card, a damaged settings file): a bar
 // under the header, not a note that fades.
-function showProblems(list) {
-  const el = $("problems"), text = (list || []).join(" ");
-  if (el.textContent !== text) el.textContent = text;
-  el.hidden = !text;
+// Alerts (UX review U4, 21 Dec 2026): what needs attention sits behind one button in the header, with
+// a count, instead of bars that push the numbers down. Only what stops the session being kept (it is
+// not being saved) also shows as a red bar by itself. Low batteries: before and after rowing every low
+// one; while rowing only the nearly empty ones. Sensors not heard for days are left out.
+const BLOCKING = /not being saved/i;
+let alertsKey = "";
+
+function showAlerts(problems, batteries, rowing) {
+  problems = problems || [];
+  const blocking = problems.filter((t) => BLOCKING.test(t));
+  const bar = $("problems"), barText = blocking.join(" ");
+  if (bar.textContent !== barText) bar.textContent = barText;
+  bar.hidden = !barText;
+  const items = problems.map((t) => ({ text: t, bad: BLOCKING.test(t) }));
+  for (const b of (batteries || []).filter((b) => !b.stale && (b.level === "critical" || (b.level === "low" && !rowing)))) {
+    items.push({
+      text: `${b.name} battery${b.percent != null ? ` ${b.percent}%` : ""}: ` +
+        (b.level === "critical" ? "nearly empty, replace or charge it." : "low, replace or charge it soon."),
+      bad: false,
+    });
+  }
+  const key = JSON.stringify(items);
+  if (key === alertsKey) return;
+  alertsKey = key;
+  const btn = $("alertsBtn");
+  btn.hidden = !items.length;
+  btn.classList.toggle("bad", items.some((a) => a.bad));
+  $("alertsN").innerHTML = `<span>${items.length}</span>`;
+  const list = $("alerts");
+  list.replaceChildren(...items.map((a) => {
+    const row = document.createElement("div");
+    row.className = a.bad ? "a bad" : "a";
+    const mark = document.createElement("i");
+    const text = document.createElement("span");
+    text.textContent = a.text;
+    row.append(mark, text);
+    return row;
+  }));
+  const more = document.createElement("p");
+  more.className = "hint";
+  more.innerHTML = '<a href="/devices">Devices</a> shows what Oarlink is connected to.';
+  list.append(more);
+  if (!items.length) closeAlerts();
 }
 
-// Low batteries (battery.py): before and after rowing every low one; while rowing only the nearly
-// empty ones, so the bar doesn't distract. Sensors not heard for days are left out.
-function showBatteries(list, rowing) {
-  const shown = (list || []).filter((b) => !b.stale && (b.level === "critical" || (b.level === "low" && !rowing)));
-  const text = shown.map((b) => `${b.name} battery${b.percent != null ? ` ${b.percent}%` : ""}: ` +
-    (b.level === "critical" ? "nearly empty, replace or charge it." : "low, replace or charge it soon.")).join(" ");
-  const el = $("batteries");
-  if (el.textContent !== text) el.textContent = text;
-  el.hidden = !text;
+function closeAlerts() {
+  $("alerts").hidden = true;
+  $("alertsBtn").setAttribute("aria-expanded", "false");
 }
+
+$("alertsBtn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  const open = $("alerts").hidden;
+  $("alerts").hidden = !open;
+  $("alertsBtn").setAttribute("aria-expanded", String(open));
+});
+document.addEventListener("click", (e) => { if (!e.target.closest("#alerts")) closeAlerts(); });
 
 let noteTimer = null;
 function note(text) {

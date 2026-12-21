@@ -1902,10 +1902,12 @@ class IntervalCoach:
             else list(self.stroke_log[-1][6])
             if self.stroke_log
             else [],
+            # last session's Easy shape shows from the start, so the curve tile isn't empty in the
+            # warm-up (UX review U5, 21 Dec 2026)
             "steady_curve": [
                 round(v) for v in (self.baseline["curve"] if self.baseline else mean_curve(self.steady))
             ]
-            if self.steady
+            if self.steady or (self.baseline and self.baseline.get("curve"))
             else [],
             "length_delta_cm": round(
                 statistics.fmean(s.stroke_length_cm for s in self.easy_window) - self.baseline["length_cm"]
