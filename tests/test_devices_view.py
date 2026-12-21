@@ -129,4 +129,4 @@ def test_a_rower_not_found_is_named_as_chosen_and_an_old_pod_reading_is_asleep()
     pod = {"name": "Seat pod", "percent": 71, "level": "ok", "stale": False, "time": 1_000.0}
     tiles = devices_view.build(st, s, [pod], ROWS, [])["devices"]
     assert tiles[0]["name"] == "SmartRow"
-    assert (tiles[2]["state"], tiles[2]["level"]) == ("Asleep: it wakes when the seat moves", "off")
+    assert (tiles[2]["state"], tiles[2]["level"]) == ("Oarlink connects it at your first stroke", "off")

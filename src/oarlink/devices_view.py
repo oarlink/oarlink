@@ -120,7 +120,8 @@ def seat_tile(
         return None
     seen = b is not None and now - float(b.get("time") or 0) < SEEN_S
     low = b is not None and b.get("level") in ("low", "critical")
-    state = "There" if seen else "Asleep: it wakes when the seat moves"
+    # the pod is always on; Oarlink connects it only while rowing, to spare its battery (seat_pod.py)
+    state = "Connected" if seen else "Oarlink connects it at your first stroke"
     return _tile(
         "Seat",
         "Seat pod",
