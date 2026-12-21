@@ -16,6 +16,16 @@ Range checked: `0a2dec3..origin/master` (75 commits including merges, 2026-12-13
 - `ff73636` Devices: tablets and phones are found by name, not by their changing (random) address. Oarlink file: `src/oarlink/sources/scan.py`. Proposal: investigate. [Not verified] Whether Oarlink stores saved devices by address only.
 - `2c93695`, `5a98b89` Trainings: jumps in the totals ignored, sessions under 30 s skipped, baseline from the rower's first real totals (not placeholder zeros). Oarlink file: `src/oarlink/session_views.py`, `fit.py`. Proposal: investigate. [Inference] Same class of problem (a first message with zero totals) could affect Oarlink's session start; [Not verified] whether it does.
 
+Review (maintainer, 21 Dec 2026):
+
+- `a88fa18` taken over in `3d554ef`: READY before the first stroke, IN USE while rowing, FINISHED after a reset or a two-minute pause.
+- `1f8e73c` taken over in `3d554ef`: Concept2 or WaterRower in file_id when the source name shows it.
+- `2c93695`, `5a98b89` not needed: Oarlink's sources report only the fields a rower sent (no placeholder zeros), the recording counts from the totals just before the first stroke, and a lasting jump is checked by `CounterTracker`.
+- `ff73636` not needed: Oarlink stores addresses only for the strap, the seat pod and the Kettler, which keep a fixed address; rowers are found by service or name.
+- `dc65cfa`, `a758733`, `5e9e7a5` not needed, as proposed.
+- qdomyos-zwift PR #6128 (DKN H2O AR TC174): parked until someone with this rower asks.
+- Bumble: PR #1058 was merged on 17 Dec 2026 but is not in a PyPI release yet (PyPI 0.0.236); PR #1061 is still open.
+
 ### SmartRowBridge (madooroy/SmartRowBridge, main)
 
 Range checked: `727622d..origin/main`. [Fact] No new commits.
