@@ -18,7 +18,9 @@ What to look for in new commits:
 - bug fixes in code Oarlink ported (NOTICE.md lists which files);
 - protocol changes: SmartRow, S4, FTMS, PM5 and CSAFE (Bluetooth and USB), ANT+, CPS/CSC;
 - new rowers, apps or watches that work, or stopped working;
-- coach changes in SmartRowBridge (`coach.py`, `rhythm.py`, `phases.py`, `seat.py`, `intervals.py`);
+- coach changes in SmartRowBridge (`coach.py`, `rhythm.py`, `phases.py`, `seat.py`, `intervals.py`), and its
+  Peloton tools, which Oarlink ported (`tools/peloton_auth.py`, `tools/peloton_plans.py`,
+  `tools/peloton_calendar.py`, the Classes view in `web/index.html`), including changes to Peloton's API;
 - Open Rowing Monitor's physics of the flywheel, which Oarlink ported (`app/engine/Flywheel.js`,
   `Rower.js`, `RowingStatistics.js`, `app/engine/utils/`, `config/rowerProfiles.js`, `recordings/`), and
   its PM5 interface (`app/peripherals/ble/pm5/`); on the development branch also whether Oarlink's pull
