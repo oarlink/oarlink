@@ -345,3 +345,17 @@ def test_fit_names_the_real_rower_maker():
     assert m("SmartRow") == m("WaterRower S4") == fit.MANUFACTURER_WATERROWER
     assert m("Concept2 PM5") == m("Concept2 PM (USB)") == m("flywheel sensor (Concept2_RowErg)") == 40
     assert m("FTMS rower") == m("Domyos") == m("") == fit.MANUFACTURER_DEVELOPMENT
+
+
+def test_only_a_session_id_becomes_a_path(tmp_path):
+    """CodeQL (21 Dec 2026): a session id from the web page never leaves the sessions folder."""
+    import pytest
+
+    from oarlink.claude_report import report_path
+
+    assert recording.session_path(tmp_path, "2026-12-21T090000").parent == tmp_path
+    for bad in ("../etc/passwd", "2026-12-21T090000\n", "2026-12-21T090000/../../x"):
+        with pytest.raises(ValueError):
+            recording.session_path(tmp_path, bad)
+        with pytest.raises(ValueError):
+            report_path(tmp_path, bad)

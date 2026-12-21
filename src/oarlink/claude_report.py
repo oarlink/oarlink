@@ -219,7 +219,7 @@ INTERVAL_DROP = ("curve", "window_curve", "stroke_curves")
 
 
 def report_path(directory: Path, session_id: str) -> Path:
-    return directory / f"{session_id}.claude.json"
+    return recording.session_path(directory, session_id).with_name(f"{session_id}.claude.json")
 
 
 def read_report(directory: Path, session_id: str) -> dict[str, Any] | None:

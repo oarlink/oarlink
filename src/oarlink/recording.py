@@ -137,7 +137,9 @@ def why_not_saved(exc: OSError) -> str:
 
 
 def session_path(directory: Path, session_id: str) -> Path:
-    if not ID_PATTERN.match(session_id):
+    # fullmatch: match's $ also lets a trailing newline through (CodeQL, 21 Dec 2026). A session id
+    # from the web page only ever becomes a path in the sessions folder.
+    if not ID_PATTERN.fullmatch(session_id):
         raise ValueError(f"not a session id: {session_id!r}")
     return directory / f"{session_id}.json"
 
