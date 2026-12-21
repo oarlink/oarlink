@@ -22,6 +22,16 @@ HEART_RATE_FROM = {
     "rower": "the rower",
 }
 OTHER_BATTERIES = ("Seat pod", "Temperature sensor")
+SEEN_S = 300.0  # a battery read this recently: the device is there now
+KIND_NAMES = {
+    "auto": "Rower",
+    "smartrow": "SmartRow",
+    "s4": "WaterRower S4",
+    "pm5": "Concept2 PM5",
+    "pm_usb": "Concept2 on USB",
+    "ftms": "Bluetooth rower",
+    "flywheel": "Flywheel sensor",
+}
 
 
 def _battery(batteries: list[dict[str, Any]], name: str) -> dict[str, Any] | None:
@@ -51,8 +61,8 @@ def rower_tile(status: dict[str, Any], s: Settings, radio_label: str | None) -> 
     source = status.get("source") or {}
     m = status.get("metrics") or {}
     connected = bool(source.get("connected"))
-    name = source.get("name") or "Rower"
     kind = s.source.kind
+    name = (source.get("name") if connected else None) or KIND_NAMES.get(kind, kind.capitalize())
     curve = bool(m.get("force_curve_n")) or kind in CURVE_KINDS
     facts = [
         radio_label,
@@ -96,7 +106,9 @@ def heart_rate_tile(status: dict[str, Any], s: Settings, batteries: list[dict[st
     )
 
 
-def seat_tile(s: Settings, batteries: list[dict[str, Any]], radio_label: str | None) -> dict[str, Any] | None:
+def seat_tile(
+    s: Settings, batteries: list[dict[str, Any]], radio_label: str | None, now: float
+) -> dict[str, Any] | None:
     """The seat sensor: a Quiske pod or a TF-Luna lidar. With "auto", only once a pod was seen."""
     sensor = s.coach.seat_sensor
     if not s.coach.enabled or sensor == "off":
@@ -106,14 +118,14 @@ def seat_tile(s: Settings, batteries: list[dict[str, Any]], radio_label: str | N
     b = _battery(batteries, "Seat pod")
     if sensor == "auto" and b is None:
         return None
-    seen = b is not None and not b.get("stale")
+    seen = b is not None and now - float(b.get("time") or 0) < SEEN_S
     low = b is not None and b.get("level") in ("low", "critical")
-    state = "Seen" if seen else "Not seen yet: move the seat to wake it"
+    state = "There" if seen else "Asleep: it wakes when the seat moves"
     return _tile(
         "Seat",
         "Seat pod",
         state,
-        "warn" if low or not seen else "ok",
+        "warn" if low else "ok" if seen else "off",
         [_battery_fact(b), radio_label],
         ("Change", "/settings#coach"),
     )
@@ -212,7 +224,7 @@ def build(
             rower_radio if s.source.kind != "auto" or (status.get("source") or {}).get("connected") else None,
         ),
         heart_rate_tile(status, s, batteries),
-        seat_tile(s, batteries, radio_of("Seat pod")),
+        seat_tile(s, batteries, radio_of("Seat pod"), float(status.get("time") or 0)),
         room_tile(status, s, batteries),
     ]
     return {

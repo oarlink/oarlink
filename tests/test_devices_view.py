@@ -120,3 +120,13 @@ def test_only_the_apps_count_as_no_place():
     ]
     r = devices_view.radios(rows)
     assert (r["missing"], r["no_radio"]) == (["PM5"], ["Rower"])
+
+
+def test_a_rower_not_found_is_named_as_chosen_and_an_old_pod_reading_is_asleep():
+    s = Settings()
+    s.source.kind, s.coach.seat_sensor = "smartrow", "pod"
+    st = status(source={"name": "looking for a rower", "connected": False}, time=10_000.0)
+    pod = {"name": "Seat pod", "percent": 71, "level": "ok", "stale": False, "time": 1_000.0}
+    tiles = devices_view.build(st, s, [pod], ROWS, [])["devices"]
+    assert tiles[0]["name"] == "SmartRow"
+    assert (tiles[2]["state"], tiles[2]["level"]) == ("Asleep: it wakes when the seat moves", "off")
