@@ -20,6 +20,7 @@ first (one SmartRow app), then the FTMS rower, then the PM5.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 from collections.abc import Callable
 from typing import Any, Protocol
@@ -42,6 +43,7 @@ from . import gatt_views
 log = logging.getLogger(__name__)
 
 ADVERTISING_INTERVAL_MS = 100  # Bumble's default (1 s) makes phones slow to find it
+POWER_ON_S = 15.0  # a radio that hasn't answered its reset by then won't (21 Dec 2026)
 MAX_CONNECTIONS = 3  # the UB500 holds about three (SmartRowBridge, 4 Dec 2026)
 
 
@@ -142,7 +144,19 @@ class BleOutput:
         # address each device advertises with (random static) is its identity.
         self.device.pairing_config_factory = _pairing_config
         self.device.on("connection", self._on_connection)
-        await self.device.power_on()
+        try:
+            # 21 Dec 2026: the Pi's built-in radio (on its UART) gave no answer to the reset that
+            # starts it, and Bumble waits for that without end: the radio and all of Oarlink hung
+            # for 10 minutes, until someone stopped it. Now it fails, and the page says so.
+            await asyncio.wait_for(self.device.power_on(), POWER_ON_S)
+        except TimeoutError:
+            if self._transport is not None:
+                with contextlib.suppress(Exception):
+                    await self._transport.close()
+            raise RuntimeError(
+                f"the radio {self.transport_spec or ''} did not answer when switched on; "
+                "restart the Pi if this stays"
+            ) from None
         can = bool(self.device.supports_le_extended_advertising)
         self.sets = can if self.use_sets is None else self.use_sets and can
         if self.sets:

@@ -187,3 +187,24 @@ def test_the_rower_and_seat_pod_in_use_are_remembered(tmp_path, monkeypatch):
         asyncio.run(runtime.remember_devices(known, source, lambda: coach))
     assert [e["name"] for e in known.entries("rower")] == ["SmartRow 1234"]
     assert [e["name"] for e in known.entries("seat_pod")] == ["QUISKE"]
+
+
+def test_a_radio_that_does_not_answer_its_reset_fails_instead_of_hanging(monkeypatch):
+    """21 Dec 2026: the Pi's built-in radio gave no answer to the HCI reset, and Oarlink waited for
+    it without end. Now starting fails after POWER_ON_S, so the rest runs and the page says so."""
+    import pytest
+
+    from oarlink.outputs import ble
+    from oarlink.outputs.ftms_ble import FtmsPersona
+
+    class Silent:  # a controller that takes every command and never answers
+        def set_packet_sink(self, sink):
+            self.sink = sink
+
+        def on_packet(self, packet):
+            pass
+
+    monkeypatch.setattr(ble, "POWER_ON_S", 0.2)
+    out = BleOutput([FtmsPersona()], hci_source=Silent(), hci_sink=Silent())
+    with pytest.raises(RuntimeError, match="did not answer"):
+        asyncio.run(out.start())
