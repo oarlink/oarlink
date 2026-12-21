@@ -2,6 +2,44 @@
 
 Weekly list of new upstream commits and what they mean for Oarlink. Nothing here is taken over automatically; the maintainer moves the commits in UPSTREAM.md after review.
 
+## 2026-12-21
+
+Summary: 75 new commits in PiRowFlo master, 16 in qdomyos-zwift (paths of interest), none in SmartRowBridge and Open Rowing Monitor; 5 are relevant for Oarlink. No library has a newer release than the pinned one.
+
+### PiRowFlo (inonoob/pirowflo, master)
+
+Range checked: `0a2dec3..origin/master` (75 commits including merges, 2026-12-13 to 2026-12-21). [Fact] Most are web page work (Trainings, Maintenance, athlete settings, zone bars, buttons), README and install scripts; Oarlink ports only `src/adapters/ftms/rowerdata.py` and the ANT+ files from this project. The relevant commits:
+
+- `a88fa18` ANT+ FE state: READY (2) before the first stroke, IN_USE (3) while rowing, FINISHED (4) after the session is saved; before it sent IN_USE from the start, so a display could not see the change to IN_USE. Oarlink file: `src/oarlink/protocols/antplus.py` (line 33 `PAGE16_CAPABILITIES_STATE = 0x34`, fixed IN USE). Proposal: investigate. [Fact] Oarlink sends the FE state IN USE only. [Not verified] Whether Oarlink also sends FINISHED, and how watches react to READY (PiRowFlo's README reports a Forerunner 970 test result in `791ec5d`).
+- `1f8e73c` FIT file: manufacturer of the real rower in `file_id` (WaterRower 118, Concept2 40, else Development 255), from the rower type or the Bluetooth name. Oarlink file: `src/oarlink/fit.py` (line 409 uses `MANUFACTURER_DEVELOPMENT`). Proposal: investigate. [Fact] Oarlink always writes Development. [Speculation] Garmin Connect might show a nicer source for a known rower; whether it matters for a third-party FIT writer is not known.
+- `dc65cfa`, `a758733`, `5e9e7a5` Bluetooth adapter: switch it on before searching and retry a failed search; lift an rfkill soft block; with two USB dongles, one for the apps and one for the rower. Oarlink files: `src/oarlink/sources/ble_backend.py`, `ble_link.py` (Bumble on its own dongle). Proposal: not needed. [Inference] Oarlink drives the dongle through Bumble, not BlueZ, so the BlueZ and rfkill fixes do not apply. [Not verified] That the two-dongle split has no counterpart Oarlink needs.
+- `ff73636` Devices: tablets and phones are found by name, not by their changing (random) address. Oarlink file: `src/oarlink/sources/scan.py`. Proposal: investigate. [Not verified] Whether Oarlink stores saved devices by address only.
+- `2c93695`, `5a98b89` Trainings: jumps in the totals ignored, sessions under 30 s skipped, baseline from the rower's first real totals (not placeholder zeros). Oarlink file: `src/oarlink/session_views.py`, `fit.py`. Proposal: investigate. [Inference] Same class of problem (a first message with zero totals) could affect Oarlink's session start; [Not verified] whether it does.
+
+### SmartRowBridge (madooroy/SmartRowBridge, main)
+
+Range checked: `727622d..origin/main`. [Fact] No new commits.
+
+### Open Rowing Monitor, main
+
+Range checked: `502d077..origin/main`. [Fact] No new commits.
+
+### Open Rowing Monitor, development (0.9.8-In-Development)
+
+Range checked: `c670e08..origin/0.9.8-In-Development`. [Fact] No new commits. [Fact] The branch head is still `c670e08` (Retile mode ts #237), so Oarlink's pull requests #268, #269 and #270 were not taken in (a log search of the branch for those numbers also finds nothing). [Not verified] Their state on GitHub (open, closed, or merged into another branch).
+
+### qdomyos-zwift (cagnulein/qdomyos-zwift, master)
+
+Range checked: `1c7c3bf..origin/master`, limited to the paths in UPSTREAM.md (16 commits, 2026-11-15 to 2026-12-21). Twelve of them are the T.Zone (target zone) hold on bikes and are not about rowers. The relevant ones:
+
+- `be2714c`, `41762a4`, `0f89470`, `04d9d26`, merged in `47bdddc` (PR #6128): opt-in DKN H2O AR TC174 rower profile in `trxappgateusbrower` (new setting `dkn_h2o_ar_tc174`; `bluetooth.cpp` picks the rower driver for a "TC174" name when the setting is on, no FTMS service 0x1826 is present and the FTMS bike and rower settings are at default). Read-only: it answers the handshake, reads pace, cadence, distance and heart rate, estimates watts from pace and stroke totals from cadence and distance; ISSC service characteristics are checked before any write; tests in `tst/Devices/TestTrxAppGateUsRowerParser.cpp`. Oarlink file: `src/oarlink/rowers/iconsole.py` (ported from the same driver; no mention of DKN TC174, `profiles.py` has a `DKN_R320` flywheel profile only). Proposal: investigate. [Fact] Oarlink has no TC174 handling. [Inference] A DKN H2O AR rower named "TC174" would not be recognised by Oarlink, and it would clash with legacy "TC" bikes, which is why upstream gates it behind a setting. [Not verified] Whether Oarlink's name list takes a "TC" name as a bike, and whether anyone with this rower uses Oarlink.
+- `bluetooth.cpp` otherwise only the above; no change to the other rower names. [Fact] No commit touched the other rower drivers, `echelonunlock.*` or `kettlerclassicprotocol.*`.
+
+### Libraries
+
+- Bumble: [Fact] PyPI newest 0.0.236, the pinned version; no newer release. [Not verified] State of pull requests #1058 and #1061: the GitHub API and web page were not reachable from this environment (access to google/bumble denied). Without a release it does not change the pin anyway.
+- openant: [Fact] PyPI newest 1.3.4, the pinned version; nothing to drop.
+
 ## 2026-12-14
 
 Summary: 95 new commits in total (91 in PiRowFlo master, 4 in SmartRowBridge); 6 are relevant for Oarlink. The maintainer's own PiRowFlo branch and Open Rowing Monitor have nothing new.
