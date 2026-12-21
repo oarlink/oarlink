@@ -172,3 +172,39 @@ def test_page_status_carries_an_apps_targets():
     }
     assert page_status(s, None, now=WALL)["app_targets"] == ["FTMS rower: distance 2000 m: 1500 m to go"]
     assert page_status(status({"state": "rowing"}), None, now=WALL)["app_targets"] == []
+
+
+def test_progress_has_the_time_per_zone_each_week(tmp_path):
+    """Open point 10 (21 Dec 2026): from the saved strokes, with the session's zones."""
+    import time as _time
+
+    from oarlink import recording
+    from oarlink.session_views import SessionViews
+
+    sid = "2026-12-21T090000"
+    rows = [[i * 3.0, i * 10, i, 20, 130 if i < 100 else 230, 125, 140, 125] for i in range(200)]
+    bands = [
+        ["Recovery", None, 104],
+        ["Easy", 104, 159],
+        ["Moderate", 159, 212],
+        ["Challenging", 212, 268],
+        ["Max", 268, None],
+    ]
+    recording.write_json(
+        recording.session_path(tmp_path, sid),
+        {
+            "version": 2,
+            "id": sid,
+            "source": "SmartRow",
+            "started_at": _time.time() - 3600,
+            "ended_at": _time.time() - 3000,
+            "complete": True,
+            "columns": recording.COLUMNS,
+            "rows": rows,
+            "totals": {"distance_m": 2000, "strokes": 200},
+            "coach": {"strokes": 200, "rowing_s": 600, "power_bands": bands, "intervals": [], "findings": []},
+        },
+    )
+    weeks = SessionViews(tmp_path).progress(weeks=2)["by_week"]
+    zones = next(w for w in weeks if w["sessions"])["power_zones_s"]
+    assert zones == {"Easy": 300, "Challenging": 297}  # 100 strokes of 3 s each, the last has no next

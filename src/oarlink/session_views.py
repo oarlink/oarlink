@@ -188,7 +188,14 @@ class SessionViews:
                 continue
             record = self.session(entry["id"])
             if record is not None and record.get("rowing_s", 0) >= 300:
-                points.append(session_point(record))
+                point = session_point(record)
+                # the strokes are in the saved record, the zones in its view (21 Dec 2026: the view
+                # alone gave no time per zone on the Pi)
+                raw = self.record(entry["id"]) or {}
+                point["zones"] = zone_seconds(
+                    {**raw, "power_bands": record.get("power_bands"), "hr_zones": record.get("hr_zones")}
+                )
+                points.append(point)
         rowed = points
         points = [p for p in points if not p.get("drill")]  # drills count as rowing done, not in the trends
         by_week: dict[str, dict[str, Any]] = {}
@@ -335,7 +342,6 @@ def session_point(record: dict[str, Any]) -> dict[str, Any]:
     recovery = _mean(recoveries)
     return {
         "id": record.get("id"),
-        "zones": zone_seconds(record),
         "drill": bool(record.get("drill")),
         "started_at": record.get("started_at"),
         "rowing_s": record.get("rowing_s", 0),
