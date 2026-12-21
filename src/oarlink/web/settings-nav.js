@@ -6,9 +6,22 @@
 "use strict";
 
 (() => {
-  // the live numbers last but one, before Oarlink and the Pi: they are for looking things up
-  const LAST = { details: 1, "pi-actions": 2 };
-  const sections = [...document.querySelectorAll("[data-section]")].sort((a, b) => (LAST[a.id] || 0) - (LAST[b.id] || 0));
+  // Six groups, by what you come to do (21 Dec 2026, David: 15 sections made a long list, several
+  // with a setting or two). Each group shows its parts one under the other, each with its heading.
+  const GROUPS = [
+    ["rower", "Rower", ["rower"]],
+    ["apps", "Apps and watches", ["apps", "radios"]],
+    ["heart-rate", "Heart rate and room", ["heart-rate"]],
+    ["coach", "Coach", ["coach", "sensors", "claude"]],
+    ["uploads", "Sessions and services", ["uploads", "home-assistant", "peloton-part", "ai"]],
+    ["pi-actions", "Oarlink and the Pi", ["pi-actions", "advanced", "details"]],
+  ];
+  const parts = [...document.querySelectorAll("[data-section]")];
+  for (const p of parts) {  // a part not placed above gets a group of its own, at the end
+    if (!GROUPS.some(([, , ids]) => ids.includes(p.id))) GROUPS.push([p.id, p.dataset.section, [p.id]]);
+  }
+  const groupOf = (id) => (GROUPS.find(([gid, , ids]) => gid === id || ids.includes(id)) || [])[0];
+  const sections = GROUPS.map(([id, name]) => ({ id, dataset: { section: name } }));  // the nav's entries
   const nav = document.createElement("nav");
   nav.id = "side";
   nav.setAttribute("aria-label", "Settings sections");
@@ -23,7 +36,7 @@
   panes.append($("settings"), $("pi-actions"), $("details"));
   document.body.classList.add("two-columns");
 
-  let current = sessionStorage.getItem("settings-section") || "rower";
+  let current = groupOf(sessionStorage.getItem("settings-section") || "rower") || "rower";
   // A phone or a tablet upright (21 Dec 2026): the list of sections first, then one section with a
   // way back, instead of the list above the form and the chosen section a scroll away
   const narrow = window.matchMedia("(max-width: 900px)");
@@ -39,7 +52,7 @@
   const picked = (id) => { const el = $(id); return el && el.selectedOptions[0] ? el.selectedOptions[0].textContent : ""; };
 
   // The short state beside each section's name
-  const STATE = {
+  const PART_STATE = {
     rower: () => (val("source-kind") === "auto" ? "Find it myself" : picked("rower-model") || picked("rower-type")),
     apps: () => {
       const n = ["ftms", "pm5", "heart_rate_sensor", "ant", "smartrow_copy", "seat_pod_copy"].filter(on).length
@@ -53,15 +66,19 @@
       [picked("coach-seat-kind").split(" (")[0].replace("A lidar (TF-Luna), found by itself", "Lidar"), on("witmotion-on") && "WitMotion"]
         .filter(Boolean).join(", "),
     uploads: () => [on("intervals") && "intervals.icu", on("strava") && "Strava"].filter(Boolean).join(", ") || (on("save-sessions") ? "saved" : "off"),
-    claude: () => (on("claude-on") ? "on" : "off"),
-    "home-assistant": () => (on("mqtt") ? "on" : "off"),
-    "peloton-part": () => (on("peloton") ? "on" : "off"),
-    ai: () => (on("mcp-on") ? "on" : "off"),
-    appearance: () => window.oarlinkTheme.LABELS[window.oarlinkTheme.choice()],
+    claude: () => "",
+    "home-assistant": () => "",
+    "peloton-part": () => "",
+    ai: () => "",
     advanced: () => "",
     "pi-actions": () => "",
     details: () => "",
   };
+  // A group's state: the first part with something to say; a warning from any part first
+  const STATE = Object.fromEntries(GROUPS.map(([gid, , ids]) => [gid, () => {
+    const said = ids.map((id) => (PART_STATE[id] || (() => ""))()).filter(Boolean);
+    return said.find((t) => t === "no place left") || said[0] || "";
+  }]));
 
   // The links are made once and then only updated: the status, read every second, redraws this,
   // and a link replaced between finger down and up loses the tap (21 Dec 2026)
@@ -95,13 +112,12 @@
     if (!loggedIn) return;
     if (!sections.some((s) => s.id === current)) current = "rower";
     const list = narrow.matches && listOpen;
-    for (const s of sections) s.hidden = list || s.id !== current;
+    for (const p of parts) p.hidden = list || groupOf(p.id) !== current;
     $("settings").hidden = false;  // the form holds most sections, and the save bar
-    $("pi-actions").hidden = list || current !== "pi-actions";
-    $("details").hidden = list || current !== "details";
     nav.hidden = narrow.matches && !listOpen;
     back.hidden = !narrow.matches || listOpen;
     drawNav();
+    if (!list) scrollToPart();
   }
 
   nav.addEventListener("click", (e) => {
@@ -117,12 +133,17 @@
   });
 
   // A link such as /settings#coach (the Devices page) opens that section
+  // A part's own id (#sensors) opens its group and scrolls to it
+  let scrollTo = null;
   const fromHash = () => {
-    const id = location.hash.slice(1);
-    if (sections.some((s) => s.id === id)) { current = id; listOpen = false; }
+    const id = location.hash.slice(1), group = groupOf(id);
+    if (group) { current = group; listOpen = false; scrollTo = id !== group ? id : null; }
   };
   fromHash();
   window.addEventListener("hashchange", () => { fromHash(); apply(); });
+  const scrollToPart = () => {
+    if (scrollTo && $(scrollTo)) { $(scrollTo).scrollIntoView({ block: "start" }); scrollTo = null; }
+  };
   back.addEventListener("click", () => {
     listOpen = true;
     history.replaceState(null, "", location.pathname);
@@ -140,15 +161,6 @@
       return result;
     };
   };
-
-  // ---------------------------------------------------------------- the theme, on this device
-  const themeRadios = [...document.querySelectorAll('input[name="theme"]')];
-  const showTheme = () => { for (const r of themeRadios) r.checked = r.value === window.oarlinkTheme.choice(); drawNav(); };
-  for (const r of themeRadios) {
-    r.addEventListener("change", (e) => { e.stopPropagation(); window.oarlinkTheme.set(r.value); showTheme(); });
-  }
-  window.addEventListener("storage", showTheme);
-  showTheme();
 
   // ---------------------------------------------------------------- changes and Undo
   let baseline = null;

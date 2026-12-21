@@ -120,7 +120,7 @@ def seat_tile(
     if not s.coach.enabled or sensor == "off":
         return None
     if sensor.startswith("/dev/"):
-        return _tile("Seat", "Lidar", "On", "ok", [f"TF-Luna on {sensor}"], ("Change", "/settings#coach"))
+        return _tile("Seat", "Lidar", "On", "ok", [f"TF-Luna on {sensor}"], ("Change", "/settings#sensors"))
     b = _battery(batteries, "Seat pod")
     if sensor == "auto" and b is None:
         return None
@@ -134,7 +134,7 @@ def seat_tile(
         state,
         "warn" if low else "ok" if seen else "off",
         [_battery_fact(b), radio_label],
-        ("Change", "/settings#coach"),
+        ("Change", "/settings#sensors"),
     )
 
 
