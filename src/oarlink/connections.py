@@ -21,6 +21,8 @@ log = logging.getLogger(__name__)
 
 INTERVALS_FILE = "intervals.json"
 STRAVA_FILE = "strava.json"
+MQTT_FILE = "mqtt.json"  # the broker's password (also: python -m oarlink --setup-mqtt)
+PELOTON_FILE = "peloton-auth.json"  # peloton.auth.AUTH_NAME (also: python -m oarlink --setup-peloton)
 PENDING_S = 900.0  # a Strava authorisation must come back within this
 
 
@@ -36,7 +38,11 @@ def linked(directory: Path) -> dict[str, Any]:
     intervals = read_secret(directory / INTERVALS_FILE) or {}
     strava = read_secret(directory / STRAVA_FILE) or {}
     claude = read_secret(directory / KEY_FILE) or {}
+    mqtt = read_secret(directory / MQTT_FILE) or {}
+    peloton = read_secret(directory / PELOTON_FILE) or {}
     return {
+        "mqtt": {"linked": bool(mqtt.get("password"))},
+        "peloton": {"linked": bool(peloton.get("refresh_token")), "name": peloton.get("name")},
         "intervals": {"linked": bool(intervals.get("api_key")), "name": intervals.get("name")},
         "strava": {"linked": bool(strava.get("refresh_token")), "name": strava.get("name")},
         "claude": {"linked": bool(claude.get("api_key"))},
@@ -46,7 +52,8 @@ def linked(directory: Path) -> dict[str, Any]:
 def forget(directory: Path, service: str) -> None:
     from .claude_report import KEY_FILE
 
-    name = {"intervals": INTERVALS_FILE, "strava": STRAVA_FILE, "claude": KEY_FILE}.get(service)
+    name = {"intervals": INTERVALS_FILE, "strava": STRAVA_FILE, "claude": KEY_FILE, "mqtt": MQTT_FILE,
+            "peloton": PELOTON_FILE}.get(service)  # fmt: skip
     if name is None:
         raise LinkError(f"unknown service {service!r}")
     (directory / name).unlink(missing_ok=True)
@@ -74,6 +81,42 @@ async def link_intervals(directory: Path, api_key: str) -> str:
         trial.unlink(missing_ok=True)
     save_secret(path, {"api_key": api_key, "since": time.time(), "name": name})
     log.info("Linked to intervals.icu as %s (web page)", name)
+    return name
+
+
+def save_mqtt_password(directory: Path, password: str) -> None:
+    """The MQTT broker's password, beside the settings (the broker itself is checked at the restart)."""
+    from .uploads import save_secret
+
+    if not password:
+        raise LinkError("a password, please; a broker without one needs nothing here")
+    save_secret(directory / MQTT_FILE, {"password": password})
+    log.info("MQTT password saved (web page)")
+
+
+async def link_peloton(directory: Path, pasted: str) -> str:
+    """Check the pasted Peloton sign-in with Peloton and save it; returns the user name."""
+    import asyncio
+
+    from .peloton import auth
+
+    if not pasted.strip():
+        raise LinkError("the two values from Peloton's website, please (the steps are above)")
+
+    def check() -> str:
+        path = directory / PELOTON_FILE
+        name = auth.username(auth.set_up(path, pasted))
+        data = auth.load(path) or {}
+        auth.save(path, {**data, "name": name})
+        return name
+
+    try:
+        name = await asyncio.to_thread(check)
+    except ValueError as exc:
+        raise LinkError(str(exc)) from None
+    except Exception as exc:
+        raise LinkError(f"could not check it with Peloton ({_short(exc)})") from None
+    log.info("Signed in to Peloton as %s (web page)", name)
     return name
 
 

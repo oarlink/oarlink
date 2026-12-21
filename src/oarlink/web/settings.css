@@ -237,3 +237,4 @@ label:has(> input[type=checkbox]) > input, label:has(> input[type=radio]) > inpu
 .linkform[hidden] { display: none; }
 fieldset.question { border: 0; padding: 0; margin: .6rem 0; }
 fieldset.question legend { font-weight: 600; padding: 0; margin-bottom: .2rem; }
+.steps-list { padding-left: 1.2rem; } .steps-list li { margin: .3rem 0; } #peloton-line { width: 100%; font: .85rem ui-monospace, monospace; }

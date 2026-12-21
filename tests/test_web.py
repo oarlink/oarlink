@@ -503,3 +503,24 @@ def test_the_next_workout_is_put_ready(tmp_path):
     run(scenario, tmp_path, sessions_dir=sessions, tweak=tweak)
     w = workout.read_fit(str(workouts / f"next-{sid}.fit"))
     assert w.name == "Easy 30" and (w.steps[0].low_w, w.steps[0].high_w) == (104, 159)
+
+
+def test_mqtt_and_peloton_are_set_up_on_the_page(tmp_path):
+    """21 Dec 2026: no terminal needed for the MQTT password or the Peloton sign-in."""
+
+    async def scenario(client, origin):
+        h = {"Origin": origin}
+        assert (await client.post("/api/link/mqtt", json={"password": "x"}, headers=h)).status == 401
+        assert (await client.post("/api/login", json={"pin": PIN}, headers=h)).status == 200
+        links = await (await client.get("/api/links")).json()
+        assert links["mqtt"] == {"linked": False} and not links["peloton"]["linked"]
+        assert (await client.post("/api/link/mqtt", json={"password": ""}, headers=h)).status == 400
+        assert (await client.post("/api/link/mqtt", json={"password": "secret"}, headers=h)).status == 200
+        assert (await (await client.get("/api/links")).json())["mqtt"]["linked"]
+        assert "secret" not in await (await client.get("/api/settings")).text()
+        r = await client.post("/api/link/peloton", json={"pasted": "only-one-value"}, headers=h)
+        assert r.status == 400 and "two values" in (await r.json())["error"]
+        assert (await client.post("/api/link/forget", json={"service": "mqtt"}, headers=h)).status == 200
+        assert not (await (await client.get("/api/links")).json())["mqtt"]["linked"]
+
+    run(scenario, tmp_path)

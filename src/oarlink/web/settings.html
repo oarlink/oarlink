@@ -295,14 +295,37 @@ and what to do when the PIN is gone. -->
       <label class="field"><span class="name">Port</span>
         <span class="unit-input"><input type="number" id="mqtt-port" min="1" max="65535" inputmode="numeric"></span></label>
       <label><input type="checkbox" id="mqtt-tls"> With TLS</label>
-      <label>User name (password: oarlink --setup-mqtt) <input type="text" id="mqtt-username"></label>
+      <label>User name <input type="text" id="mqtt-username" autocomplete="off"></label>
+      <p class="link-state">Password: <span id="ln-mqtt">–</span> <button type="button" class="forget" data-service="mqtt" hidden>Remove</button></p>
+      <div class="linkform" id="lf-mqtt">
+        <label>Password <input type="password" id="k-mqtt" autocomplete="new-password"></label>
+        <button type="button" id="b-mqtt">Save the password</button>
+        <p class="hint">Kept on the Pi, readable by Oarlink only. Leave it out if the broker needs none.</p>
+      </div>
       <label>Topic <input type="text" id="mqtt-topic"></label>
     </div>
   </fieldset>
 
   <fieldset id="peloton-part" data-section="Peloton">
     <legend>Peloton</legend>
-    <label><input type="checkbox" id="peloton"> Peloton's row classes on the coach page (sign in first: oarlink --setup-peloton)</label>
+    <label><input type="checkbox" id="peloton"> Peloton's row classes on the coach page</label>
+    <div data-show="peloton" class="service-body">
+      <p class="link-state"><span id="ln-peloton">–</span> <button type="button" class="forget" data-service="peloton" hidden>Sign out here</button></p>
+      <div class="linkform" id="lf-peloton">
+        <p class="hint">Peloton has no way to link an app, so Oarlink keeps your own sign-in, from Peloton's website. On a computer:</p>
+        <ol class="hint steps-list">
+          <li>Open a <b>private</b> browser window and sign in at members.onepeloton.com.</li>
+          <li>Press F12, open the <b>Console</b>, paste this line and press Enter (Chrome may ask you to type "allow pasting" first). It copies two values.
+            <textarea id="peloton-line" rows="3" readonly aria-label="The line for the console">copy(Object.entries(localStorage).filter(([k]) => k.startsWith("@@auth0spajs@@") &amp;&amp; k.includes("api.onepeloton")).map(([k, v]) => { const b = JSON.parse(v).body; return b.client_id + " " + b.refresh_token; })[0])</textarea>
+            <button type="button" id="peloton-copy">Copy the line</button></li>
+          <li>Paste the two values here and press Sign in.</li>
+          <li>Close the private window <b>without signing out</b>: signing out ends this sign-in too.</li>
+        </ol>
+        <label>The two values <input type="password" id="k-peloton" autocomplete="off"></label>
+        <button type="button" id="b-peloton">Sign in</button>
+        <p class="hint">Peloton's unofficial API: it can change. The sign-in is kept on the Pi, readable by Oarlink only.</p>
+      </div>
+    </div>
     <div data-show="peloton">
       <label><input type="checkbox" id="peloton-calendar"> Their skylines on planned rows in the intervals.icu calendar</label>
     </div>

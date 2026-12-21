@@ -354,6 +354,8 @@ class WebServer:
         app.router.add_post("/api/link/strava", self._link_strava)
         app.router.add_post("/api/link/strava/pasted", self._link_strava_pasted)
         app.router.add_post("/api/link/forget", self._link_forget)
+        app.router.add_post("/api/link/mqtt", self._link_mqtt)
+        app.router.add_post("/api/link/peloton", self._link_peloton)
         app.router.add_get("/strava/callback", self._strava_callback)
         app.router.add_get("/handle", self._file("handle.html", "text/html"))
         app.router.add_get("/handle.js", self._file("handle.js", "text/javascript"))
@@ -1067,6 +1069,28 @@ class WebServer:
                 log.warning("Strava link failed: %s", exc)
                 outcome = "failed"
         raise web.HTTPFound(f"/settings?strava={outcome}#uploads")
+
+    async def _link_peloton(self, request: web.Request) -> web.Response:
+        from ..connections import link_peloton
+
+        return await self._link(
+            request, lambda b: link_peloton(self.secrets_dir, str(b.get("pasted", ""))), "peloton", "enabled"
+        )
+
+    async def _link_mqtt(self, request: web.Request) -> web.Response:
+        """The broker's password: saved, then used at the next Save and restart (the broker and user
+        name are on the form, not saved yet)."""
+        if (refused := self._need_login(request)) is not None:
+            return refused
+        from ..connections import LinkError, save_mqtt_password
+
+        try:
+            await asyncio.to_thread(
+                save_mqtt_password, self.secrets_dir, str((await self._body(request)).get("password", ""))
+            )
+        except LinkError as exc:
+            return self._json({"error": str(exc)}, 400)
+        return self._json({"ok": True})
 
     async def _link_forget(self, request: web.Request) -> web.Response:
         if (refused := self._need_login(request)) is not None:

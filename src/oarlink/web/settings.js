@@ -215,16 +215,18 @@ let sessionRunning = false;
 function drawLinks(links) {
   const l = links || {};
   // Linked: who as, and Unlink. Not linked: the form to link, at once (no fold to open first)
-  const put = (id, form, link, linked, missing) => {
+  const put = (id, form, link, linked, missing, optional = false) => {
     const ok = Boolean(link && link.linked);
     $(id).textContent = ok ? linked : missing;
-    $(id).className = ok ? "ok" : "warn";
+    $(id).className = ok ? "ok" : optional ? "" : "warn";  // an optional one missing is no warning
     $(form).hidden = ok;
   };
   const as = (x) => (x && x.name ? ` as ${x.name}` : "");
   put("ln-intervals", "lf-intervals", l.intervals, `Linked${as(l.intervals)}.`, "Not linked yet: link it here, then save.");
   put("ln-strava", "lf-strava", l.strava, `Linked${as(l.strava)}.`, "Not linked yet: link it here, then save.");
   put("ln-claude", "lf-claude", l.claude, "Key saved.", "No key yet: enter it here, then save.");
+  put("ln-mqtt", "lf-mqtt", l.mqtt, "saved.", "none saved.", true);
+  put("ln-peloton", "lf-peloton", l.peloton, `Signed in${as(l.peloton)}.`, "Not signed in yet: follow the steps here.");
   for (const b of document.querySelectorAll("button.forget")) b.hidden = !(l[b.dataset.service] && l[b.dataset.service].linked);
   for (const el of document.querySelectorAll(".cb-domain")) el.textContent = location.hostname;
 }
@@ -341,6 +343,22 @@ async function link(button, path, body, field) {
 }
 $("b-intervals").addEventListener("click", () => link($("b-intervals"), "/api/link/intervals", { api_key: $("k-intervals").value }, "k-intervals"));
 $("b-claude").addEventListener("click", () => link($("b-claude"), "/api/link/claude", { api_key: $("k-claude").value }, "k-claude"));
+$("b-peloton").addEventListener("click", () => link($("b-peloton"), "/api/link/peloton", { pasted: $("k-peloton").value }, "k-peloton"));
+$("b-mqtt").addEventListener("click", async () => {
+  try {
+    await api("/api/link/mqtt", { password: $("k-mqtt").value });
+    $("k-mqtt").value = "";
+    drawLinks(await api("/api/links"));
+    say("Password saved. It is used after Save and restart.", true);
+  } catch (e) { say(e.message); }
+});
+$("peloton-copy").addEventListener("click", () => {  // plain http: no clipboard API, the older way
+  const box = $("peloton-line");
+  box.focus(); box.select();
+  let done = false;
+  try { done = document.execCommand("copy"); } catch (e) { done = false; }
+  say(done ? "Copied." : "Selected: copy it with your keyboard or the menu.", done);
+});
 $("b-strava").addEventListener("click", async () => {
   try {
     const r = await api("/api/link/strava", { client_id: $("k-strava-id").value, client_secret: $("k-strava-secret").value });

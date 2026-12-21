@@ -40,7 +40,7 @@ With your own Peloton membership, the live page gets **Classes**: Peloton's row 
 
 To set it up:
 
-1. `sudo -u oarlink /opt/oarlink/venv/bin/python -m oarlink --setup-peloton`, and follow what it says: you sign in at members.onepeloton.com in a private browser window, paste one line into the browser's console, and paste what it prints. Oarlink checks it with Peloton and keeps it in `/etc/oarlink`, readable only by Oarlink. Your password never reaches Oarlink.
+1. In **Settings, Peloton**, tick the box and follow the steps shown under it: you sign in at members.onepeloton.com in a private browser window, paste one line into the browser's console, and paste the two values it copies into the page. Oarlink checks them with Peloton and keeps them in `/etc/oarlink`, readable only by Oarlink. Your password never reaches Oarlink. (In a terminal: `sudo -u oarlink /opt/oarlink/venv/bin/python -m oarlink --setup-peloton`.)
 2. Turn on **Peloton** under Settings.
 3. Fetch the classes once: `... --peloton update` (one request a second, so this takes a while). After that Oarlink keeps them current.
 
@@ -76,4 +76,4 @@ For the search and the stroke questions Oarlink keeps an index beside the sessio
 
 ## MQTT and Home Assistant
 
-Off by default. Oarlink publishes `<topic>/metrics`, `<topic>/status` (with a last will) and `<topic>/batteries` (retained) to your broker, with `oarlink` as the topic by default. Set the broker under **Settings, Home Assistant**, and save its password with `--setup-mqtt`. TLS is supported.
+Off by default. Oarlink publishes `<topic>/metrics`, `<topic>/status` (with a last will) and `<topic>/batteries` (retained) to your broker, with `oarlink` as the topic by default. Set the broker under **Settings, Home Assistant**, with its password on the same page (or `--setup-mqtt` in a terminal). TLS is supported.
