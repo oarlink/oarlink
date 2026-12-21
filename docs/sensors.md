@@ -52,5 +52,6 @@ Every session keeps the raw data of its sensors beside it, all with the same tim
 | `<id>.pod.csv`, `<id>.podraw.csv` | the pod's acceleration as the seat tracking used it, and every message it sent |
 | `<id>.handle.csv` | the phone on the handle |
 | `<id>.witmotion.csv` | the WitMotion |
+| `<id>.pulleywrites.csv` | what apps on the pulley's copy wrote to the pulley (handle and bytes) |
 
 The newest 30 of each kind are kept, in `/var/lib/oarlink/sessions`.

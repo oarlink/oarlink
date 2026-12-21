@@ -7,7 +7,19 @@
 // Mirrors smartrow_bridge/display/screens.py: same bands, cues and curve drawing.
 const C = { bg: "#000", fg: "#f0f0f0", dim: "#878787", faint: "#464646", tile: "#1a1a1a",
             green: "#46cd5f", amber: "#f5af2d", red: "#eb4b41", gap: "#d7d7d7",
-            blue: "#5aa5f0", drill: "#b48cf0" };  // drill: the drill stretches of a class on its skyline  // blue: the force curve during steady rowing (no cue; steady is the reference)
+            blue: "#5aa5f0", drill: "#b48cf0" };
+// The light theme's colours for what is drawn (theme.js picks the theme per device, 21 Dec 2026):
+// the same roles, dark enough on a light tile.
+const PALETTES = { dark: { ...C }, light: { bg: "#fff", fg: "#111", dim: "#595959", faint: "#c4c4c4", tile: "#f0f0f0",
+  green: "#1e7d33", amber: "#9a5600", red: "#c62828", gap: "#444", blue: "#1f6fc5", drill: "#7448c4" } };
+const usePalette = (theme) => Object.assign(C, PALETTES[theme] || PALETTES.dark);
+usePalette(document.documentElement.dataset.theme);
+window.addEventListener("oarlink-theme", (e) => {
+  usePalette(e.detail);
+  window.dispatchEvent(new Event("resize"));
+  // after every listener (the zone colours too), the drawings in the new colours
+  setTimeout(() => { if (typeof state !== "undefined" && state) render(); }, 0);
+});  // drill: the drill stretches of a class on its skyline  // blue: the force curve during steady rowing (no cue; steady is the reference)
 const GOOD_PCT = -5, OK_PCT = -12, METER_MIN = -30, METER_MAX = 15, FORCE_HALF = 12;
 // The bridge writes its status after each stroke (and once a second): four looks a second show a new
 // stroke within a quarter of a second, without redrawing when nothing changed.
@@ -628,6 +640,12 @@ function renderWorkout(st) {
 // they stay on time even when the browser slows this page's timers (another app in front).
 const CD_SOON_S = 10, CD_COUNT_S = 3, CD_GO_S = 1.5;
 const ZONE_COLOURS = { Recovery: "#8b949e", Easy: "#2ea043", Moderate: "#e3c02a", Challenging: "#f0883e", Max: "#e5534b" };
+// On a light background the same zones a shade darker, readable as text (4.5:1 on the tiles)
+const ZONE_PALETTES = { dark: { ...ZONE_COLOURS },
+  light: { Recovery: "#5f6670", Easy: "#1e7d33", Moderate: "#7d6300", Challenging: "#a74c0c", Max: "#c62828" } };
+const useZones = (theme) => Object.assign(ZONE_COLOURS, ZONE_PALETTES[theme] || ZONE_PALETTES.dark);
+useZones(document.documentElement.dataset.theme);
+window.addEventListener("oarlink-theme", (e) => useZones(e.detail));
 const cdStep = (target, kind, length) => `${target !== null && target !== undefined ? target + " W" : "free"} · ` +
   (kind === "time" ? fmtTime(length) : `${Math.round(length)} m`);
 function countdown(st) {
@@ -702,6 +720,17 @@ cuesBtn.addEventListener("click", () => {
   if (!cuesOn && "speechSynthesis" in window) speechSynthesis.cancel();
   if (state) render();
 });
+// The theme, on this device: dark, light, or as the device is set (theme.js)
+const themeBtn = $("themeBtn"), THEMES = ["dark", "light", "system"];
+const showTheme = () => { themeBtn.textContent = `Theme: ${window.oarlinkTheme.LABELS[window.oarlinkTheme.choice()].toLowerCase()}`; };
+showTheme();
+themeBtn.addEventListener("click", () => {
+  const next = THEMES[(THEMES.indexOf(window.oarlinkTheme.choice()) + 1) % THEMES.length];
+  window.oarlinkTheme.set(next);
+  showTheme();
+});
+window.addEventListener("storage", showTheme);
+window.addEventListener("oarlink-theme", showTheme);
 const beepBtn = $("beepBtn");
 const showBeeps = () => { beepBtn.textContent = `Beeps: ${beepsOn ? "on" : "off"}`; };
 showBeeps();

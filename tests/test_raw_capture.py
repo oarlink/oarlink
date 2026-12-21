@@ -32,3 +32,24 @@ def test_the_witmotion_is_found_by_name_or_service_and_kept_raw():
     w.on_data(bytes.fromhex("556116001c07d203feff0100feffe22b86fff48e"))
     assert raw_capture.WITMOTION.seq == before + 1 and w.packets == 1
     assert raw_capture.WITMOTION.rows[-1][2].startswith("5561")
+
+
+def test_what_apps_write_to_the_pulley_is_kept(tmp_path):
+    """Open point 8: each write of an app on the pulley's copy, with its handle, beside the session."""
+    from oarlink import raw_capture
+    from oarlink.pulley import PulleyBridge
+
+    sent = []
+    bridge = PulleyBridge()
+    bridge.to_pulley = lambda handle, data: sent.append((handle, data))
+    before = raw_capture.PULLEY_WRITES.seq
+    bridge.from_app(0x13, b"$")
+    assert sent == [(0x13, b"$")]  # still passed on: this only measures
+    row = raw_capture.PULLEY_WRITES.since(before)[-1]
+    assert row[2] == "19,24"
+    log = raw_capture.WriteLog()
+    log.add_write(0x13, b"$", t=101.0)
+    w = raw_capture.RawWriter(str(tmp_path), log, ".pulleywrites.csv")
+    assert w.update(("2026-12-21T180000", 100.0)) == 1
+    lines = (tmp_path / "2026-12-21T180000.pulleywrites.csv").read_text().splitlines()
+    assert lines == ["t,handle,hex", "1.000,19,24"]

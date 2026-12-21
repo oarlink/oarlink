@@ -19,6 +19,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from . import raw_capture
+
 log = logging.getLogger(__name__)
 
 _BASE_UUID_SUFFIX = "-0000-1000-8000-00805f9b34fb"
@@ -106,6 +108,7 @@ class PulleyBridge:
             self.forwarded += 1
 
     def from_app(self, handle: int, data: bytes) -> None:
+        raw_capture.PULLEY_WRITES.add_write(handle, bytes(data))  # open point 8: kept beside the session
         if self.to_pulley is not None:
             self.to_pulley(handle, data)
             self.written += 1

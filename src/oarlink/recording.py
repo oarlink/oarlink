@@ -42,7 +42,15 @@ log = logging.getLogger(__name__)
 
 # A session's files beside its .json: the seat, the handle phone, the pod (as used and raw), the
 # pulley's messages and the WitMotion's (raw_capture.py). Trimmed, discarded and pruned with it.
-RAW_SUFFIXES = (".seat.csv", ".handle.csv", ".pod.csv", ".smartrow.csv", ".podraw.csv", ".witmotion.csv")
+RAW_SUFFIXES = (
+    ".seat.csv",
+    ".handle.csv",
+    ".pod.csv",
+    ".smartrow.csv",
+    ".podraw.csv",
+    ".witmotion.csv",
+    ".pulleywrites.csv",
+)
 
 DEFAULT_DIR = Path("/var/lib/oarlink/sessions")
 DISCARDED = "discarded"  # discarded sessions' files, beside the sessions

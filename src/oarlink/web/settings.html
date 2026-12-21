@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script src="/theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Oarlink settings</title>
 <link rel="stylesheet" href="/settings.css">
@@ -292,6 +293,13 @@ and what to do when the PIN is gone. -->
     </div>
   </fieldset>
 
+  <fieldset id="appearance" data-section="Appearance">
+    <legend>Appearance</legend>
+    <p class="hint">For this device only, and at once: no saving or restart. The live page's Menu has the same choice.</p>
+    <label><input type="radio" name="theme" value="dark"> Dark (made to read from the seat)</label>
+    <label><input type="radio" name="theme" value="light"> Light</label>
+    <label><input type="radio" name="theme" value="system"> As the device is set (light by day, dark at night if the device does that)</label>
+  </fieldset>
   <fieldset id="advanced" data-section="Advanced">
     <legend>Advanced</legend>
     <label>Only this rower (its address; empty: the first one found) <input type="text" id="rower-address" autocomplete="off"></label>

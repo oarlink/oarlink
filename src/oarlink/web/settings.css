@@ -33,21 +33,22 @@ button.danger { color: #c62828; border-color: #c62828; }
 #upd-notes { white-space: pre-wrap; max-width: 40rem; font: inherit; background: #f4f4f4; padding: .5rem; }
 #upd-result.bad { color: #b00020; }
 input[type=number] { width: 8rem; padding: .35rem; }
-@media (prefers-color-scheme: dark) {
-  body { background: #000; color: #eee; }
-  td { border-bottom-color: #222; } td:first-child { color: #999; }
-  fieldset { border-color: #333; }
-  .actions { background: #000; border-top-color: #333; }
-  input, select, button { background: #1a1a1a; color: #eee; border: 1px solid #444; }
-  button.primary { background: #2e7d32; color: #fff; }
-  a { color: #8ab4f8; }
-  .muted { color: #999; }
-  #upd-notes { background: #1a1a1a; }
-  #upd-result.bad { color: #ff8a80; }
-}
+/* dark theme */
+:where([data-theme="dark"]) body { background: #000; color: #eee; }
+:where([data-theme="dark"]) td { border-bottom-color: #222; }
+:where([data-theme="dark"]) td:first-child { color: #999; }
+:where([data-theme="dark"]) fieldset { border-color: #333; }
+:where([data-theme="dark"]) .actions { background: #000; border-top-color: #333; }
+:where([data-theme="dark"]) input, :where([data-theme="dark"]) select, :where([data-theme="dark"]) button { background: #1a1a1a; color: #eee; border: 1px solid #444; }
+:where([data-theme="dark"]) button.primary { background: #2e7d32; color: #fff; }
+:where([data-theme="dark"]) a { color: #8ab4f8; }
+:where([data-theme="dark"]) .muted { color: #999; }
+:where([data-theme="dark"]) #upd-notes { background: #1a1a1a; }
+:where([data-theme="dark"]) #upd-result.bad { color: #ff8a80; }
 
 .warn { color: #c62828; margin: .2rem 0 .6rem; }
-@media (prefers-color-scheme: dark) { .warn { color: #ef9a9a; } }
+/* dark theme */
+:where([data-theme="dark"]) .warn { color: #ef9a9a; }
 
 /* First-time setup (setup.html): one question per screen, big targets for a tablet (48 px, Android) */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -73,18 +74,20 @@ label.choice:has(input:checked) { border-color: #2e7d32; box-shadow: 0 0 0 2px #
 .link h3 { margin: .6rem 0 .2rem; }
 .link .state { color: #2e7d32; font-weight: 400; font-size: .95rem; margin-left: .4rem; }
 :focus-visible { outline: 3px solid #1e88e5; outline-offset: 2px; }
-@media (prefers-color-scheme: dark) {
-  label.choice, .link { border-color: #444; }
-  label.choice span, .steps { color: #aaa; }
-  .setup-actions { background: #000; border-top-color: #333; }
-  .steps li.done, .link .state { color: #81c784; }
-}
+/* dark theme */
+:where([data-theme="dark"]) label.choice, :where([data-theme="dark"]) .link { border-color: #444; }
+:where([data-theme="dark"]) label.choice span, :where([data-theme="dark"]) .steps { color: #aaa; }
+:where([data-theme="dark"]) .setup-actions { background: #000; border-top-color: #333; }
+:where([data-theme="dark"]) .steps li.done, :where([data-theme="dark"]) .link .state { color: #81c784; }
 .links p { margin: .5rem 0; }
 details.linkform { margin: 0 0 .8rem 1rem; }
 details.linkform summary { cursor: pointer; color: #1565c0; }
 .ok { color: #2e7d32; font-weight: 600; }
 a.btn { display: inline-block; padding: .45rem .9rem; margin: .3rem .3rem .3rem 0; border: 1px solid #999; border-radius: 6px; text-decoration: none; color: inherit; }
-@media (prefers-color-scheme: dark) { details.linkform summary { color: #8ab4f8; } .ok { color: #81c784; } a.btn { border-color: #444; } }
+/* dark theme */
+:where([data-theme="dark"]) details.linkform summary { color: #8ab4f8; }
+:where([data-theme="dark"]) .ok { color: #81c784; }
+:where([data-theme="dark"]) a.btn { border-color: #444; }
 .setup main > section label:not(.choice) { display: flex; flex-direction: column; gap: .3rem; max-width: 22rem; }
 
 /* Setup's last step: a live check of what Oarlink finds (UX review U1, 21 Dec 2026) */
@@ -117,11 +120,10 @@ input[type=checkbox] { width: 1.3rem; height: 1.3rem; vertical-align: -.25rem; }
   #side { position: static; flex-direction: row; flex-wrap: wrap; }
   #side a { flex: 1 1 45%; }
 }
-@media (prefers-color-scheme: dark) {
-  #side a small { color: #999; }
-  #side a[aria-current] { background: #1d2a3d; }
-  #side a small.warn { color: #ef9a9a; }
-}
+/* dark theme */
+:where([data-theme="dark"]) #side a small { color: #999; }
+:where([data-theme="dark"]) #side a[aria-current] { background: #1d2a3d; }
+:where([data-theme="dark"]) #side a small.warn { color: #ef9a9a; }
 
 /* The login (21 Dec 2026): a card with a clear title, a field of a PIN's size, Show, and the
    error beside the field */
@@ -134,7 +136,8 @@ input[type=checkbox] { width: 1.3rem; height: 1.3rem; vertical-align: -.25rem; }
 #login-button { width: 100%; font-size: 1.05rem; margin: .6rem 0 .2rem; }
 .login-card details.forgot summary { cursor: pointer; }
 .login-card code { font-size: .85rem; word-break: break-all; }
-@media (prefers-color-scheme: dark) { .login-card { border-color: #333; } }
+/* dark theme */
+:where([data-theme="dark"]) .login-card { border-color: #333; }
 
 /* U7 (21 Dec 2026): setup used a 42rem column on a landscape tablet, with the long lists one under
    the other; now wider, and the choices in two columns where there is room */
@@ -154,7 +157,9 @@ body.setup { max-width: 62rem; }
 /* A choice that waits for something done elsewhere (settings-rules.js) */
 label.cannot { color: #757575; }
 label .why { color: #965a00; font-size: .9rem; }
-@media (prefers-color-scheme: dark) { label.cannot { color: #777; } label .why { color: #f5af2d; } }
+/* dark theme */
+:where([data-theme="dark"]) label.cannot { color: #777; }
+:where([data-theme="dark"]) label .why { color: #f5af2d; }
 
 /* The brand (21 Dec 2026): the logo and name at the top of each page, with the pages beside it */
 .brandbar { display: flex; align-items: center; gap: 1rem; padding: .5rem 0 .7rem; margin-bottom: .4rem;
@@ -167,11 +172,10 @@ label .why { color: #965a00; font-size: .9rem; }
   border-radius: 10px; color: inherit; text-decoration: none; }
 .brandbar .pages a[aria-current] { background: #e3f6fe; color: #0f2b4b; font-weight: 600; }
 .login-logo, .setup-logo { display: block; border-radius: 16px; margin-bottom: .6rem; }
-@media (prefers-color-scheme: dark) {
-  .brandbar { border-bottom-color: #333; }
-  .brand { color: #fff; }
-  .brandbar .pages a[aria-current] { background: #12324f; color: #7fd8fd; }
-}
+/* dark theme */
+:where([data-theme="dark"]) .brandbar { border-bottom-color: #333; }
+:where([data-theme="dark"]) .brand { color: #fff; }
+:where([data-theme="dark"]) .brandbar .pages a[aria-current] { background: #12324f; color: #7fd8fd; }
 
 /* Number fields (21 Dec 2026): a short name, the field with its unit, help under it, an error at it */
 label.field { display: grid; gap: .25rem; margin: .9rem 0; max-width: 28rem; }
@@ -182,10 +186,9 @@ label.field .name { font-weight: 600; }
 label.field .help { color: #666; font-size: .88rem; }
 .field-error { color: #c62828; font-weight: 600; font-size: .9rem; }
 input[aria-invalid="true"] { border-color: #c62828 !important; outline: 2px solid #c6282855; }
-@media (prefers-color-scheme: dark) {
-  .unit-input .unit, label.field .help { color: #999; }
-  .field-error { color: #ef9a9a; }
-}
+/* dark theme */
+:where([data-theme="dark"]) .unit-input .unit, :where([data-theme="dark"]) label.field .help { color: #999; }
+:where([data-theme="dark"]) .field-error { color: #ef9a9a; }
 
 /* Every device (21 Dec 2026): fields, lists and buttons of at least 44 px (48 on a touch screen),
    a tick box with its whole line to tap, one column below a landscape tablet, and a header that fits
@@ -210,7 +213,8 @@ label:has(> input[type=checkbox]) > input, label:has(> input[type=radio]) > inpu
   .brandbar .pages a { padding: .5rem .7rem; }
 }
 #panes button.back { margin: 0 0 .6rem; border: 0; background: none; color: #1565c0; font-weight: 600; padding-left: 0; }
-@media (prefers-color-scheme: dark) { #panes button.back { background: none; border: 0; color: #8ab4f8; } }
+/* dark theme */
+:where([data-theme="dark"]) #panes button.back { background: none; border: 0; color: #8ab4f8; }
 @media (max-width: 900px) { #side { flex-direction: column; } #side a { flex: none; } }
 /* On a narrow screen each section reads as a step further: a chevron at the end */
 @media (max-width: 900px) { #side a { justify-content: flex-start; align-items: center; } #side a small { margin-left: auto; } #side a::after { content: "\203A"; color: #888; font-size: 1.3rem; margin-left: .2rem; } }
@@ -224,3 +228,4 @@ label:has(> input[type=checkbox]) > input, label:has(> input[type=radio]) > inpu
 }
 .split[hidden] { display: none; }
 /* WCAG 1.4.3 (21 Dec 2026): grey text on white at 4.5:1 or more; #777 measured 4.48 */
+:where([data-theme="dark"]) .hint { color: #a0a0a0; }

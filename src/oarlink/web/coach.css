@@ -376,3 +376,18 @@ header button, header a.btn { min-height: 44px; }
 }
 /* WCAG 1.4.10 reflow (21 Dec 2026): the header fits 320 px; the place name shrinks to nothing first */
 @media (max-width: 360px) { header #where { min-width: 0; } header button { padding: 6px 8px; } }
+/* The light theme (21 Dec 2026, chosen per device: Menu, Theme). Text and marks at 4.5:1 or more
+   on the tiles; the countdown stays black, a full-screen signal. */
+[data-theme="light"] {
+  --bg: #fff; --fg: #111; --dim: #595959; --faint: #c4c4c4; --tile: #f0f0f0;
+  --green: #1e7d33; --amber: #9a5600; --red: #c62828; --gap: #444;
+}
+[data-theme="light"] .zseg { background: #dcdcdc; }
+[data-theme="light"] #handleDlg, [data-theme="light"] #loginDlg { background: #fff; color: #111; border-color: #ccc; }
+[data-theme="light"] #handleDlg .url { color: #1f5fa8; }
+[data-theme="light"] table.laps td { border-top-color: #ddd; }
+[data-theme="light"] #alertsBtn b span { color: #fff; }
+[data-theme="light"] .csync.warn { color: #9a5600; }
+[data-theme="light"] #classes a { color: #1f5fa8; }
+[data-theme="light"] :focus-visible { outline-color: #1f5fa8; }
+[data-theme="light"] #loginDlg input { background: #fff; color: #111; border-color: #888; }

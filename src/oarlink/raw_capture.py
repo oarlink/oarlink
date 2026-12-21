@@ -44,10 +44,28 @@ class RawLog:
         return out
 
 
+class WriteLog(RawLog):
+    """What apps write to the pulley through its copy: (seq, arrival time, "handle,hex")."""
+
+    def add_write(self, handle: int, data: bytes, t: float | None = None) -> None:
+        with self._lock:
+            self.seq += 1
+            self.rows.append((self.seq, time.monotonic() if t is None else t, f"{handle},{data.hex()}"))
+
+
 SMARTROW = RawLog()  # the SmartRow source writes here, whichever way it was started (auto or set)
 POD = RawLog()  # every notification of the seat pod, all three axes, before any is left out
 WITMOTION = RawLog()  # a WitMotion motion sensor, on the handle or the body (sources/witmotion_ble.py)
-SUFFIXES = {".smartrow.csv": SMARTROW, ".podraw.csv": POD, ".witmotion.csv": WITMOTION}
+# Open point 8 (21 Dec 2026): apps on the pulley's copy (Rower.IQ, the SmartRow app) write to the real
+# pulley. Each write is kept, on the same clock as <id>.smartrow.csv, to see whether gaps follow them.
+PULLEY_WRITES = WriteLog()
+SUFFIXES = {
+    ".smartrow.csv": SMARTROW,
+    ".podraw.csv": POD,
+    ".witmotion.csv": WITMOTION,
+    ".pulleywrites.csv": PULLEY_WRITES,
+}
+HEADERS = {".pulleywrites.csv": "t,handle,hex\n"}
 
 
 class RawWriter(SeatWriter):
@@ -59,6 +77,7 @@ class RawWriter(SeatWriter):
     def __init__(self, directory: str, log: RawLog, suffix: str) -> None:
         super().__init__(directory, log)
         self.SUFFIX = suffix
+        self.HEADER = HEADERS.get(suffix, RawWriter.HEADER)
 
     @staticmethod
     def line(t: float, row: tuple[Any, ...]) -> str:

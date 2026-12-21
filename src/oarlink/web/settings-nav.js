@@ -56,6 +56,7 @@
     claude: () => (on("claude-on") ? "on" : "off"),
     "home-assistant": () => (on("mqtt") ? "on" : "off"),
     "peloton-part": () => (on("peloton") ? "on" : "off"),
+    appearance: () => window.oarlinkTheme.LABELS[window.oarlinkTheme.choice()],
     advanced: () => "",
     "pi-actions": () => "",
     details: () => "",
@@ -138,6 +139,15 @@
       return result;
     };
   };
+
+  // ---------------------------------------------------------------- the theme, on this device
+  const themeRadios = [...document.querySelectorAll('input[name="theme"]')];
+  const showTheme = () => { for (const r of themeRadios) r.checked = r.value === window.oarlinkTheme.choice(); drawNav(); };
+  for (const r of themeRadios) {
+    r.addEventListener("change", (e) => { e.stopPropagation(); window.oarlinkTheme.set(r.value); showTheme(); });
+  }
+  window.addEventListener("storage", showTheme);
+  showTheme();
 
   // ---------------------------------------------------------------- changes and Undo
   let baseline = null;

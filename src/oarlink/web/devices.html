@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script src="/theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Oarlink devices</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -58,6 +59,14 @@ like a pairing screen. Dark like the coach page, readable at arm's length on a t
   /* WCAG 1.4.10 reflow: 320 px wide without scrolling sideways */
   @media (max-width: 360px) { header { gap: 6px; padding: 8px; } header .pages { gap: 4px; }
     header .pages a { padding: 8px 9px; } }
+  /* The light theme (21 Dec 2026, chosen per device): the same parts, dark text on light */
+  [data-theme="light"] { --bg:#fff; --card:#f3f3f3; --line:#d6d6d6; --fg:#111; --dim:#595959;
+    --ok:#1e7d33; --warn:#9a5600; --off:#8a8a8a; }
+  [data-theme="light"] header .pages a, [data-theme="light"] .btn { background: #fff; border-color: #bbb; }
+  [data-theme="light"] .pages a[aria-current] { background: #e3f6fe; border-color: #1f6fc5; color: #0f2b4b; }
+  [data-theme="light"] #problems { background: #fff3cd; color: #5a4500; }
+  [data-theme="light"] .tile.ok .state, [data-theme="light"] .tag.ok { color: #1e7d33; }
+  [data-theme="light"] .meter b { background: #ddd; } [data-theme="light"] .meter b.u { background: #1f6fc5; }
 </style>
 </head>
 <body>
