@@ -1,0 +1,223 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""What Oarlink is connected to, per role, for the Devices page and the setup's last check.
+
+UX review of 21 Dec 2026 (U1): the state was spread over the header, a table in Settings, the
+problem bar, the battery bar and a line about the dongles. This puts it in one place: a tile per
+role (rower, heart rate, seat, room), what Oarlink offers the apps, and the radios' places.
+Pure: it takes the status (app.App.status_dict), the settings, the batteries and the radio rows
+(radio_layout.capacity) and returns plain JSON.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from .settings import Settings
+
+CURVE_KINDS = ("smartrow", "pm5", "pm_usb", "flywheel")  # rowers that give a force curve
+HEART_RATE_FROM = {
+    "ant_strap": "ANT+ strap",
+    "ble_strap": "Bluetooth strap",
+    "pm5_app": "via ErgData",
+    "rower": "the rower",
+}
+OTHER_BATTERIES = ("Seat pod", "Temperature sensor")
+
+
+def _battery(batteries: list[dict[str, Any]], name: str) -> dict[str, Any] | None:
+    return next((b for b in batteries if b.get("name") == name), None)
+
+
+def _battery_fact(b: dict[str, Any] | None) -> str | None:
+    if b is None or b.get("percent") is None:
+        return None
+    return f"Battery {b['percent']} %" + (" (not seen lately)" if b.get("stale") else "")
+
+
+def _tile(
+    role: str, name: str, state: str, level: str, facts: list[str | None], fix: tuple[str, str] | None
+) -> dict[str, Any]:
+    return {
+        "role": role,
+        "name": name,
+        "state": state,
+        "level": level,  # ok | warn | off
+        "facts": [f for f in facts if f],
+        "fix": {"label": fix[0], "href": fix[1]} if fix else None,
+    }
+
+
+def rower_tile(status: dict[str, Any], s: Settings, radio_label: str | None) -> dict[str, Any]:
+    source = status.get("source") or {}
+    m = status.get("metrics") or {}
+    connected = bool(source.get("connected"))
+    name = source.get("name") or "Rower"
+    kind = s.source.kind
+    curve = bool(m.get("force_curve_n")) or kind in CURVE_KINDS
+    facts = [
+        radio_label,
+        "Force curve: yes, the coach can work" if curve else "No force curve: the coach stays quiet",
+        f"{round(m['stroke_rate_spm'])} strokes/min" if connected and m.get("stroke_rate_spm") else None,
+    ]
+    if connected:
+        state, level = "Connected", "ok"
+    else:
+        state, level = "Looking for it… pull the handle once to wake it", "warn"
+    return _tile("Rower", name, state, level, facts, ("Other rower", "/settings#rower"))
+
+
+def heart_rate_tile(status: dict[str, Any], s: Settings, batteries: list[dict[str, Any]]) -> dict[str, Any]:
+    m = status.get("metrics") or {}
+    bpm, source = m.get("heart_rate_bpm"), m.get("heart_rate_source")
+    straps = [b for b in batteries if b.get("name") not in OTHER_BATTERIES]
+    wanted = s.heart_rate.ant_strap or s.heart_rate.ble_strap
+    names = " or ".join(
+        n for n, on in (("ANT+", s.heart_rate.ant_strap), ("Bluetooth", s.heart_rate.ble_strap)) if on
+    )
+    facts = [_battery_fact(b) and f"{b['name']}: {_battery_fact(b)}" for b in straps]
+    if bpm:
+        return _tile(
+            "Heart rate",
+            f"{bpm} bpm",
+            f"From the {HEART_RATE_FROM.get(str(source), str(source or 'strap'))}",
+            "ok",
+            facts,
+            ("Change", "/settings#heart-rate"),
+        )
+    if not wanted:
+        return _tile("Heart rate", "No strap", "Turned off", "off", [], ("Turn on", "/settings#heart-rate"))
+    return _tile(
+        "Heart rate",
+        "Strap",
+        f"Looking for your {names} strap… wet the electrodes, then put it on",
+        "warn",
+        facts,
+        ("Change", "/settings#heart-rate"),
+    )
+
+
+def seat_tile(s: Settings, batteries: list[dict[str, Any]], radio_label: str | None) -> dict[str, Any] | None:
+    """The seat sensor: a Quiske pod or a TF-Luna lidar. With "auto", only once a pod was seen."""
+    sensor = s.coach.seat_sensor
+    if not s.coach.enabled or sensor == "off":
+        return None
+    if sensor.startswith("/dev/"):
+        return _tile("Seat", "Lidar", "On", "ok", [f"TF-Luna on {sensor}"], ("Change", "/settings#coach"))
+    b = _battery(batteries, "Seat pod")
+    if sensor == "auto" and b is None:
+        return None
+    seen = b is not None and not b.get("stale")
+    low = b is not None and b.get("level") in ("low", "critical")
+    state = "Seen" if seen else "Not seen yet: move the seat to wake it"
+    return _tile(
+        "Seat",
+        "Seat pod",
+        state,
+        "warn" if low or not seen else "ok",
+        [_battery_fact(b), radio_label],
+        ("Change", "/settings#coach"),
+    )
+
+
+def room_tile(status: dict[str, Any], s: Settings, batteries: list[dict[str, Any]]) -> dict[str, Any] | None:
+    if not s.temperature.ant:
+        return None
+    t = (status.get("metrics") or {}).get("temperature_c")
+    b = _battery(batteries, "Temperature sensor")
+    if t is None:
+        return _tile(
+            "Room",
+            "Temperature sensor",
+            "Not seen yet",
+            "warn",
+            ["ANT+"],
+            ("Turn off", "/settings#heart-rate"),
+        )
+    return _tile("Room", f"{t:.1f} °C", "Temperature sensor", "ok", ["ANT+", _battery_fact(b)], None)
+
+
+def apps_list(status: dict[str, Any], s: Settings) -> list[dict[str, Any]]:
+    """What Oarlink offers the apps, each with whether an app is connected."""
+    outputs = status.get("outputs") or {}
+    out: list[dict[str, Any]] = []
+    ble = outputs.get("ble") or {}
+    for d in ble.get("devices") or []:
+        apps = int(d.get("apps") or 0)
+        state = d.get("state") or ""
+        if state == "no place":
+            text, level = "No place left on the dongles", "warn"
+        elif apps:
+            text, level = f"{apps} app{'s' if apps > 1 else ''} connected", "ok"
+        else:
+            text, level = "Offered, no app yet", "off"
+        out.append(
+            {"name": d.get("name") or d.get("label"), "what": d.get("label"), "state": text, "level": level}
+        )
+    if ble.get("failed"):
+        out.append(
+            {
+                "name": "Bluetooth for apps",
+                "what": "",
+                "state": f"Did not start: {ble['failed']}",
+                "level": "warn",
+            }
+        )
+    if s.outputs.ant:
+        ant = outputs.get("ANT+")
+        if ant is None or (isinstance(ant, dict) and ant.get("failed")):
+            why = ant.get("failed") if isinstance(ant, dict) else None
+            out.append(
+                {
+                    "name": "ANT+ rower",
+                    "what": "Garmin and other watches",
+                    "state": "ANT+ stick not found: plug it in, or turn ANT+ off"
+                    + (f" ({why})" if why else ""),
+                    "level": "warn",
+                }
+            )
+        else:
+            out.append(
+                {"name": "ANT+ rower", "what": "Garmin and other watches", "state": "Sending", "level": "ok"}
+            )
+    return out
+
+
+def radios(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """The radios' places for the apps, from radio_layout.capacity()."""
+    used = sum((r["apps"] or {}).get("used", 0) for r in rows)
+    limit = sum((r["apps"] or {}).get("limit", 0) for r in rows)
+    missing = [x for r in rows if r.get("missing") and "apps" in r["label"] for x in r["missing"]]
+    no_radio = [x for r in rows if r.get("missing") and "sources" in r["label"] for x in r["missing"]]
+    return {"rows": rows, "apps_used": used, "apps_limit": limit, "missing": missing, "no_radio": no_radio}
+
+
+def build(
+    status: dict[str, Any],
+    s: Settings,
+    batteries: list[dict[str, Any]],
+    radio_rows: list[dict[str, Any]],
+    problems: list[str],
+) -> dict[str, Any]:
+    def radio_of(item: str) -> str | None:
+        for r in radio_rows:
+            if item in ((r.get("reads") or {}).get("items") or []):
+                return f"Over the {r['label'][0].lower()}{r['label'][1:]}"
+        return None
+
+    rower_radio = radio_of("Rower") or radio_of("Rower, if it is a Bluetooth one")
+    tiles = [
+        rower_tile(
+            status,
+            s,
+            rower_radio if s.source.kind != "auto" or (status.get("source") or {}).get("connected") else None,
+        ),
+        heart_rate_tile(status, s, batteries),
+        seat_tile(s, batteries, radio_of("Seat pod")),
+        room_tile(status, s, batteries),
+    ]
+    return {
+        "devices": [t for t in tiles if t is not None],
+        "apps": apps_list(status, s),
+        "radios": radios(radio_rows),
+        "problems": problems,
+    }

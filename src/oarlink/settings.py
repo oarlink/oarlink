@@ -142,7 +142,7 @@ class UploadSettings:
 
 @dataclass
 class CoachSettings:
-    enabled: bool = True  # the interval coach; it acts only on a force curve (SmartRow), else does nothing
+    enabled: bool = True  # the interval coach; it acts only on a force curve, else does nothing
     ftp_w: int = 0  # your rowing FTP; 0: from intervals.icu when set up, else efforts by steady rowing alone
     w_prime_j: int = 0  # your W' (J), for W' balance; 0: from intervals.icu when set up
     max_hr: int = 0  # your maximum heart rate; 0: from intervals.icu when set up

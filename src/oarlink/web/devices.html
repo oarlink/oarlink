@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oarlink devices</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<!-- The Devices page (UX review U1, 21 Dec 2026): what Oarlink is connected to, in one place,
+like a pairing screen. Dark like the coach page, readable at arm's length on a tablet. -->
+<style>
+  :root { --bg:#111; --card:#1c1c1c; --line:#2c2c2c; --fg:#eee; --dim:#9a9a9a;
+    --ok:#4caf50; --warn:#ffb300; --off:#666; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.35 system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+  header a, .btn { color: var(--fg); background: #262626; border: 1px solid #3a3a3a; border-radius: 10px;
+    padding: 10px 16px; min-height: 48px; display: inline-flex; align-items: center; text-decoration: none; font-size: 16px; }
+  header .grow { flex: 1; }
+  h1 { font-size: 26px; margin: 18px 20px 2px; }
+  .sub { color: var(--dim); margin: 0 20px 14px; }
+  #problems { margin: 0 20px 12px; padding: 12px 16px; border-radius: 10px; background: #4a3600; color: #ffe08a; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; padding: 0 20px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--off);
+    border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+  .tile.ok { border-left-color: var(--ok); } .tile.warn { border-left-color: var(--warn); }
+  .role { color: var(--dim); font-size: 14px; text-transform: uppercase; letter-spacing: .05em; }
+  .name { font-size: 24px; font-weight: 650; }
+  .state { font-size: 17px; } .tile.warn .state { color: var(--warn); } .tile.ok .state { color: #9be39f; }
+  .facts { color: var(--dim); font-size: 15px; }
+  .tile .btn { margin-top: auto; align-self: flex-start; }
+  .cols { display: grid; grid-template-columns: 3fr 2fr; gap: 14px; padding: 14px 20px 24px; }
+  @media (max-width: 800px) { .cols { grid-template-columns: 1fr; } }
+  .box { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; }
+  .box h2 { font-size: 18px; margin: 2px 0 8px; }
+  .app { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .app:first-of-type { border-top: 0; }
+  .app .what { color: var(--dim); font-size: 14px; }
+  .tag { white-space: nowrap; font-size: 15px; } .tag.ok { color: #9be39f; } .tag.warn { color: var(--warn); } .tag.off { color: var(--dim); }
+  .meter { display: flex; gap: 4px; margin: 6px 0 12px; }
+  .meter b { flex: 1; height: 10px; border-radius: 3px; background: #333; }
+  .meter b.u { background: #5c9ded; } .meter b.x { background: var(--warn); }
+  .row { display: flex; justify-content: space-between; font-size: 15px; }
+  .muted { color: var(--dim); font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <a href="/">&lsaquo; Live</a>
+  <span class="grow"></span>
+  <a href="/settings">Settings</a>
+</header>
+<h1>Devices</h1>
+<p class="sub">What Oarlink is connected to now.</p>
+<p id="problems" role="alert" hidden></p>
+<div class="tiles" id="tiles" aria-live="polite"></div>
+<div class="cols">
+  <section class="box"><h2>Apps and watches</h2><div id="apps"></div></section>
+  <section class="box"><h2>Places for apps</h2><div id="radios"></div></section>
+</div>
+<script src="/devices.js"></script>
+</body>
+</html>

@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="/icon-192.png">
 </head>
 <body>
-<p><a href="/">&lsaquo; Live</a></p>
+<p><a href="/">&lsaquo; Live</a> · <a href="/devices">Devices</a></p>
 <h1>Oarlink settings</h1>
 <div id="message" role="status" aria-live="polite"></div>
 <div class="muted" id="source">…</div>
@@ -44,7 +44,7 @@
   <button id="login-button">Log in</button>
 </div>
 <form id="settings" hidden>
-  <fieldset>
+  <fieldset id="rower">
     <legend>Rower</legend>
     <label>Rower
       <select id="source-kind">
@@ -77,7 +77,7 @@
     <button type="button" id="forget">Look for another rower</button>
   </fieldset>
 
-  <fieldset>
+  <fieldset id="apps">
     <legend>Apps and watches</legend>
     <label>Name the apps see <input type="text" id="name" maxlength="20"></label>
     <label><input type="checkbox" id="ftms"> Rowing apps: Zwift, Kinomap, EXR, CityRow <span class="muted">(Bluetooth FTMS rower)</span></label>
@@ -100,7 +100,7 @@
     </label>
   </fieldset>
 
-  <fieldset>
+  <fieldset id="heart-rate">
     <legend>Heart rate and room</legend>
     <label><input type="checkbox" id="ant-strap"> Heart rate from an ANT+ strap</label>
     <label><input type="checkbox" id="ble-strap"> Heart rate from a Bluetooth strap (with beat-to-beat intervals for HRV)</label>
@@ -108,14 +108,14 @@
     <label><input type="checkbox" id="temperature-ant"> Room temperature from an ANT+ sensor beside the rower (such as a Garmin Tempe)</label>
   </fieldset>
 
-  <fieldset>
+  <fieldset id="radios">
     <legend>Bluetooth radios</legend>
     <p class="muted">What goes on which radio with the choices on this page, before you save. Each dongle offers up to 3 devices to apps; the Pi's own radio, without a dongle, offers 1.</p>
     <ul id="radio-plan"></ul>
     <p class="warn" id="radio-hint" hidden>Turn off what you don't use, or add a dongle. Under Advanced, a source can move to another radio.</p>
   </fieldset>
 
-  <fieldset>
+  <fieldset id="coach">
     <legend>Coach</legend>
     <label><input type="checkbox" id="coach-on"> Interval coach (needs a rower that measures the force curve: SmartRow, Concept2 or a flywheel sensor)</label>
     <div data-show="coach-on">
@@ -136,7 +136,7 @@
     </div>
   </fieldset>
 
-  <fieldset>
+  <fieldset id="sensors">
     <legend>Sensors on the rower</legend>
     <label>Seat sensor
       <select id="coach-seat-kind">

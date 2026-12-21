@@ -61,7 +61,9 @@ class Rower:
 
 def test_waits_for_a_force_curve():
     out = CoachOutput()
-    assert out.status()["waiting"] == "for strokes with a force curve (SmartRow)"
+    assert (
+        out.status()["waiting"] == "for strokes with a force curve (SmartRow, Concept2 or a flywheel sensor)"
+    )
     out.update(Metrics(time=1.0, state=SessionState.ROWING, capabilities=Capabilities(), strokes=1))
     assert out.strokes_seen == 0
 

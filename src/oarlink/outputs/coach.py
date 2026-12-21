@@ -3,7 +3,8 @@
 the coach; its live state shows on the web page, and its summary of each session is saved with
 the session (recording.Recorder's coach_summary).
 
-Only a source with a force curve (the SmartRow) feeds it; with any other the coach waits.
+Only a source with a force curve (a SmartRow, a Concept2 PM, a flywheel sensor) feeds it; with any
+other the coach waits.
 
 Around the coach, as SmartRowBridge's bridge.py had it:
 - the Easy stroke and what was learned from earlier rows come from the saved sessions
@@ -353,7 +354,10 @@ class CoachOutput:
 
     def status(self) -> dict[str, Any]:
         if not self.strokes_seen:
-            return {"waiting": "for strokes with a force curve (SmartRow)", **self.numbers()}
+            return {
+                "waiting": "for strokes with a force curve (SmartRow, Concept2 or a flywheel sensor)",
+                **self.numbers(),
+            }
         state = self.coach.state(self.clock())
         live = state.get("live") or {}
         cue = live.get("cue") if live else state.get("cue")

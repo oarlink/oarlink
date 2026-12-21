@@ -86,3 +86,13 @@ details.linkform summary { cursor: pointer; color: #1565c0; }
 a.btn { display: inline-block; padding: .45rem .9rem; margin: .3rem .3rem .3rem 0; border: 1px solid #999; border-radius: 6px; text-decoration: none; color: inherit; }
 @media (prefers-color-scheme: dark) { details.linkform summary { color: #8ab4f8; } .ok { color: #81c784; } a.btn { border-color: #444; } }
 .setup main > section label:not(.choice) { display: flex; flex-direction: column; gap: .3rem; max-width: 22rem; }
+
+/* Setup's last step: a live check of what Oarlink finds (UX review U1, 21 Dec 2026) */
+ul.checks { list-style: none; padding: 0; margin: 1rem 0; }
+ul.checks li { display: flex; gap: .8rem; align-items: flex-start; padding: .7rem .2rem; border-bottom: 1px solid #8884; }
+ul.checks .mark { flex: 0 0 2rem; height: 2rem; border-radius: 50%; display: grid; place-items: center;
+  font-weight: 700; background: #8884; }
+ul.checks li.check-ok .mark { background: #2e7d32; color: #fff; }
+ul.checks li.check-warn .mark { background: #f9a825; color: #222; }
+ul.checks b { display: block; }
+ul.checks small { opacity: .75; font-size: .9rem; }

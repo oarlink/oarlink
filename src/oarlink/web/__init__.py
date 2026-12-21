@@ -302,6 +302,9 @@ class WebServer:
         app.router.add_get("/peloton/classes.json", self._peloton_file("classes.json"))
         app.router.add_get("/peloton/sync.json", self._peloton_file("sync.json"))
         app.router.add_get("/settings", self._file("settings.html", "text/html"))
+        app.router.add_get("/devices", self._file("devices.html", "text/html"))
+        app.router.add_get("/devices.js", self._file("devices.js", "text/javascript"))
+        app.router.add_get("/api/devices", self._devices)
         app.router.add_get("/settings.js", self._file("settings.js", "text/javascript"))
         app.router.add_get("/settings.css", self._file("settings.css", "text/css"))
         app.router.add_get("/api/status", self._get_status)
@@ -458,7 +461,15 @@ class WebServer:
         control = self.session_control.status() if self.session_control is not None else None
         status = self.status()
         out = page_status(status, self.coach, session=control)
-        problems = []  # what the page shows until it is solved (13 Dec 2026 review: unhappy flows)
+        problems = self._problems(status, control)
+        if problems:
+            out["problems"] = problems
+        out["batteries"] = self._battery_list()
+        return self._json(out)
+
+    def _problems(self, status: dict[str, Any], control: dict[str, Any] | None) -> list[str]:
+        """What the pages show until it is solved (13 Dec 2026 review: unhappy flows)."""
+        problems: list[str] = []
         if self.settings_problem:
             problems.append(
                 f"The settings file was damaged ({self.settings_problem}); what could be read is used. "
@@ -472,8 +483,8 @@ class WebServer:
                 if isinstance(device, dict) and device.get("state") == "no place":
                     who = device.get("name") or device.get("label")
                     problems.append(
-                        f"No place on the dongle for {who}: each dongle holds about three. "
-                        "Turn off what you don't use in Settings, or add a second dongle."
+                        f"No place left on the Bluetooth dongles for {who}. "
+                        "Turn off what you don't use in Settings, or plug in another dongle."
                     )
         if self.problems is not None:
             try:
@@ -482,10 +493,24 @@ class WebServer:
                 log.exception("Listing problems failed")
         if control and control.get("save_error"):
             problems.append(f"Sessions are not being saved: {control['save_error']}. Oarlink keeps trying.")
-        if problems:
-            out["problems"] = problems
-        out["batteries"] = self._battery_list()
-        return self._json(out)
+        return problems
+
+    async def _devices(self, _request: web.Request) -> web.Response:
+        """What Oarlink is connected to, per role (devices_view.py): the Devices page and setup's check."""
+        from .. import devices_view, radio_layout
+
+        control = self.session_control.status() if self.session_control is not None else None
+        status = self.status()
+        try:
+            adapters = await asyncio.to_thread(self.list_radios)
+            rows = radio_layout.capacity(self.settings, adapters)
+        except Exception as exc:  # a radio named in the settings that isn't there: the rest still shows
+            log.warning("Radio places for the Devices page: %s", exc)
+            rows = []
+        view = devices_view.build(
+            status, self.settings, self._battery_list(), rows, self._problems(status, control)
+        )
+        return self._json(view)
 
     async def _sessions_list(self, _request: web.Request) -> web.Response:
         if self.sessions is None:

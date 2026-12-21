@@ -362,3 +362,22 @@ def test_radio_plan_for_the_form_as_it_is(tmp_path):
         assert bad.status == 400
 
     run(scenario, tmp_path, list_radios=lambda: radios)
+
+
+def test_devices_page_and_its_api(tmp_path):
+    from oarlink.radio import Adapter
+
+    radios = [
+        Adapter("hci0", 0, "B8:27:EB:00:00:01", usb=False),
+        Adapter("hci1", 1, "A8:29:DC:00:00:03", usb=True),
+    ]
+
+    async def scenario(client, origin):
+        page = await client.get("/devices")
+        assert page.status == 200 and "Devices" in await page.text()
+        assert (await client.get("/devices.js")).status == 200
+        v = await (await client.get("/api/devices")).json()
+        assert v["devices"][0]["role"] == "Rower" and v["devices"][0]["name"] == "SmartRow"
+        assert v["radios"]["apps_limit"] == 3 and isinstance(v["problems"], list)
+
+    run(scenario, tmp_path, list_radios=lambda: radios)

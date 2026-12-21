@@ -130,6 +130,47 @@ $("b-strava").addEventListener("click", async () => {
   } catch (e) { say(e.message, true); }
 });
 
+// The last step (UX review U1, 21 Dec 2026): does Oarlink find what was chosen? /api/devices,
+// every two seconds while this step shows.
+let checking = null;
+
+function checkRow(level, title, detail) {
+  const li = document.createElement("li");
+  li.className = `check-${level}`;
+  const mark = document.createElement("span");
+  mark.className = "mark";
+  mark.textContent = level === "ok" ? "\u2713" : level === "warn" ? "\u2026" : "\u2013";
+  const text = document.createElement("span");
+  const b = document.createElement("b");
+  b.textContent = title;
+  const small = document.createElement("small");
+  small.textContent = detail;
+  text.append(b, small);
+  li.append(mark, text);
+  return li;
+}
+
+async function drawChecks() {
+  try {
+    const v = await api("/api/devices");
+    const rows = v.devices.map((d) => checkRow(d.level, `${d.role}: ${d.name}`, [d.state, ...d.facts].join(" \u00b7 ")));
+    const offered = v.apps.filter((a) => a.what && a.name !== "ANT+ rower");
+    if (offered.length) {
+      const connected = offered.filter((a) => a.level === "ok");
+      rows.push(checkRow(connected.length ? "ok" : "warn", "Apps can see Oarlink",
+        `${offered.map((a) => `"${a.name}"`).join(", ")} offered` + (connected.length ? " \u00b7 an app is connected" : " \u00b7 open your app to connect")));
+    }
+    for (const a of v.apps.filter((a) => a.name === "ANT+ rower")) rows.push(checkRow(a.level, "ANT+ for watches", a.state));
+    if (v.radios.missing.length) rows.push(checkRow("warn", "No place on the dongles", v.radios.missing.join(", ")));
+    $("checks").replaceChildren(...rows);
+  } catch (e) { /* Oarlink restarting: the next round shows it */ }
+}
+
+function watchChecks() {
+  drawChecks();
+  if (!checking) checking = setInterval(() => { if (steps[at] === "s-done") drawChecks(); }, 2000);
+}
+
 async function next() {
   const id = steps[at];
   const button = $("next");
@@ -158,6 +199,7 @@ async function next() {
       return;
     }
     go(at + 1);
+    if (steps[at] === "s-done") watchChecks();
   } catch (e) {
     say(e.status === 401 && id !== "s-pin" ? "Log in first (step 1)." : e.message, true);
   } finally {

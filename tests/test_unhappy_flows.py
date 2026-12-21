@@ -185,7 +185,7 @@ def test_the_pages_show_what_is_wrong(tmp_path):
                 "settings file was damaged" in text
                 and "SD card is full" in text
                 and "FTMS did not start" in text
-                and "No place on the dongle for Oarlink HR" in text
+                and "No place left on the Bluetooth dongles for Oarlink HR" in text
             )
             settings = await (await client.get("/api/settings")).json()
             assert settings["settings_problem"].startswith("Invalid value")

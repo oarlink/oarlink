@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The Devices page: /api/devices (devices_view.py) every two seconds.
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+function tile(d) {
+  const facts = d.facts.length ? `<div class="facts">${d.facts.map(esc).join(" · ")}</div>` : "";
+  const fix = d.fix ? `<a class="btn" href="${esc(d.fix.href)}">${esc(d.fix.label)}</a>` : "";
+  return `<div class="tile ${esc(d.level)}"><div class="role">${esc(d.role)}</div>` +
+    `<div class="name">${esc(d.name)}</div><div class="state">${esc(d.state)}</div>${facts}${fix}</div>`;
+}
+
+function app(a) {
+  const what = a.what ? `<div class="what">${esc(a.what)}</div>` : "";
+  return `<div class="app"><div><div>${esc(a.name)}</div>${what}</div><span class="tag ${esc(a.level)}">${esc(a.state)}</span></div>`;
+}
+
+function meter(used, limit) {
+  let out = "";
+  for (let i = 0; i < Math.max(used, limit); i++) out += `<b class="${i < used ? (i < limit ? "u" : "x") : ""}"></b>`;
+  return `<div class="meter" aria-hidden="true">${out}</div>`;
+}
+
+function radios(r) {
+  const rows = r.rows.filter((x) => x.apps);
+  if (!rows.length) return `<p class="muted">No radio offers devices to apps.</p>`;
+  let html = `<div class="row"><b>All dongles</b><span>${r.apps_used} of ${r.apps_limit} used</span></div>` + meter(r.apps_used, r.apps_limit);
+  for (const x of rows) html += `<div class="row"><span>${esc(x.label)}</span><span>${x.apps.used} of ${x.apps.limit}</span></div>` + meter(x.apps.used, x.apps.limit);
+  html += r.missing.length
+    ? `<p class="muted" style="color:var(--warn)">No place for ${esc(r.missing.join(", "))}: turn off something you don't use in Settings, or plug in another dongle.</p>`
+    : `<p class="muted">Oarlink puts each device on a dongle with room.</p>`;
+  return html;
+}
+
+async function refresh() {
+  try {
+    const r = await fetch("/api/devices", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    const v = await r.json();
+    $("tiles").innerHTML = v.devices.map(tile).join("");
+    $("apps").innerHTML = v.apps.length ? v.apps.map(app).join("") : `<p class="muted">Nothing is offered to apps (Settings, Apps and watches).</p>`;
+    $("radios").innerHTML = radios(v.radios);
+    $("problems").hidden = !v.problems.length;
+    $("problems").textContent = v.problems.join(" ");
+  } catch (e) {
+    $("problems").hidden = false;
+    $("problems").textContent = "Oarlink does not answer; it may be restarting.";
+  }
+}
+
+refresh();
+setInterval(refresh, 2000);

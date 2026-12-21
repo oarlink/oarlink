@@ -1,0 +1,122 @@
+"""The Devices page's view (devices_view.py): a tile per role, the apps, the radios' places."""
+
+from __future__ import annotations
+
+from oarlink import devices_view
+from oarlink.settings import Settings
+
+
+def status(**kw):
+    base = {
+        "source": {"name": "SmartRow", "connected": True},
+        "metrics": {
+            "stroke_rate_spm": 24.4,
+            "heart_rate_bpm": 138,
+            "heart_rate_source": "ant_strap",
+            "temperature_c": 15.6,
+            "force_curve_n": [1, 2],
+        },
+        "outputs": {
+            "ble": {
+                "devices": [
+                    {"label": "FTMS rower", "name": "Oarlink", "apps": 1, "state": "connected"},
+                    {"label": "PM5", "name": "PM5 431099999", "apps": 0, "state": "advertising"},
+                ]
+            },
+            "ANT+": {},
+        },
+    }
+    base.update(kw)
+    return base
+
+
+ROWS = [
+    {
+        "radio": "hci0",
+        "label": "Built-in radio",
+        "apps": None,
+        "reads": {"items": ["Rower", "Bluetooth strap"], "used": 2, "limit": 6, "shared": False},
+    },
+    {
+        "radio": "hci2",
+        "label": "Dongle 11:22",
+        "apps": {"items": ["FTMS rower", "PM5"], "used": 2, "limit": 3, "over": []},
+        "reads": None,
+    },
+]
+
+
+def test_a_tile_per_role_and_the_apps():
+    s = Settings()
+    s.source.kind = "smartrow"
+    batteries = [{"name": "Polar H10", "percent": 80, "level": "ok", "stale": False}]
+    v = devices_view.build(status(), s, batteries, ROWS, [])
+    rower, hr = v["devices"][0], v["devices"][1]
+    assert (rower["name"], rower["state"], rower["level"]) == ("SmartRow", "Connected", "ok")
+    assert "Over the built-in radio" in rower["facts"] and "24 strokes/min" in rower["facts"]
+    assert (hr["name"], hr["state"]) == (
+        "138 bpm",
+        "From the ANT+ strap",
+    ) and "Polar H10: Battery 80 %" in hr["facts"]
+    assert [a["state"] for a in v["apps"]] == ["1 app connected", "Offered, no app yet", "Sending"]
+    assert (v["radios"]["apps_used"], v["radios"]["apps_limit"], v["radios"]["missing"]) == (2, 3, [])
+
+
+def test_what_is_missing_says_what_to_do():
+    s = Settings()
+    s.source.kind = "pm5"
+    st = status(source={"name": "looking for a rower", "connected": False}, metrics={"force_curve_n": []})
+    st["outputs"].pop("ANT+")
+    rows = [
+        *ROWS,
+        {
+            "radio": None,
+            "label": "No place left for the apps",
+            "apps": None,
+            "reads": None,
+            "missing": ["Heart rate sensor"],
+        },
+    ]
+    v = devices_view.build(st, s, [], rows, ["The SD card is full."])
+    rower, hr = v["devices"][0], v["devices"][1]
+    assert rower["level"] == "warn" and "pull the handle" in rower["state"]
+    assert "Force curve: yes, the coach can work" in rower["facts"]  # a PM5 gives one
+    assert hr["level"] == "warn" and "wet the electrodes, then put it on" in hr["state"]
+    assert v["apps"][-1]["level"] == "warn" and "ANT+ stick not found" in v["apps"][-1]["state"]
+    assert v["radios"]["missing"] == ["Heart rate sensor"] and v["problems"] == ["The SD card is full."]
+
+
+def test_the_seat_and_room_show_only_when_used():
+    s = Settings()
+    s.coach.seat_sensor = "off"
+    s.temperature.ant = False
+    roles = [d["role"] for d in devices_view.build(status(), s, [], ROWS, [])["devices"]]
+    assert roles == ["Rower", "Heart rate"]
+    s.coach.seat_sensor = "pod"
+    s.temperature.ant = True
+    pod = {"name": "Seat pod", "percent": 12, "level": "low", "stale": False}
+    tiles = devices_view.build(status(), s, [pod], ROWS, [])["devices"]
+    assert [d["role"] for d in tiles] == ["Rower", "Heart rate", "Seat", "Room"]
+    assert tiles[2]["level"] == "warn" and "Battery 12 %" in tiles[2]["facts"]
+    assert tiles[3]["name"] == "15.6 °C"
+
+
+def test_only_the_apps_count_as_no_place():
+    rows = [
+        {
+            "radio": None,
+            "label": "No radio for the sources",
+            "apps": None,
+            "reads": None,
+            "missing": ["Rower"],
+        },
+        {
+            "radio": None,
+            "label": "No place left for the apps",
+            "apps": None,
+            "reads": None,
+            "missing": ["PM5"],
+        },
+    ]
+    r = devices_view.radios(rows)
+    assert (r["missing"], r["no_radio"]) == (["PM5"], ["Rower"])

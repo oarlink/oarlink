@@ -22,8 +22,10 @@ classes view, with Oarlink's wording, and a Settings button to Oarlink's setting
 the status, the session's own buttons while a session runs, and a menu for the rest, Discard last
 and apart from Done. -->
 <header>
-  <span class="dot" id="dot"></span>
-  <span id="where">Connecting…</span>
+  <a href="/devices" title="Devices: what Oarlink is connected to" style="color:inherit;text-decoration:none;display:contents">
+    <span class="dot" id="dot"></span>
+    <span id="where">Connecting…</span>
+  </a>
   <span id="awake" hidden title="This page is keeping the screen on">screen on</span>
   <span id="note" hidden></span>
   <button id="close" hidden>Close</button>
@@ -42,6 +44,7 @@ and apart from Done. -->
   <button id="float" hidden title="Keep the coach in a floating window over other apps">Float</button>
   <button id="pipShapeBtn" hidden title="The floating window's shape: wide (5:4) or tall (4:5)">Shape: wide</button>
   <button id="beepBtn" title="Beeps at 3, 2, 1 and at the change of step of a planned workout (on this device)">Beeps: on</button>
+  <a class="btn" id="devicesBtn" href="/devices">Devices</a>
   <a class="btn" id="settingsBtn" href="/settings">Settings</a>
   <button id="discardBtn" class="danger" hidden title="Discard this session: not uploaded; its files go to the discarded folder on the Pi">Discard this session</button>
 </nav>
