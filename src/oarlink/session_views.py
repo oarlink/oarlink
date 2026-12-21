@@ -16,6 +16,7 @@ sessions, so each session's view is kept until its file changes.
 from __future__ import annotations
 
 import contextlib
+import itertools
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -191,6 +192,10 @@ class SessionViews:
             day = datetime.fromtimestamp(p["started_at"])
             monday = (day - timedelta(days=day.weekday())).strftime("%Y-%m-%d")
             w = by_week.setdefault(monday, {"week": monday, "sessions": 0, "distance_m": 0, "rowing_s": 0})
+            for kind in ("power", "hr"):  # time per zone this week (open point 10)
+                total = w.setdefault(f"{kind}_zones_s", {})
+                for name, s in (p.get("zones") or {}).get(kind, {}).items():
+                    total[name] = total.get(name, 0) + s
             w["sessions"] += 1
             w["distance_m"] += p["distance_m"]
             w["rowing_s"] += p["rowing_s"]
@@ -284,6 +289,34 @@ def _efforts_mean(intervals: list[dict[str, Any]], key: str) -> float | None:
     return round(sum(v * n for v, n in got) / sum(n for _, n in got), 1) if got else None
 
 
+MAX_STROKE_GAP_S = 6.0  # longer between two strokes: a pause, not time in a zone
+
+
+def zone_seconds(record: dict[str, Any]) -> dict[str, dict[str, float]]:
+    """Time per power zone (the session's power_bands) and per heart-rate zone (its hr_zones), from
+    its strokes: each stroke counts until the next, pauses left out (open point 10, 21 Dec 2026)."""
+    rows = strokes(record) if record.get("rows") else []  # an old or partial record: no strokes
+    bands = record.get("power_bands") or []
+    hz = record.get("hr_zones") or {}
+    tops, names = hz.get("tops") or [], hz.get("names") or []
+    power: dict[str, float] = {}
+    heart: dict[str, float] = {}
+    for a, b in itertools.pairwise(rows):
+        dt = b["t"] - a["t"]
+        if not 0 < dt <= MAX_STROKE_GAP_S:
+            continue
+        w = a.get("power_w") or 0
+        for name, lo, hi in bands:
+            if (lo is None or w >= lo) and (hi is None or w < hi):
+                power[name] = power.get(name, 0.0) + dt
+                break
+        bpm = a.get("heart_rate")
+        if bpm and tops and len(names) >= len(tops):
+            k = next((i for i, top in enumerate(tops) if bpm <= top), len(tops) - 1)
+            heart[names[k]] = heart.get(names[k], 0.0) + dt
+    return {"power": {k: round(v) for k, v in power.items()}, "hr": {k: round(v) for k, v in heart.items()}}
+
+
 def session_point(record: dict[str, Any]) -> dict[str, Any]:
     """One session's numbers for the progress charts."""
     iv = record.get("intervals") or []
@@ -298,6 +331,7 @@ def session_point(record: dict[str, Any]) -> dict[str, Any]:
     recovery = _mean(recoveries)
     return {
         "id": record.get("id"),
+        "zones": zone_seconds(record),
         "drill": bool(record.get("drill")),
         "started_at": record.get("started_at"),
         "rowing_s": record.get("rowing_s", 0),

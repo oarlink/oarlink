@@ -2016,7 +2016,7 @@ def _rhythm_thresholds() -> dict:
         "warmup_s": rhythm.WARMUP_S,
         "after_effort_s": rhythm.AFTER_EFFORT_S,
         "min_strokes": rhythm.MIN_STROKES,
-        "aim_ratio": rhythm.AIM_RATIO,
+        "aim_ratio": {str(r): rhythm.aim_ratio(r) for r in (18, 20, 24, 28, 32)},
         "low_rate_spm": rhythm.LOW_RATE_SPM,
         "near_aim": rhythm.NEAR_AIM,
         "rough_above_spm": rhythm.ROUGH_ABOVE_SPM,

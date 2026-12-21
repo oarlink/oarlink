@@ -69,7 +69,7 @@ and what to do when the PIN is gone. -->
         then <code>sudo systemctl restart oarlink</code>.</p></details>
   </div>
 </form>
-<form id="settings" hidden>
+<form id="settings" hidden novalidate>
   <fieldset id="rower" data-section="Rower">
     <legend>Rower</legend>
     <label>Kind of rower
@@ -129,7 +129,9 @@ and what to do when the PIN is gone. -->
     <label><input type="checkbox" id="ftms-bike"> Bike apps, such as Zwift as a cyclist <span class="muted">(Bluetooth FTMS bike)</span></label>
     <label><input type="checkbox" id="cps"> Watches without rowing: power as a bike <span class="muted">(Bluetooth cycling power, CPS)</span></label>
     <label><input type="checkbox" id="csc"> Watches without rowing: cadence and speed <span class="muted">(Bluetooth CSC)</span></label>
-    <label data-show="cps csc">Wheel size for CPS and CSC, in mm (set the watch to the same) <input type="number" id="wheel-mm" min="500" max="3000"></label>
+    <label class="field" data-show="cps csc"><span class="name">Wheel size for CPS and CSC</span>
+        <span class="unit-input"><input type="number" id="wheel-mm" min="500" max="3000" inputmode="numeric"><span class="unit">mm</span></span>
+        <small class="help">Set your watch to the same size.</small></label>
     <label>Without a Bluetooth dongle, offer only
       <select id="one-radio-profile">
         <option value="ftms">FTMS</option>
@@ -165,10 +167,18 @@ and what to do when the PIN is gone. -->
           <option value="high">More</option>
         </select>
       </label>
-      <label>Rowing FTP in W (0: from intervals.icu, or none) <input type="number" id="coach-ftp" min="0" max="1000"></label>
-      <label>W' in J (0: from intervals.icu, or none) <input type="number" id="coach-w-prime" min="0" max="100000"></label>
-      <label>Maximum heart rate (0: from intervals.icu, or none) <input type="number" id="coach-max-hr" min="0" max="230"></label>
-      <label>Body weight in kg (0: not used; for force per kg and weight-corrected test times) <input type="number" id="coach-weight" min="0" max="200" step="0.1"></label>
+      <label class="field"><span class="name">Rowing FTP</span>
+        <span class="unit-input"><input type="number" id="coach-ftp" min="50" max="1000" inputmode="numeric" data-empty="from intervals.icu"><span class="unit">W</span></span>
+        <small class="help">Leave empty to take it from intervals.icu, if linked.</small></label>
+      <label class="field"><span class="name">W′ (anaerobic capacity)</span>
+        <span class="unit-input"><input type="number" id="coach-w-prime" min="1000" max="100000" inputmode="numeric" data-empty="from intervals.icu"><span class="unit">J</span></span>
+        <small class="help">Leave empty to take it from intervals.icu, if linked.</small></label>
+      <label class="field"><span class="name">Maximum heart rate</span>
+        <span class="unit-input"><input type="number" id="coach-max-hr" min="100" max="230" inputmode="numeric" data-empty="from intervals.icu"><span class="unit">bpm</span></span>
+        <small class="help">Leave empty to take it from intervals.icu, if linked.</small></label>
+      <label class="field"><span class="name">Body weight</span>
+        <span class="unit-input"><input type="number" id="coach-weight" min="30" max="200" step="0.1" inputmode="decimal" data-empty="not set"><span class="unit">kg</span></span>
+        <small class="help">For force per kg and weight-corrected test times. Leave empty if you prefer not to say.</small></label>
       <label>Heart-rate zones: each zone's top in bpm, such as 125,140,155,170,185 (empty: from intervals.icu, else from the maximum heart rate)
         <input type="text" id="coach-hr-zones" autocomplete="off" inputmode="numeric"></label>
       <p class="hint" id="coach-numbers"></p>
@@ -260,7 +270,8 @@ and what to do when the PIN is gone. -->
     <label><input type="checkbox" id="mqtt"> Publish to an MQTT broker</label>
     <div data-show="mqtt">
       <label>MQTT broker <input type="text" id="mqtt-broker"></label>
-      <label>Port <input type="number" id="mqtt-port" min="1" max="65535"></label>
+      <label class="field"><span class="name">Port</span>
+        <span class="unit-input"><input type="number" id="mqtt-port" min="1" max="65535" inputmode="numeric"></span></label>
       <label><input type="checkbox" id="mqtt-tls"> With TLS</label>
       <label>User name (password: oarlink --setup-mqtt) <input type="text" id="mqtt-username"></label>
       <label>Topic <input type="text" id="mqtt-topic"></label>
@@ -284,12 +295,15 @@ and what to do when the PIN is gone. -->
       <input type="text" id="seat-pod-address" autocomplete="off"></label>
     <label>Only this WitMotion (its address; empty: the first one heard)
       <input type="text" id="witmotion-address" autocomplete="off"></label>
-    <label>Only this ANT+ heart rate strap (its number; 0: the first one heard)
-      <input type="number" id="ant-strap-number" min="0" max="65535"></label>
-    <label>Only this ANT+ temperature sensor (its number; 0: the first one heard)
-      <input type="number" id="temperature-number" min="0" max="65535"></label>
-    <label>ANT+ number of the rower for watches (0: automatic, a number that stays the same on this Pi)
-      <input type="number" id="ant-device-number" min="0" max="65535"></label>
+    <label class="field"><span class="name">Only this ANT+ heart rate strap</span>
+        <span class="unit-input"><input type="number" id="ant-strap-number" min="1" max="65535" inputmode="numeric" data-empty="the first one heard"></span>
+        <small class="help">Its ANT+ number.</small></label>
+    <label class="field"><span class="name">Only this ANT+ temperature sensor</span>
+        <span class="unit-input"><input type="number" id="temperature-number" min="1" max="65535" inputmode="numeric" data-empty="the first one heard"></span>
+        <small class="help">Its ANT+ number.</small></label>
+    <label class="field"><span class="name">ANT+ number of the rower for watches</span>
+        <span class="unit-input"><input type="number" id="ant-device-number" min="1" max="65535" inputmode="numeric" data-empty="automatic"></span>
+        <small class="help">Empty: a number that stays the same on this Pi.</small></label>
     <label>Radio for the rower <select id="radio-rower"></select></label>
     <label>Radio for the Bluetooth strap <select id="radio-strap"></select></label>
     <label>Radio for the seat pod <select id="radio-seat-pod"></select></label>
@@ -326,6 +340,7 @@ and what to do when the PIN is gone. -->
 <script src="/pinpad.js"></script>
 <script src="/settings.js"></script>
 <script src="/settings-rules.js"></script>
+<script src="/settings-fields.js"></script>
 <script src="/settings-nav.js"></script>
 </body>
 </html>

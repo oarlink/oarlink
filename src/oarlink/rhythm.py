@@ -37,8 +37,20 @@ WARMUP_S = 120.0  # Easy rhythm from here on (the first minutes are settling in)
 AFTER_EFFORT_S = 35.0  # strokes this soon after an effort are recovery from it, not Easy rowing
 MIN_STROKES = 10  # fewer strokes with a drive time: no rhythm reported
 PERIOD_TOL = 0.25  # a stroke whose flag cycle and stroke rate disagree by more than this is skipped
-AIM_RATIO = 2.0  # the usual aim at low rates: recovery about twice the drive
-LOW_RATE_SPM = 24.0  # the aim is given only at or below this rate
+AIM_RATIO = 2.0  # the aim at 22 spm (the old fixed aim, below 24 spm): recovery about twice the drive
+# The aim moves with the rate (open point 10, 21 Dec 2026): the drive's share of the stroke rises with
+# the rate, about 31 % at 20 spm and 40 % at 30 (Quiske's target line; Kleshnev 2.2.2 gives the same
+# rise on the water, 30 % at 15 to 50 % at 32.5). Given up to the rate the pulley's estimate holds.
+AIM_SHARE_AT_20, AIM_SHARE_PER_SPM = 0.31, 0.009
+LOW_RATE_SPM = 32.0  # the aim is given only at or below this rate (ROUGH_ABOVE_SPM)
+
+
+def aim_ratio(spm: float) -> float:
+    """Recovery / drive that suits this rate."""
+    share = min(0.55, max(0.25, AIM_SHARE_AT_20 + AIM_SHARE_PER_SPM * (spm - 20)))
+    return round((1 - share) / share, 2)
+
+
 NEAR_AIM = 1.7  # from here the rhythm counts as close to the aim
 ROUGH_ABOVE_SPM = 32.0  # pulley estimates above this rate are marked rough (calibrated at 18-30 spm)
 
@@ -131,7 +143,7 @@ def live(log: list[tuple], now: float) -> dict | None:
         "drive_s": round(drive, 2),
         "recovery_s": round(recovery, 2),
         "ratio": round(recovery / drive, 2),
-        "aim": AIM_RATIO,
+        "aim": aim_ratio(spm),
         "source": got[0][1][2],
     }
     if out["source"] == "seat":  # the parts, for the screens' bar (each a median of the same strokes)
@@ -310,14 +322,15 @@ def rhythm_findings(rh: dict | None) -> list[str]:
         )
         estimated = ""
         if easy["spm"] <= LOW_RATE_SPM:
-            if easy["ratio"] >= NEAR_AIM:
-                text += f" Close to the usual aim of {_ratio(AIM_RATIO)} at this rate."
+            aim = aim_ratio(easy["spm"])
+            if easy["ratio"] >= aim * NEAR_AIM / AIM_RATIO:
+                text += f" Close to the aim of {_ratio(aim)} at this rate."
             else:
                 period = 60.0 / easy["spm"]
-                drive = period / (1 + AIM_RATIO)
+                drive = period / (1 + aim)
                 text += (
-                    f" At {easy['spm']:.0f} spm a stroke takes {period:.1f} s, so the usual aim of "
-                    f"{_ratio(AIM_RATIO)} means a drive of about {drive:.1f} s: a firmer, quicker push "
+                    f" At {easy['spm']:.0f} spm a stroke takes {period:.1f} s, so the aim of "
+                    f"{_ratio(aim)} for this rate means a drive of about {drive:.1f} s: a firmer, quicker push "
                     "from the catch, not only a slower slide."
                 )
         out.append(text)

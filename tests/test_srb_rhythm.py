@@ -56,15 +56,18 @@ class RhythmTest(unittest.TestCase):
         text = rhythm.rhythm_findings(rh)
         self.assertEqual(len(text), 2)
         self.assertIn("drive estimated from the pulley", text[0])
-        self.assertIn("usual aim of 1:2 means a drive of about 1.0 s", text[0])
+        self.assertIn("aim of 1:2.2 for this rate means a drive of about 0.9 s", text[0])
         self.assertIn("1:1.2", text[0])
         self.assertNotIn("estimated", text[1])
         self.assertTrue(text[1].startswith("Rhythm in efforts: I1 1:"))
 
     def test_close_to_aim_and_no_aim_at_high_rate(self):
         easy = {"strokes": 50, "spm": 20, "drive_s": 1.0, "recovery_s": 2.0, "ratio": 2.0, "source": "handle"}
-        self.assertIn("Close to the usual aim", rhythm.rhythm_findings({"easy": easy, "efforts": []})[0])
-        fast = {**easy, "spm": 28, "ratio": 1.1}
+        self.assertIn("Close to the aim", rhythm.rhythm_findings({"easy": easy, "efforts": []})[0])
+        # the aim moves with the rate (21 Dec 2026): about 1:1.6 at 28 spm; none above 32
+        at28 = rhythm.rhythm_findings({"easy": {**easy, "spm": 28, "ratio": 1.1}, "efforts": []})[0]
+        self.assertIn("aim of 1:1.6", at28)
+        fast = {**easy, "spm": 34, "ratio": 1.1}
         self.assertNotIn("aim", rhythm.rhythm_findings({"easy": fast, "efforts": []})[0])
 
     def test_rough_above_32_spm(self):
@@ -93,13 +96,17 @@ class RhythmTest(unittest.TestCase):
                 "drive_s": round(d, 2),
                 "recovery_s": round(3.0 - d, 2),
                 "ratio": round((3.0 - d) / d, 2),
-                "aim": 2.0,
+                "aim": rhythm.aim_ratio(20),  # 1:2.2 at 20 spm
                 "source": "pulley",
             },
         )
         self.assertIsNone(rhythm.live(log, now=27.0 + rhythm.LIVE_STALE_S + 1))  # stopped rowing
         fast = [row(t * 2.0, 30, flag=0.7, rec=1.3) for t in range(10)]
-        self.assertIsNone(rhythm.live(fast, now=18.5))  # above 24 spm: 1:2 isn't the aim there
+        self.assertEqual(
+            rhythm.live(fast, now=18.5)["aim"], rhythm.aim_ratio(30)
+        )  # the aim moves with the rate
+        faster = [row(t * 1.7, 35, flag=0.6, rec=1.1) for t in range(10)]
+        self.assertIsNone(rhythm.live(faster, now=16.0))  # above 32 spm the pulley's estimate is rough
         self.assertIsNone(rhythm.live([row(t * 3.0, 20) for t in range(10)], now=27.5))  # no flag
         self.assertIsNone(rhythm.live([], now=0))
 

@@ -395,7 +395,7 @@ function renderRowing(st) {
   // The curve and the cue: the effort's, or Easy's (with its rhythm and technique), or Recovery's.
   $("rowing").classList.toggle("coached", !!coach);
   $("rCurveTile").hidden = !coach;
-  $("rCue").hidden = !coach;
+  $("rCue").hidden = !coach || !cuesOn;
   const rhythm = curve && !effort && !recovery && rowing ? coach.rhythm : null;
   $("rRhythm").hidden = !rhythm;
   if (rhythm) drawRhythm($("rRhythm"), rhythm);
@@ -415,6 +415,7 @@ function renderRowing(st) {
     cue.textContent = text;
     cue.className = cueColour ? "cue" : "cue none";
     cue.style.background = cueColour || "";
+    if (cueColour) say(text);
   } else if (coach && recovery) {
     if (curve) drawCurve($("rCurve"), coach.stroke_curve, coach.steady_curve, C.blue, "both", true, null, forceScale(st));
     curveHead("rNote", {}, "");
@@ -433,6 +434,7 @@ function renderRowing(st) {
     cue.textContent = text;
     cue.className = cueColour ? "cue" : drift ? "cue none drift" : "cue none";
     cue.style.background = cueColour || "";
+    if (cueColour) say(text);
   }
 
   let footer = `${m.stroke_count ?? 0} strokes`;
@@ -633,6 +635,42 @@ function scheduleBeeps(cd) {  // once per change of step, from 4.5 s out: three 
   [3, 2, 1].forEach((k) => { if (cd.left > k + 0.05) beep(t0 + cd.left - k, 880, 0.15); });
   beep(t0 + cd.left, 1320, 0.45);
 }
+// The coach's cue spoken (open point 10, 21 Dec 2026): eyes on the stroke, not on the screen. A new
+// cue is said once; the same one again only after VOICE_REPEAT_S. Per device, like the beeps.
+// Cues off: rowing without live cues, the summary afterwards only.
+const VOICE_REPEAT_S = 30;
+let voiceOn = false, cuesOn = true, lastSaid = { text: "", at: 0 };
+try { voiceOn = localStorage.getItem("voice") === "on"; cuesOn = localStorage.getItem("cues") !== "off"; } catch (e) { /* defaults */ }
+function say(text) {
+  if (!voiceOn || !cuesOn || !text || !("speechSynthesis" in window)) return;
+  const now = Date.now() / 1000;
+  if (text === lastSaid.text && now - lastSaid.at < VOICE_REPEAT_S) return;
+  lastSaid = { text, at: now };
+  const u = new SpeechSynthesisUtterance(text.toLowerCase());
+  u.lang = "en-GB";
+  u.rate = 1.05;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+}
+const voiceBtn = $("voiceBtn"), cuesBtn = $("cuesBtn");
+const showVoice = () => {
+  voiceBtn.textContent = `Voice: ${voiceOn ? "on" : "off"}`;
+  cuesBtn.textContent = `Live cues: ${cuesOn ? "on" : "off"}`;
+  voiceBtn.hidden = !cuesOn || !("speechSynthesis" in window);
+};
+showVoice();
+voiceBtn.addEventListener("click", () => {
+  voiceOn = !voiceOn; showVoice();
+  try { localStorage.setItem("voice", voiceOn ? "on" : "off"); } catch (e) { /* not kept: fine */ }
+  lastSaid = { text: "", at: 0 };
+  if (voiceOn) say("Voice on");  // a test, and iOS needs the first one from a tap
+});
+cuesBtn.addEventListener("click", () => {
+  cuesOn = !cuesOn; showVoice();
+  try { localStorage.setItem("cues", cuesOn ? "on" : "off"); } catch (e) { /* not kept: fine */ }
+  if (!cuesOn && "speechSynthesis" in window) speechSynthesis.cancel();
+  if (state) render();
+});
 const beepBtn = $("beepBtn");
 const showBeeps = () => { beepBtn.textContent = `Beeps: ${beepsOn ? "on" : "off"}`; };
 showBeeps();
@@ -1866,7 +1904,7 @@ function partsCard(s) {
   const early = ph.load != null && ph.load <= 0;
   const key = [["slack", "legs, before the handle takes load"], ["legs", "legs"], ["body", "body and arms"],
                ["parked", "parked: hands away, body over"], ["slide", "slide"],
-               ...(early ? [["early", "handle loaded before the seat moved"]] : []), ["aim", "where the drive would end at 1:2"]];
+               ...(early ? [["early", "handle loaded before the seat moved"]] : []), ["aim", "where the drive would end at the aim for this rate"]];
   key.forEach(([part, label], k) => {
     const x = P + (k % 2) * (W / 2), y = ky + Math.floor(k / 2) * 44;
     if (part === "aim") {

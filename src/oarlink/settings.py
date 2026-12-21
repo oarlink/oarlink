@@ -323,6 +323,8 @@ def _section(cls: type, data: dict[str, Any], name: str) -> Any:
             log.warning("Unknown setting %s.%s ignored", name, key)
             continue
         default = getattr(obj, key)
+        if type(default) is float and type(value) is int:
+            value = float(value)  # 80 is a fine weight: JSON and TOML write a whole number without .0
         if type(value) is not type(default):
             raise ValueError(f"{name}.{key} must be {type(default).__name__}, not {value!r}")
         setattr(obj, key, value)

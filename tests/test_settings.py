@@ -69,3 +69,9 @@ def test_control_characters_are_refused(tmp_path):
     s.source.rower_address = "a\nb"
     with pytest.raises(ValueError):
         settings.save(s, tmp_path / "s.toml")
+
+
+def test_a_whole_number_is_fine_for_a_decimal_setting():
+    """21 Dec 2026: a weight of 80 gave "coach.weight_kg must be float, not 80"."""
+    s = settings.from_dict({"coach": {"weight_kg": 80}})
+    assert s.coach.weight_kg == 80.0 and isinstance(s.coach.weight_kg, float)
