@@ -26,6 +26,7 @@ has just installed Oarlink. Everything here can be changed later on the Settings
       This tablet stays logged in.</p>
     <label>PIN <input type="password" id="pin1" inputmode="numeric" autocomplete="new-password" maxlength="12"></label>
     <label id="pin2-label">Again <input type="password" id="pin2" inputmode="numeric" autocomplete="new-password" maxlength="12"></label>
+    <div class="pinpad" data-fields="pin1 pin2" data-ok="next"></div>
   </section>
 
   <section class="step" id="s-rower" data-title="Rower">
@@ -138,6 +139,7 @@ has just installed Oarlink. Everything here can be changed later on the Settings
     <button type="button" id="next" class="primary">Next</button>
   </div>
 </main>
+<script src="/pinpad.js"></script>
 <script src="/setup.js"></script>
 </body>
 </html>

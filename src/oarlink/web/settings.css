@@ -143,3 +143,10 @@ body.setup { max-width: 62rem; }
   body.setup fieldset.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
   body.setup fieldset.choices > label.choice { margin: .4rem 0; }
 }
+
+/* The on-screen number pad for the PIN (21 Dec 2026): keys of 64 px, three across */
+.pinpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; max-width: 20rem; margin: .8rem 0; }
+.pinpad button { min-height: 64px; margin: 0; font-size: 1.6rem; border-radius: 12px; }
+.pinpad button.primary { font-size: 1.2rem; }
+.pinpad button.del { font-size: 1.4rem; }
+.login-card:has(.pinpad button) #login-button { display: none; }  /* the pad's OK logs in */

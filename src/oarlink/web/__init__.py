@@ -317,6 +317,7 @@ class WebServer:
         app.router.add_post("/api/devices/only", self._only_device)
         app.router.add_get("/settings.js", self._file("settings.js", "text/javascript"))
         app.router.add_get("/settings-nav.js", self._file("settings-nav.js", "text/javascript"))
+        app.router.add_get("/pinpad.js", self._file("pinpad.js", "text/javascript"))
         app.router.add_get("/settings.css", self._file("settings.css", "text/css"))
         app.router.add_get("/api/status", self._get_status)
         app.router.add_get("/api/settings", self._get_settings)
