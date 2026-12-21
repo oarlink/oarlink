@@ -10,7 +10,11 @@ was tested with Garmin watches there:
 - page 16 carries no heart rate when it comes from the rower: PiRowFlo found the S4's value
   smoothed and 7 to 14 s behind the strap. Heart rate straight from a strap (ANT+ or BLE)
   does go in page 16 (decided 11 Dec 2026), with data source "heart rate monitor";
-- page 22 byte 7 is 0x31, page 16 byte 7 is 0x34 (FE state IN USE, distance enabled);
+- page 22 byte 7 is 0x31, page 16 byte 7 is 0x34 while rowing (FE state IN USE, distance
+  enabled). The FE state follows the FE profile (Rev 5.0, 6.1 and 6.3), as PiRowFlo does since
+  a88fa18 (20 Dec 2026): READY before the first stroke, IN USE while rowing, FINISHED once the
+  session is over. A Garmin Forerunner 970 ignored these states in PiRowFlo's test (December 2026);
+  the profile says a display "should" start and stop its timer on them;
 - the device number comes from /etc/machine-id with the same formula, so a watch that
   paired with PiRowFlo on this Pi finds Oarlink as the same rower.
 """
@@ -21,7 +25,7 @@ import hashlib
 import os
 from pathlib import Path
 
-from ..metrics import Metrics
+from ..metrics import Metrics, SessionState
 
 FE_DEVICE_TYPE = 17
 FE_PERIOD = 8192  # 4 Hz
@@ -30,8 +34,11 @@ HRM_PERIOD = 8070  # 4.06 Hz
 RF_FREQUENCY = 57  # 2457 MHz
 
 EQUIPMENT_ROWER = 0x16
-PAGE16_CAPABILITIES_STATE = 0x34  # FE state IN USE (0x30) | distance travelled enabled (0x04)
-PAGE22_FLAGS = 0x31  # as PiRowFlo sends it, tested with Garmin watches
+PAGE16_CAPABILITIES = 0x04  # distance travelled enabled; the FE state goes in bits 4-6
+PAGE22_FLAGS = 0x01  # as PiRowFlo sends it (0x31 while rowing), tested with Garmin watches
+FE_READY, FE_IN_USE, FE_FINISHED = 2, 3, 4  # FE profile 6.1 (1 is ASLEEP, which a Pi never is)
+# A pause this long ends the session, as Oarlink's recording closes it (recording.END_AFTER_S)
+FE_FINISHED_AFTER_S = 120.0
 MANUFACTURER_WATERROWER = 118
 MODEL_NUMBER = 2875
 FALLBACK_DEVICE_NUMBER = 57591  # FortiusANT's fixed number, when there is no machine id
@@ -65,29 +72,50 @@ STRAP_SOURCES = frozenset({"ant_strap", "ble_strap", "pm5_app"})  # pm5_app: a s
 HR_SOURCE_HRM = 0x01  # page 16 byte 7 bits 0-1, FE-C profile: 1 = heart rate monitor [not checked on a watch]
 
 
-def page16(m: Metrics) -> list[int]:
+class FeState:
+    """The FE state for each message: READY until the first stroke, IN USE while rowing and
+    pausing, FINISHED after a reset or a pause of FE_FINISHED_AFTER_S, until the next stroke."""
+
+    def __init__(self) -> None:
+        self.rowed = False
+        self.paused_since: float | None = None
+
+    def update(self, m: Metrics) -> int:
+        if m.state is SessionState.ROWING:
+            self.rowed, self.paused_since = True, None
+            return FE_IN_USE
+        if not self.rowed:
+            return FE_READY
+        if m.state is SessionState.WAITING:  # reset after rowing: a new session starts with a stroke
+            return FE_FINISHED
+        if self.paused_since is None:
+            self.paused_since = m.time
+        return FE_FINISHED if m.time - self.paused_since >= FE_FINISHED_AFTER_S else FE_IN_USE
+
+
+def page16(m: Metrics, state: int = FE_IN_USE) -> list[int]:
     """General FE Data: elapsed time (0.25 s, rolls over at 64 s), distance (m, rolls over
     at 256), speed (0.001 m/s), heart rate only when it comes straight from a strap."""
     elapsed = int(m.elapsed_s * 4) % 256
     distance = int(m.distance_m) % 256
     speed = _speed_mm_s(m)
-    heart, flags = 0xFF, PAGE16_CAPABILITIES_STATE
+    heart, flags = 0xFF, state << 4 | PAGE16_CAPABILITIES
     if m.heart_rate_bpm and m.heart_rate_source in STRAP_SOURCES:
         heart, flags = min(0xFE, m.heart_rate_bpm), flags | HR_SOURCE_HRM
     return [16, EQUIPMENT_ROWER, elapsed, distance, speed & 0xFF, speed >> 8, heart, flags]
 
 
-def page22(m: Metrics) -> list[int]:
+def page22(m: Metrics, state: int = FE_IN_USE) -> list[int]:
     """Rower data: stroke count (rolls over at 256), cadence (strokes/min), power (W)."""
     strokes = m.strokes % 256
     cadence = min(0xFE, round(m.stroke_rate_spm or 0))
     power = min(0xFFFE, max(0, round(m.power_w or 0)))
-    return [22, 0xFF, 0xFF, strokes, cadence, power & 0xFF, power >> 8, PAGE22_FLAGS]
+    return [22, 0xFF, 0xFF, strokes, cadence, power & 0xFF, power >> 8, state << 4 | PAGE22_FLAGS]
 
 
-def fe_page(m: Metrics, count: int) -> list[int]:
+def fe_page(m: Metrics, count: int, state: int = FE_IN_USE) -> list[int]:
     """The data page for transmission number `count`: 16 and 22 take turns, two each."""
-    return page22(m) if count % 4 >= 2 else page16(m)
+    return page22(m, state) if count % 4 >= 2 else page16(m, state)
 
 
 class HeartBeats:

@@ -122,6 +122,9 @@ def test_fit_file_reads_back_with_garmins_sdk(tmp_path):
     assert len(messages["lap_mesgs"]) == 1 and messages["activity_mesgs"][0]["num_sessions"] == 1
     assert messages["file_id_mesgs"][0]["type"] == "activity"
     json.dumps(record)  # the record stays plain JSON
+    record["source"] = "Concept2 PM (USB)"
+    messages, _ = sdk.Decoder(sdk.Stream.from_byte_array(bytearray(fit.build(record)))).read()
+    assert messages["file_id_mesgs"][0]["manufacturer"] == "concept2"
 
 
 def test_laps_per_effort_and_rowing_data_standard_fields():
@@ -334,3 +337,11 @@ def test_time_stands_still_while_the_rower_pauses(tmp_path):
     assert rec.so_far()[0] == rowed
     row(rec, clock, 4, start_t=t + 75, start_strokes=10, start_d=100.0)  # first stroke back, then 3 x 2.5 s
     assert rec.so_far()[0] == rowed + 7.5  # counted from the first stroke back, as from the first stroke
+
+
+def test_fit_names_the_real_rower_maker():
+    """As PiRowFlo 1f8e73c: the rower's maker in file_id when Oarlink knows it."""
+    m = fit.manufacturer_for
+    assert m("SmartRow") == m("WaterRower S4") == fit.MANUFACTURER_WATERROWER
+    assert m("Concept2 PM5") == m("Concept2 PM (USB)") == m("flywheel sensor (Concept2_RowErg)") == 40
+    assert m("FTMS rower") == m("Domyos") == m("") == fit.MANUFACTURER_DEVELOPMENT

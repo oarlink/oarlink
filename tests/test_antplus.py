@@ -57,3 +57,20 @@ def test_page16_heart_rate_only_from_a_strap():
     assert antplus.page16(metrics(heart_rate_bpm=140, heart_rate_source="ble_strap"))[6:8] == [140, 0x35]
     assert antplus.page16(metrics(heart_rate_bpm=140, heart_rate_source="rower"))[6:8] == [0xFF, 0x34]
     assert antplus.page16(metrics())[6:8] == [0xFF, 0x34]
+
+
+def test_fe_state_follows_the_session():
+    """FE profile 6.1, as PiRowFlo a88fa18: READY, IN USE from the first stroke, FINISHED after."""
+    fe = antplus.FeState()
+    seen = [
+        fe.update(metrics(time=0.0, state=SessionState.WAITING)),
+        fe.update(metrics(time=1.0, state=SessionState.ROWING)),
+        fe.update(metrics(time=10.0, state=SessionState.PAUSED)),
+        fe.update(metrics(time=10.0 + antplus.FE_FINISHED_AFTER_S - 1, state=SessionState.PAUSED)),
+        fe.update(metrics(time=10.0 + antplus.FE_FINISHED_AFTER_S, state=SessionState.PAUSED)),
+        fe.update(metrics(time=200.0, state=SessionState.ROWING)),
+        fe.update(metrics(time=210.0, state=SessionState.WAITING)),  # an app's reset
+    ]
+    assert seen == [2, 3, 3, 3, 4, 3, 4]
+    assert antplus.page16(metrics(), antplus.FE_READY)[7] == 0x24
+    assert antplus.page22(metrics(), antplus.FE_FINISHED)[7] == 0x41

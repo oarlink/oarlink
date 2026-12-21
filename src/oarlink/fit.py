@@ -32,6 +32,7 @@ strokes more closely with the seat sensor; the session record doesn't keep that.
 
 from __future__ import annotations
 
+import re
 import struct
 import time as _time
 from collections.abc import Sequence
@@ -44,6 +45,23 @@ FIT_EPOCH = 631065600  # 1989-12-31T00:00:00Z in Unix time
 PROFILE_VERSION = 21223  # 21.223, the profile the field numbers were checked against
 PROTOCOL_VERSION = 0x20  # 2.0
 MANUFACTURER_DEVELOPMENT = 255
+MANUFACTURER_CONCEPT2 = 40
+MANUFACTURER_WATERROWER = 118
+_CONCEPT2 = re.compile(r"concept ?2|\bpm[345]\b|\bpm\b", re.I)
+_WATERROWER = re.compile(r"waterrower|smartrow", re.I)
+
+
+def manufacturer_for(source: str) -> int:
+    """The rower's maker for file_id, from the source's name (record["source"]), as PiRowFlo does
+    since 1f8e73c (20 Dec 2026): Garmin Connect and others then show the real rower. A SmartRow
+    pulley sits on a WaterRower; a flywheel sensor names its ORM profile. Development otherwise."""
+    if _CONCEPT2.search(source or ""):
+        return MANUFACTURER_CONCEPT2
+    if _WATERROWER.search(source or ""):
+        return MANUFACTURER_WATERROWER
+    return MANUFACTURER_DEVELOPMENT
+
+
 PRODUCT = 0x5243  # "RC"
 
 # Base types
@@ -406,7 +424,7 @@ def build(record: dict[str, Any]) -> bytes:
     w.add(
         FILE_ID,
         type=FILE_ACTIVITY,
-        manufacturer=MANUFACTURER_DEVELOPMENT,
+        manufacturer=manufacturer_for(str(record.get("source") or "")),
         product=PRODUCT,
         serial_number=int(t0) & 0xFFFFFFFF or 1,
         time_created=fit_time(t0),
