@@ -1243,7 +1243,28 @@ async function putReady(button, sessionId) {
   }
 }
 
+// Time per power zone each week (open point 10): a bar per week, the zones in their colours, and the
+// share of easy rowing beside it (Seiler: about 80 % easy is what endurance athletes do).
+function renderZones(weeks) {
+  const ZONES = ["Recovery", "Easy", "Moderate", "Challenging", "Max"];
+  const rows = (weeks || []).filter((w) => w.power_zones_s && Object.keys(w.power_zones_s).length).slice(-8);
+  $("pZonesTile").hidden = !rows.length;
+  if (!rows.length) return;
+  const most = Math.max(...rows.map((w) => ZONES.reduce((a, z) => a + (w.power_zones_s[z] || 0), 0)));
+  $("pZones").innerHTML = rows.map((w) => {
+    const total = ZONES.reduce((a, z) => a + (w.power_zones_s[z] || 0), 0);
+    const easy = (w.power_zones_s.Recovery || 0) + (w.power_zones_s.Easy || 0);
+    const parts = ZONES.filter((z) => w.power_zones_s[z]).map((z) =>
+      `<i title="${z}: ${Math.round(w.power_zones_s[z] / 60)} min" style="width:${(w.power_zones_s[z] / most) * 100}%;background:${ZONE_COLOURS[z]}"></i>`).join("");
+    const day = new Date(`${w.week}T12:00:00`).toLocaleDateString([], { day: "numeric", month: "short" });
+    return `<div class="zrow"><span class="zwk">${day}</span><span class="zbar">${parts}</span>` +
+      `<span class="zsum">${Math.round(total / 60)} min · ${total ? Math.round((easy / total) * 100) : 0}% easy</span></div>`;
+  }).join("") + `<div class="hint">${ZONES.map((z) => `<b style="color:${ZONE_COLOURS[z]}">${z}</b>`).join(" · ")}. ` +
+    "Endurance athletes row about 80 % easy (Seiler).</div>";
+}
+
 function renderProgress(d) {
+  renderZones(d.by_week);
   $("pFindings").innerHTML = (d.findings || []).map((f) => `<li>${esc(f)}</li>`).join("");
   const ss = d.sessions || [], xs = ss.map((p) => p.started_at);
   const hasHr = ss.some((p) => p.watts_per_beat);

@@ -81,7 +81,10 @@ The rower's plan (in the request, if given): plan.goal is what they train for, i
 plan.sessions_per_week how often they row. training_load: the last four weeks, each with its
 sessions, distance, rowing time and the minutes per power zone and heart rate zone. Fit the next
 session into that: after a hard one an easy one; more hard rowing only when the weeks show room
-for it.
+for it. intervals_icu_load (if present) is intervals.icu's training load today over all the
+rower's sports, not rowing alone: fitness (CTL, the load of about the last six weeks), fatigue (ATL,
+about the last week) and form (fitness minus fatigue; well below zero after hard weeks, around or
+above zero when fresh). A strongly negative form calls for an easy session.
 
 Background on building training (Seiler and Kjerland 2006, and Seiler's later work on endurance
 athletes, rowers among them): most training time, about 80 %, at a low intensity (Easy, below the
@@ -287,6 +290,7 @@ def request_text(
     language: str,
     plan: dict[str, Any] | None = None,
     load: list[dict[str, Any]] | None = None,
+    icu: dict[str, Any] | None = None,
 ) -> str:
     data: dict[str, Any] = {
         "session": session_facts(record),
@@ -296,6 +300,8 @@ def request_text(
         data["plan"] = {k: v for k, v in plan.items() if v}
     if load:
         data["training_load"] = load
+    if icu:
+        data["intervals_icu_load"] = icu
     return f"Language: {language}\n\n" + json.dumps(data, ensure_ascii=False, sort_keys=True)
 
 
@@ -348,7 +354,9 @@ class ClaudeReporter:
         client: Any = None,
         goal: str = "",
         sessions_per_week: int = 0,
+        intervals: Any = None,  # uploads.IntervalsIcu: its fitness and fatigue, when set up
     ) -> None:
+        self.intervals = intervals
         self.plan = {"goal": goal.strip(), "sessions_per_week": sessions_per_week}
         self.directory = directory
         self.key_file = key_file
@@ -453,9 +461,26 @@ class ClaudeReporter:
             for w in weeks
         ]
 
+    async def icu_load(self) -> dict[str, Any] | None:
+        """intervals.icu's fitness, fatigue and form today, over all its sports; None without it."""
+        if self.intervals is None or not self.intervals.configured():
+            return None
+        import aiohttp
+
+        try:
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as http:
+                result: dict[str, Any] | None = await self.intervals.training_load(
+                    http, time.strftime("%Y-%m-%d")
+                )
+                return result
+        except Exception as exc:  # the load is extra: never a reason for no report
+            log.info("Claude report: no load from intervals.icu (%s)", exc)
+            return None
+
     async def _write(self, record: dict[str, Any]) -> dict[str, Any]:
         history = earlier(self.directory, record)
         load = await asyncio.to_thread(self.load)
+        icu = await self.icu_load()
         response = await self.client().beta.messages.create(
             model=self.model,
             max_tokens=MAX_TOKENS,
@@ -464,7 +489,10 @@ class ClaudeReporter:
             system=[{"type": "text", "text": SYSTEM, "cache_control": {"type": "ephemeral"}}],
             output_config={"effort": self.effort, "format": {"type": "json_schema", "schema": SCHEMA}},
             messages=[
-                {"role": "user", "content": request_text(record, history, self.language, self.plan, load)}
+                {
+                    "role": "user",
+                    "content": request_text(record, history, self.language, self.plan, load, icu),
+                }
             ],
         )
         if response.stop_reason == "refusal":

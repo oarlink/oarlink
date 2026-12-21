@@ -270,6 +270,7 @@ def claude_reporter(args: argparse.Namespace, s: settings_mod.Settings) -> Any:
         )
         return None
     from .claude_report import KEY_FILE, ClaudeReporter
+    from .uploads import IntervalsIcu
 
     reporter = ClaudeReporter(
         Path(s.sessions.directory),
@@ -279,6 +280,7 @@ def claude_reporter(args: argparse.Namespace, s: settings_mod.Settings) -> Any:
         language=s.claude.language,
         goal=s.claude.goal,
         sessions_per_week=s.claude.sessions_per_week,
+        intervals=IntervalsIcu(_secrets_dir(args) / "intervals.json"),
     )
     if not reporter.configured():
         log.warning("Claude reports are on but there is no key (python -m oarlink --setup-claude)")

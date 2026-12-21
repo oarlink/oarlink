@@ -271,3 +271,21 @@ def test_the_plan_and_the_load_go_in_and_a_workout_comes_back(tmp_path):
     data = json.loads(messages.calls[0]["messages"][0]["content"].split("\n\n", 1)[1])
     assert data["plan"] == {"goal": "2k under 7:30", "sessions_per_week": 4}
     assert "next_workout" in messages.calls[0]["output_config"]["format"]["schema"]["required"]
+
+
+def test_intervals_icu_load_goes_in_when_there(tmp_path):
+    now = time.time()
+    save(tmp_path, "2026-12-12T090000", now)
+
+    class Icu:
+        def configured(self):
+            return True
+
+        async def training_load(self, http, day):
+            return {"fitness_ctl": 41.0, "fatigue_atl": 55.0, "form": -14.0}
+
+    fake, messages = client()
+    rep = ClaudeReporter(tmp_path, tmp_path / "claude.json", client=fake, intervals=Icu())
+    asyncio.run(rep.ensure("2026-12-12T090000"))
+    data = json.loads(messages.calls[0]["messages"][0]["content"].split("\n\n", 1)[1])
+    assert data["intervals_icu_load"]["form"] == -14.0

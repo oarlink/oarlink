@@ -337,3 +337,11 @@ table.laps .dim { color: var(--dim); }
 /* The logo (21 Dec 2026): small at the start of the header, large on the screen before rowing */
 header .head-logo { flex: none; width: 1.7em; height: 1.7em; border-radius: .35em; }
 .message .msg-logo { width: min(34vmin, 260px); height: auto; display: block; margin: 0 auto 2vmin; }
+
+/* Time per power zone each week (Progress) */
+.zrow { display: grid; grid-template-columns: 4.5em 1fr 9em; align-items: center; gap: 10px; margin: 6px 0;
+  font-size: var(--label); }
+.zrow .zwk { color: var(--dim); }
+.zrow .zbar { display: flex; height: 1.1em; background: var(--tile); border-radius: 4px; overflow: hidden; }
+.zrow .zbar i { display: block; height: 100%; }
+.zrow .zsum { color: var(--dim); text-align: right; white-space: nowrap; }

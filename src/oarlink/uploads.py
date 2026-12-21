@@ -215,6 +215,21 @@ class IntervalsIcu:
                 }
         return {"ftp": None, "w_prime": None, "max_hr": None, "hr_zones": None}
 
+    async def training_load(self, http: aiohttp.ClientSession, day: str) -> dict[str, Any] | None:
+        """intervals.icu's fitness (CTL), fatigue (ATL) and ramp rate on a day (YYYY-MM-DD), from its
+        wellness record; form is fitness minus fatigue. None when it has none (open point 12)."""
+        url = f"{self.api}/athlete/0/wellness?oldest={day}&newest={day}"
+        async with http.get(url, headers=self._auth()) as r:
+            days = await _check(r)
+        rec = next((d for d in days or [] if isinstance(d, dict)), None)
+        if not rec or rec.get("ctl") is None or rec.get("atl") is None:
+            return None
+        ctl, atl = float(rec["ctl"]), float(rec["atl"])
+        out = {"fitness_ctl": round(ctl, 1), "fatigue_atl": round(atl, 1), "form": round(ctl - atl, 1)}
+        if rec.get("rampRate") is not None:
+            out["ramp_rate"] = round(float(rec["rampRate"]), 1)
+        return out
+
     async def send(self, http: aiohttp.ClientSession, record: dict[str, Any], data: bytes) -> dict[str, Any]:
         if self.mode == "note":
             return await self.send_note(http, record)
