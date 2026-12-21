@@ -1005,6 +1005,21 @@ class Runtime:
             )
             outputs.append(recorder)
 
+        if recorder is not None:
+            # the raw messages of the pulley and the pod beside each session (raw_capture.py)
+            from .raw_capture import SUFFIXES, RawWriter
+
+            raw_writers = [RawWriter(s.sessions.directory, log, suffix) for suffix, log in SUFFIXES.items()]
+            raw_rec = recorder
+
+            async def save_raw() -> None:
+                while True:
+                    for w in raw_writers:
+                        await asyncio.to_thread(w.update, raw_rec.current())
+                    await asyncio.sleep(1.0)
+
+            background.append(save_raw)
+
         handle = None
         if s.handle.enabled and s.web.enabled and not args.no_web:
             from .handle import HandleSensor, HandleWriter, phyphox_loop

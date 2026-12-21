@@ -31,7 +31,7 @@ from bleak.backends.characteristic import BleakGATTCharacteristic
 from bleak.backends.device import BLEDevice
 from bleak.backends.scanner import AdvertisementData
 
-from .. import known_devices
+from .. import known_devices, raw_capture
 from ..metrics import Capabilities
 from ..protocols import smartrow as proto
 from ..pulley import CharSpec, PulleyBridge, PulleySnapshot, ServiceSpec
@@ -219,6 +219,7 @@ class SmartRowSource:
 
     def _notified(self, emit: Emit, char: BleakGATTCharacteristic | None, data: bytearray) -> None:
         raw = bytes(data)
+        raw_capture.SMARTROW.add(raw)  # kept beside the session as it came (<id>.smartrow.csv)
         self.packets += 1
         self._last_packet = asyncio.get_running_loop().time()
         self._to_app(char, data)  # first, untouched

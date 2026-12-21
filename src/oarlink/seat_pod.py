@@ -65,7 +65,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from . import known_devices
+from . import known_devices, raw_capture
 from .seat import SeatWriter
 
 log = logging.getLogger(__name__)
@@ -663,6 +663,7 @@ class PodSeatSensor:
 
     def on_data(self, data: bytes, now: float | None = None) -> None:
         t = time.monotonic() if now is None else now
+        raw_capture.POD.add(data, t)  # every message, all axes, kept beside the session (<id>.podraw.csv)
         samples = parse_all(data, self.lsb_per_g)
         if samples and self.app_driving:
             self.app_samples += len(samples)
