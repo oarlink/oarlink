@@ -86,6 +86,7 @@ class SmartRowSource:
         self.hub = hub or ScanHub(adapter)  # shared with the heart rate strap
         self.address = address.upper() if address else None  # pinned after the first connection
         self.prefer = known_devices.Preference("rower")  # a pulley Oarlink knows goes first
+        self.rssi: int | None = None
         self.exclude_addresses = {a.upper() for a in exclude_addresses}
         self.rest_after_s = rest_after_s
         self.idle_s = idle_s  # seconds without rowing, from the session (for the rest)
@@ -130,7 +131,9 @@ class SmartRowSource:
 
     async def _scan(self) -> tuple[BLEDevice, AdvertisementData]:
         log.info("Looking on %s for the SmartRow pulley (pull the handle to wake it)", self.adapter)
-        return await self.hub.find(self._matches)
+        device, adv = await self.hub.find(self._matches)
+        self.rssi = getattr(adv, "rssi", None)  # the signal when found, for the Devices page
+        return device, adv
 
     async def _describe_pulley(self, client: BleakClient, device: BLEDevice, adv: AdvertisementData) -> None:
         """The pulley's GATT table, in handle order, so the copy has the pulley's layout on

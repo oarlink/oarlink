@@ -34,6 +34,12 @@ KIND_NAMES = {
 }
 
 
+def signal_word(dbm: int) -> str:
+    """How a signal reads: good from -70 dBm, fair to -85, weak below (the pod worked at -92 on
+    21 Dec 2026, with a gap now and then)."""
+    return "good" if dbm >= -70 else "fair" if dbm >= -85 else "weak"
+
+
 def _battery(batteries: list[dict[str, Any]], name: str) -> dict[str, Any] | None:
     return next((b for b in batteries if b.get("name") == name), None)
 
@@ -210,7 +216,10 @@ def build(
     batteries: list[dict[str, Any]],
     radio_rows: list[dict[str, Any]],
     problems: list[str],
+    signals: dict[str, int | None] | None = None,
 ) -> dict[str, Any]:
+    signals = signals or {}
+
     def radio_of(item: str) -> str | None:
         for r in radio_rows:
             if item in ((r.get("reads") or {}).get("items") or []):
@@ -228,6 +237,16 @@ def build(
         seat_tile(s, batteries, radio_of("Seat pod"), float(status.get("time") or 0)),
         room_tile(status, s, batteries),
     ]
+    # the signal each Bluetooth device had when Oarlink last connected to it (open point 13)
+    for tile, role, label in (
+        (tiles[0], "rower", "Signal"),
+        (tiles[1], "strap", "Bluetooth strap"),
+        (tiles[2], "seat_pod", "Signal"),
+    ):
+        dbm = signals.get(role)
+        if tile is not None and isinstance(dbm, int):
+            tile["facts"].append(f"{label} {dbm} dBm, {signal_word(dbm)}")
+            tile["signal_dbm"] = dbm
     return {
         "devices": [t for t in tiles if t is not None],
         "apps": apps_list(status, s),

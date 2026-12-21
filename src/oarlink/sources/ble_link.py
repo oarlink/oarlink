@@ -74,6 +74,7 @@ class BleLink:
         self.client: BleakClient | None = None
         self.device_name: str | None = None
         self.address_type: str | None = None  # "public" or "random", when the stack says
+        self.rssi: int | None = None
         self._client_factory = client_factory
 
     @property
@@ -126,6 +127,7 @@ class BleLink:
                 rotating = known_devices.rotates(self.address, self.address_type)
                 self.pinned_name = self.device_name if rotating and self.device_name else None
                 rssi = getattr(adv, "rssi", None)
+                self.rssi = rssi  # the signal when it connected, for the Devices page
                 log.info(
                     "Connected to the %s %s [%s]%s",
                     self.label,

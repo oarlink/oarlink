@@ -574,6 +574,7 @@ class PodSeatSensor:
         self.hub = hub
         self.address = address.strip().upper() or None
         self.prefer = known_devices.Preference("seat_pod")  # a pod Oarlink knows goes first
+        self.seen_rssi: int | None = None  # its signal when heard at start
         self.readings: deque[tuple[int, float, float, int]] = deque(maxlen=BUFFER_READINGS)
         self.seq = 0
         self._link: Any = None
@@ -643,6 +644,7 @@ class PodSeatSensor:
             )
         else:
             self.seen = str(device.address)
+            self.seen_rssi = getattr(_adv, "rssi", None)
             self._manufacturer_data = dict(getattr(_adv, "manufacturer_data", None) or {})
             log.info("Seat pod %s found; it is connected once you row", self.seen)
             if (

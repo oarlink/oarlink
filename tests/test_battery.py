@@ -161,8 +161,29 @@ def test_a_sensor_not_heard_for_days_is_marked_then_dropped(tmp_path):
     now[0] += battery.STALE_S
     b.report("ANT+ strap 50392", 60, "ok")
     listed = {d["name"]: d["stale"] for d in b.all()}
-    assert listed == {"ANT+ strap": True, "ANT+ strap 50392": False}
+    assert listed == {"ANT+ strap 50392": False}  # the line without a number goes (open point 14)
     assert b.low() == []  # not heard for days: no warning on the page or in the findings
     now[0] += battery.FORGET_S - battery.STALE_S
     assert [d["name"] for d in b.all()] == ["ANT+ strap 50392"]
     assert [d["name"] for d in Batteries(clock=lambda: now[0], path=path).all()] == ["ANT+ strap 50392"]
+
+
+def test_a_strap_heard_over_ant_and_bluetooth_is_one_line():
+    """Open point 14 (21 Dec 2026): the H10 was listed twice. Its ANT+ number 50392 is 0xC4D8,
+    in its Bluetooth name Polar H10 07C4D837; a Garmin HRM carries its number as it is."""
+    from oarlink.battery import Batteries
+
+    now = [1000.0]
+    b = Batteries(clock=lambda: now[0])
+    b.report("ANT+ strap", 50, "ok")  # from before its number was known
+    b.report("Polar H10 07C4D837", 60)
+    now[0] = 1100.0
+    b.report("ANT+ strap 50392", 55, "ok")
+    b.report("HRM-Pro:123456", 80)
+    now[0] = 1200.0
+    b.report("ANT+ strap 123456", None, "low")
+    b.report("Seat pod", 71)
+    rows = {r["name"]: r for r in b.all()}
+    assert sorted(rows) == ["HRM-Pro:123456", "Polar H10 07C4D837", "Seat pod"]
+    assert rows["Polar H10 07C4D837"]["percent"] == 55  # the newer reading, from ANT+
+    assert rows["HRM-Pro:123456"]["status"] == "low"

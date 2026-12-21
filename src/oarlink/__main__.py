@@ -423,6 +423,20 @@ def tools(args: argparse.Namespace) -> int | None:
     return asyncio.run(_upload(args, s))
 
 
+def _rssi(owner: Any) -> int | None:
+    """The signal (dBm) a Bluetooth device had when Oarlink last connected to it or heard it."""
+    link = _ble_link(owner)
+    inner = getattr(owner, "inner", None) or owner
+    for value in (
+        getattr(link, "rssi", None),
+        getattr(inner, "rssi", None),
+        getattr(inner, "seen_rssi", None),
+    ):
+        if isinstance(value, int):
+            return value
+    return None
+
+
 def _ble_link(owner: Any) -> Any:
     """The BleLink a Bluetooth source or the seat pod connects through, if it has one."""
     inner = getattr(owner, "inner", None) or owner
@@ -845,6 +859,7 @@ class Runtime:
         recorder = None  # (set below with sessions.save; the strap hands it the RR intervals)
         reporter = None  # Claude's reports, when on
         strap_radio = plan.source("strap")
+        ble_strap: Any = None  # the Bluetooth strap, for its signal on the Devices page
         if s.heart_rate.ble_strap and strap_radio is not None and hub_for("strap") is not None:
             from .sources.heartrate_ble import HeartRateStrap
 
@@ -865,6 +880,7 @@ class Runtime:
                 memory=known,
             )
             background.append(strap.run)
+            ble_strap = strap
 
         stick = None
         if s.outputs.ant or s.heart_rate.ant_strap or s.temperature.ant:
@@ -1058,6 +1074,11 @@ class Runtime:
                 updater=updater,
                 peloton_index=peloton_paths(args, s).index if s.peloton.enabled else None,
                 known=known,
+                signals=lambda: {
+                    "rower": _rssi(source),
+                    "strap": _rssi(ble_strap),
+                    "seat_pod": _rssi(coach.seat if coach is not None else None),
+                },
                 problems=lambda: [
                     *self.problems,
                     *(

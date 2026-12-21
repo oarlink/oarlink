@@ -249,10 +249,12 @@ class WebServer:
         peloton_index: Path | None = None,  # Peloton's classes.json (and sync.json beside it); None: off
         list_radios: Callable[[], list[Any]] | None = None,  # the Bluetooth radios (tests give their own)
         known: Any = None,  # known_devices.KnownDevices: My devices on the Devices page
+        signals: Callable[[], dict[str, int | None]] | None = None,  # role -> dBm when last connected
     ) -> None:
         from .. import radio
 
         self.known = known
+        self.signals = signals
         self.list_radios = list_radios or radio.list_adapters
         self.peloton_index = peloton_index
         self.updater = updater
@@ -519,8 +521,13 @@ class WebServer:
         except Exception as exc:  # a radio named in the settings that isn't there: the rest still shows
             log.warning("Radio places for the Devices page: %s", exc)
             rows = []
+        try:
+            signals = self.signals() if self.signals is not None else {}
+        except Exception:
+            log.exception("Reading the signals failed")
+            signals = {}
         view = devices_view.build(
-            status, self.settings, self._battery_list(), rows, self._problems(status, control)
+            status, self.settings, self._battery_list(), rows, self._problems(status, control), signals
         )
         view["known"] = devices_view.known_list(self.known, self.settings) if self.known else []
         view["logged_in"] = self._authorised(_request)

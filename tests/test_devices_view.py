@@ -130,3 +130,15 @@ def test_a_rower_not_found_is_named_as_chosen_and_an_old_pod_reading_is_asleep()
     tiles = devices_view.build(st, s, [pod], ROWS, [])["devices"]
     assert tiles[0]["name"] == "SmartRow"
     assert (tiles[2]["state"], tiles[2]["level"]) == ("Oarlink connects it at your first stroke", "off")
+
+
+def test_the_signal_at_connection_shows_per_device():
+    s = Settings()
+    s.source.kind, s.coach.seat_sensor = "smartrow", "pod"
+    pod = {"name": "Seat pod", "percent": 71, "level": "ok", "stale": False, "time": 0.0}
+    tiles = devices_view.build(status(), s, [pod], ROWS, [], {"rower": -62, "strap": None, "seat_pod": -88})[
+        "devices"
+    ]
+    assert "Signal -62 dBm, good" in tiles[0]["facts"] and tiles[0]["signal_dbm"] == -62
+    assert not any("dBm" in f for f in tiles[1]["facts"])
+    assert "Signal -88 dBm, weak" in tiles[2]["facts"]

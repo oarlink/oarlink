@@ -18,6 +18,7 @@ from __future__ import annotations
 import contextlib
 import json
 import logging
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -30,6 +31,7 @@ LOW_PCT = 20
 STALE_S = 2 * 86400  # not heard for two days: probably not in use now
 FORGET_S = 7 * 86400  # not heard for a week: dropped
 CRITICAL_PCT = 10
+ANT_STRAP = "ANT+ strap"  # reported as "ANT+ strap <number>" once its number is known
 LEVELS = ("ok", "low", "critical")
 # ANT+ battery status (common page 82, bits 4-6 of the descriptive byte)
 ANT_STATUS = {1: "new", 2: "good", 3: "ok", 4: "low", 5: "critical", 6: "charging"}
@@ -135,20 +137,48 @@ class Batteries:
         if old:
             self._save()
 
+    def _merged(self) -> list[Battery]:
+        """One line per sensor (open point 14, 21 Dec 2026): a strap heard over ANT+ and over
+        Bluetooth was listed twice, with different percentages. Its ANT+ number is in its Bluetooth
+        name: a Polar H10 "07C4D837" is ANT+ strap 50392 (0xC4D8), a Garmin "HRM-Pro:123456"
+        carries the number as it is. Such a pair is one line under the Bluetooth name, with the
+        newer reading; the old line without a number goes once a numbered one is there."""
+        known = dict(self._known)
+        numbered = [n for n in known if n.startswith(ANT_STRAP + " ")]
+        if numbered:
+            known.pop(ANT_STRAP, None)
+        for name in numbered:
+            number = name[len(ANT_STRAP) + 1 :]
+            if not number.isdigit():
+                continue
+            n = int(number)
+            twin = next(
+                (
+                    o
+                    for o in known
+                    if o != name
+                    and not o.startswith(ANT_STRAP)
+                    and (f"{n & 0xFFFF:04X}" in o.upper() or re.search(rf"(?<!\d){n}(?!\d)", o))
+                ),
+                None,
+            )
+            if twin is None:
+                continue
+            ant, ble = known.pop(name), known[twin]
+            newer = ant if ant.time > ble.time else ble
+            known[twin] = Battery(twin, newer.percent, newer.status, newer.time)
+        return sorted(known.values(), key=lambda b: b.name)
+
     def all(self) -> list[dict[str, Any]]:
         now = self.clock()
         self._forget_old(now)
-        return [b.as_dict(now) for b in sorted(self._known.values(), key=lambda b: b.name)]
+        return [b.as_dict(now) for b in self._merged()]
 
     def low(self) -> list[Battery]:
         """Low batteries of the sensors heard lately."""
         now = self.clock()
         self._forget_old(now)
-        return [
-            b
-            for b in sorted(self._known.values(), key=lambda b: b.name)
-            if b.level != "ok" and now - b.time < STALE_S
-        ]
+        return [b for b in self._merged() if b.level != "ok" and now - b.time < STALE_S]
 
     def notes(self) -> list[str]:
         """For the session's findings: each low battery in a sentence."""
