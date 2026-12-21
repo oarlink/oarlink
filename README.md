@@ -234,7 +234,9 @@ An ANT+ temperature sensor beside the rower (such as a Garmin Tempe). The temper
 For the coach's stroke timing and technique measures:
 
 - a **TF-Luna lidar** behind the rails, on a USB serial adapter;
-- a **Quiske pod** (an MbientLab MetaWear board) on the seat. Tried live: a few metres from the Pi its signal is weak and its data has gaps. The technique measures also need the drive's timing, which a SmartRow without its V3 records does not send; this is being worked on.
+- a **Quiske pod** (an MbientLab MetaWear board) on the seat. Tried live: a few metres from the Pi its signal is weak. The gaps in its seat positions when rowing on without a pause at the back were in Oarlink's tracking, and are fixed. The technique measures also need the drive's timing, which a SmartRow without its V3 records does not send; this is being worked on.
+
+The seat positions are saved beside each session as `<id>.seat.csv`; with the pod also its accelerometer samples as `<id>.pod.csv` (the newest 30), so a session's positions can be worked out again. The log says per session how many strokes the pod's tracking worked out and why any were lost.
 
 ### Phone on the handle
 

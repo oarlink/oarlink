@@ -398,3 +398,34 @@ def test_the_pods_copy_is_never_taken_for_the_pod():
     sensor = PodSeatSensor("hci0", hub=_Hub(), exclude=lambda: {COPY.lower()})
     assert not sensor._is_pod(_Device(COPY), _Adv(SERVICE))
     assert sensor._is_pod(_Device("D8:E2:E9:00:00:01"), _Adv(SERVICE))
+
+
+def test_the_pods_samples_are_saved_and_give_the_same_positions_again(tmp_path, caplog):
+    """21 Dec 2026: the samples the track got are saved beside the session (<id>.pod.csv), so a
+    session's seat positions can be worked out again and the radio's gaps told from the track's."""
+    import logging
+
+    from oarlink.seat_pod import PodSamplesWriter
+
+    pod = PodSeatSensor(None)
+    pts, _ = stroke_profile()
+    samples = accelerations(pts)
+    for t, g in samples:
+        pod.samples.add(t, g)
+        pod.track.feed(t, g)
+    writer = PodSamplesWriter(str(tmp_path), pod.samples)
+    assert writer.update(("2026-12-21T090000", samples[0][0] + 1.0)) == len(samples)
+    lines = (tmp_path / "2026-12-21T090000.pod.csv").read_text().splitlines()
+    assert lines[0] == "t,x_g" and len(lines) == len(samples) + 1
+    again = [(float(t), float(g)) for t, g in (line.split(",") for line in lines[1:])]
+    _, first = track(samples)
+    _, second = track(again)
+    shift = samples[0][0] + 1.0  # t in the file counts from the first stroke
+    by_time = {round(t + shift, 2): cm for t, cm in second}
+    matched = [(cm, by_time[round(t, 2)]) for t, cm in first if round(t, 2) in by_time]
+    assert len(matched) >= len(first) - 3  # times rounded to the ms
+    assert max(abs(a - b) for a, b in matched) < 0.5
+    with caplog.at_level(logging.INFO, logger="oarlink.seat_pod"):
+        pod.log_tracking()
+    assert "3 strokes worked out, 0 lost" in caplog.text
+    assert pod.track.strokes == 0

@@ -226,7 +226,7 @@ class Recorder:
             record["interrupted"] = True
             if not self._save(session_id, record):
                 return
-            for suffix in (".seat.csv", ".handle.csv"):
+            for suffix in (".seat.csv", ".handle.csv", ".pod.csv"):
                 trim_cut_off(self.directory / f"{session_id}{suffix}")
             log.info(
                 "Session %s was cut off (Oarlink stopped before it ended); kept as last saved: %s m",
@@ -343,7 +343,7 @@ class Recorder:
             with contextlib.suppress(OSError):
                 write_json(session_path(self.directory, session_id), {**record, "discarded": True})
         bin_dir = self.directory / DISCARDED
-        for suffix in (".json", ".uploads.json", ".seat.csv", ".handle.csv", ".claude.json"):
+        for suffix in (".json", ".uploads.json", ".seat.csv", ".handle.csv", ".pod.csv", ".claude.json"):
             src = self.directory / f"{session_id}{suffix}"
             if src.exists():
                 try:
@@ -559,6 +559,7 @@ class Recorder:
                 self.directory / f"{old}.uploads.json",
                 self.directory / f"{old}.seat.csv",
                 self.directory / f"{old}.handle.csv",
+                self.directory / f"{old}.pod.csv",
                 self.directory / f"{old}.claude.json",
             ):
                 with contextlib.suppress(OSError):

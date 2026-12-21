@@ -65,6 +65,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from .seat import SeatWriter
+
 log = logging.getLogger(__name__)
 
 SERVICE = "326a9000-85cb-9195-d9dd-464cfbbae75a"
@@ -105,6 +107,7 @@ WRONG_WAY = 0.25  # a stroke may go this share of its travel the wrong way (nois
 BACK_CM = 30.0  # where the back stop is put (the lidar's readings are whole cm above 0)
 STRENGTH = 1000  # "signal strength" of a pod reading: always good (seat.good)
 BUFFER_READINGS = 90_000
+POD_SAMPLES_KEEP = 30  # newest <id>.pod.csv files kept (~2.3 MB per 30 min each)
 RETRY_S = 5.0
 
 
@@ -513,6 +516,32 @@ class PodTrack:
         self.position = None
 
 
+class PodSamples:
+    """The accelerometer samples as PodTrack got them (seq, arrival time, x in g), for
+    PodSamplesWriter: with them a session's seat positions can be worked out again, and the
+    radio's gaps told from the tracking's (21 Dec 2026, open point on the pod's gaps)."""
+
+    def __init__(self) -> None:
+        self.rows: deque[tuple[int, float, float]] = deque(maxlen=BUFFER_READINGS)
+        self.seq = 0
+        self._lock = threading.Lock()
+
+    def add(self, t: float, x_g: float) -> None:
+        with self._lock:
+            self.seq += 1
+            self.rows.append((self.seq, t, x_g))
+
+    def since(self, seq: int, mono_from: float = float("-inf")) -> list[tuple[int, float, float]]:
+        out = []
+        with self._lock:
+            for r in reversed(self.rows):
+                if r[0] <= seq or r[1] < mono_from:
+                    break
+                out.append(r)
+        out.reverse()
+        return out
+
+
 class PodSeatSensor:
     """The pod as a seat sensor, with the lidar's interface (seat.SeatSensor): readings
     (seq, monotonic time, cm, strength), since(), latest(), port, start(), stop()."""
@@ -547,6 +576,7 @@ class PodSeatSensor:
         self.seq = 0
         self._link: Any = None
         self.track = PodTrack(self._add)
+        self.samples = PodSamples()  # what the track got, saved beside the session (<id>.pod.csv)
         self._lock = threading.Lock()
         self._task: asyncio.Task[None] | None = None
         # The copy for the Quiske app (use_copy): the bridge, where the pod's layout is kept, and
@@ -635,6 +665,7 @@ class PodSeatSensor:
                 return  # the app set a rate below 100 Hz: no seat readings
             self._kept = (self._kept + 1) % self.keep_every
             if self._kept == 0:
+                self.samples.add(t, x)
                 self.track.feed(t, x)
 
     # ------------------------------------------------------------------ the copy for the Quiske app
@@ -803,11 +834,23 @@ class PodSeatSensor:
             left = self._woken + self.idle_s - self.clock()
             if left <= 0:
                 log.info("Seat pod: no rowing for %.0f s, letting it rest", self.idle_s)
+                self.log_tracking()
                 self._task.cancel()
                 return
             await asyncio.sleep(min(left, 5.0))
 
+    def log_tracking(self) -> None:
+        """How the strokes since the last time went: worked out, or lost and why."""
+        t = self.track
+        if t.strokes or t.lost:
+            why = ", ".join(f"{k} {n}" for k, n in sorted(t.why.items(), key=lambda kv: -kv[1]))
+            log.info(
+                "Seat pod: %d strokes worked out, %d lost%s", t.strokes, t.lost, f" ({why})" if why else ""
+            )
+        t.strokes, t.lost, t.why = 0, 0, {}
+
     def stop(self) -> None:
+        self.log_tracking()
         self._started = False
         for task in (self._look_task, self._watch, self._task, self._writer, self._describing):
             if task is not None:
@@ -872,3 +915,16 @@ class PodSeatSensor:
                     for command in STOP:
                         await client.write_gatt_char(COMMAND, command, response=False)
             await link.drop()
+
+
+class PodSamplesWriter(SeatWriter):
+    """Saves the pod's samples of the session being recorded to <id>.pod.csv (t from the first
+    stroke, x in g), as SeatWriter saves the positions."""
+
+    HEADER = "t,x_g\n"
+    SUFFIX = ".pod.csv"
+    KEEP = POD_SAMPLES_KEEP
+
+    @staticmethod
+    def line(t: float, row: tuple[Any, ...]) -> str:
+        return f"{t:.3f},{row[2]:.4f}\n"

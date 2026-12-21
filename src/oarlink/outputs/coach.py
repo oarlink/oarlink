@@ -104,13 +104,15 @@ class CoachOutput:
             self.workouts = Folder(workouts_dir)
         self.seat: Any = None  # seat.SeatSensor or seat_pod.PodSeatSensor
         self.seat_writer = None
+        self.pod_writer = None  # the pod's samples beside the session (seat_pod.PodSamplesWriter)
         if seat_sensor != "off" and sessions_dir is not None:
             from ..seat import SeatSensor, SeatWriter
 
             if seat_sensor == "pod":
-                from ..seat_pod import PodSeatSensor
+                from ..seat_pod import PodSamplesWriter, PodSeatSensor
 
                 self.seat = PodSeatSensor(*seat_pod)
+                self.pod_writer = PodSamplesWriter(str(sessions_dir), self.seat.samples)
             else:
                 self.seat = SeatSensor(seat_sensor)
             self.seat_writer = SeatWriter(str(sessions_dir), self.seat)
@@ -274,6 +276,8 @@ class CoachOutput:
                 if self.seat_writer is not None:
                     current = self.current_session() if self.current_session else None
                     await asyncio.to_thread(self.seat_writer.update, current)
+                    if self.pod_writer is not None:
+                        await asyncio.to_thread(self.pod_writer.update, current)
             except Exception:
                 log.exception("Saving the seat sensor's rows failed")
             await asyncio.sleep(min(WORKOUT_CHECK_S, SEAT_WRITE_S) if self.seat_writer else WORKOUT_CHECK_S)
