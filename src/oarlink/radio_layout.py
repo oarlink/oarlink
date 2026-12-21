@@ -17,8 +17,8 @@ from typing import Any
 from . import radio
 from .settings import BRAND_KINDS, Settings
 
-ROWING = ("ftms", "pm5")  # the rowing apps' devices: on the first dongle
-COPIES = ("smartrow_copy", "pod_copy")  # offered on the last radio for apps (pulley_copy, pod_copy)
+ROWING = ("ftms", "pm5")  # the rowing apps' devices: on the first dongle while it has room
+COPIES = ("smartrow_copy", "pod_copy")  # pulley_copy, pod_copy: on a radio with another device
 LABELS = {
     "ftms": "FTMS rower",
     "pm5": "PM5",
@@ -82,17 +82,49 @@ def layout(s: Settings, adapters: list[radio.Adapter], kind: str | None = None) 
     if plan.shared and not apps:
         # one radio and nothing for apps: BlueZ keeps it and reads the sources as usual
         return Layout(radio.Plan(plan.peripheral, None, sources=plan.sources))
+    if not plan.peripheral.usb:
+        # the built-in radio has no advertising sets: it offers one device, the one the settings
+        # choose (outputs.one_radio_profile), so everything goes to it and capacity() says what's over
+        return Layout(dataclasses.replace(plan, second=None), [(plan.peripheral, apps)])
+    radios = [a for a in (plan.peripheral, plan.second) if a is not None]
+    groups, unplaced = place(apps, radios)
+    used = [(a, g) for a, g in groups if g]
+    second = plan.second if any(a is plan.second for a, _ in used) else None
+    return Layout(dataclasses.replace(plan, second=second), used or [(plan.peripheral, [])], unplaced)
+
+
+Groups = list[tuple[radio.Adapter, list[str]]]
+
+
+def place(apps: list[str], radios: list[radio.Adapter]) -> tuple[Groups, list[str]]:
+    """Put each device for apps on a dongle with a free place, so the user only says what Oarlink
+    offers (UX review of 21 Dec 2026: no radio choices for apps). Where it fits, the places stay as
+    before, so a watch that paired finds its device where it was: the rowing apps' devices on the
+    first dongle, the cycling profiles and the heart rate sensor on the second (17 Dec 2026: the
+    rowing apps keep the first dongle's room), the copies on the last. A full dongle sends a device
+    to the other one. A copy only goes where another device is: a dongle with only copies on it
+    would not start. What fits nowhere is returned as unplaced."""
+    groups: Groups = [(a, []) for a in radios]
+    room = {a.name: radio.APP_PLACES_DONGLE if a.usb else radio.APP_PLACES_BUILT_IN for a in radios}
+    unplaced: list[str] = []
     rowing = [k for k in apps if k in ROWING]
-    rest = [k for k in apps if k not in ROWING]
-    # The second dongle only when the cycling profiles, the heart rate sensor or the copies would
-    # share the first with the rowing apps' devices: the rowing apps keep the first dongle's room
-    # (17 Dec 2026: with the pulley's copy waiting there, a second app found no place).
-    # A copy is added later to the last radio's output, which needs a device of its own to start
-    # with: a second dongle with only copies on it would not start.
-    if plan.second is not None and rowing and any(k not in COPIES for k in rest):
-        return Layout(plan, [(plan.peripheral, rowing), (plan.second, rest)])
-    first = plan.peripheral
-    return Layout(dataclasses.replace(plan, second=None), [(first, apps)])
+    others = [k for k in apps if k not in ROWING and k not in COPIES]
+    copies = [k for k in apps if k in COPIES]
+
+    def put(key: str, order: Groups, need_company: bool = False) -> None:
+        for a, g in order:
+            if len(g) < room[a.name] and (not need_company or any(k not in COPIES for k in g)):
+                g.append(key)
+                return
+        unplaced.append(key)
+
+    for k in rowing:
+        put(k, groups)
+    for k in others:
+        put(k, groups[::-1] if rowing else groups)
+    for k in copies:
+        put(k, groups[::-1], need_company=True)
+    return groups, unplaced
 
 
 def label(a: radio.Adapter) -> str:
@@ -105,6 +137,9 @@ def capacity(s: Settings, adapters: list[radio.Adapter], kind: str | None = None
     limit, shared} or None; then a row with `missing` for what has no radio at all."""
     lay = layout(s, adapters, kind)
     plan, sources = lay.plan, wanted_sources(s, kind)
+    # "Find it myself" may end on a USB rower, which needs no radio: counted, but said (UX review U3)
+    auto = (kind or s.source.kind) == "auto"
+    names = dict(LABELS, rower="Rower, if it is a Bluetooth one") if auto else LABELS
     rows: list[dict[str, Any]] = []
     for a in adapters:
         row: dict[str, Any] = {"radio": a.name, "mac": a.mac, "label": label(a), "apps": None, "reads": None}
@@ -121,16 +156,17 @@ def capacity(s: Settings, adapters: list[radio.Adapter], kind: str | None = None
         if any(x.name == a.name for x in plan.source_radios):
             together = group is not None
             row["reads"] = {
-                "items": [LABELS[k] for k in reads],
+                "items": [names[k] for k in reads],
                 "used": len(reads),
                 "limit": radio.SOURCES_TESTED_SHARED if together else radio.SOURCES_TESTED[a.usb],
                 "shared": together,
             }
         rows.append(row)
     missing_apps = [LABELS[k] for k in lay.unplaced]
-    missing_sources = [LABELS[k] for k in sources if plan.source(k) is None]
+    title = "No place left for the apps" if plan.peripheral is not None else "No radio for the apps"
+    missing_sources = [names[k] for k in sources if plan.source(k) is None]
     if missing_apps:
-        rows.append(_missing("No radio for the apps", missing_apps))
+        rows.append(_missing(title, missing_apps))
     if missing_sources:
         rows.append(_missing("No radio for the sources", missing_sources))
     return rows

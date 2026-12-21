@@ -79,8 +79,48 @@ def test_too_much_on_one_dongle_shows() -> None:
     s = settings(ftms=True, pm5=True, cps=True, heart_rate_sensor=True, smartrow_copy=True)
     rows = radio_layout.capacity(s, [BUILTIN, DONGLE], "smartrow")
     apps = next(r["apps"] for r in rows if r["apps"])
-    assert apps["used"] == 5 and apps["over"] == ["Heart rate sensor", "SmartRow copy"]
+    assert apps["used"] == 3 and apps["items"] == ["FTMS rower", "PM5", "Bike"] and apps["over"] == []
+    assert rows[-1]["label"] == "No place left for the apps"
     assert radio_layout.no_place(rows) == ["Heart rate sensor", "SmartRow copy"]
+
+
+def test_a_full_dongle_sends_a_device_to_the_other_one() -> None:
+    # 21 Dec 2026 (UX review): the user says what to offer, Oarlink finds the room
+    s = settings(ftms=True, pm5=True, cps=True, heart_rate_sensor=True, smartrow_copy=True)
+    s.coach.enabled, s.coach.seat_sensor, s.outputs.seat_pod_copy = True, "pod", True
+    lay = radio_layout.layout(s, ALL, "smartrow")
+    assert [(a.name, keys) for a, keys in lay.groups] == [
+        ("hci2", ["ftms", "pm5", "pod_copy"]),
+        ("hci1", ["bike", "hr_sensor", "smartrow_copy"]),
+    ]
+    assert lay.unplaced == []
+
+
+def test_where_it_fits_the_places_stay_as_before() -> None:
+    s = settings(ftms=True, pm5=True, cps=True, smartrow_copy=True)
+    lay = radio_layout.layout(s, ALL, "smartrow")
+    assert [(a.name, keys) for a, keys in lay.groups] == [
+        ("hci2", ["ftms", "pm5"]),
+        ("hci1", ["bike", "smartrow_copy"]),
+    ]
+
+
+def test_a_copy_never_sits_alone_on_a_dongle() -> None:
+    lay = radio_layout.layout(settings(ftms=True, pm5=True, smartrow_copy=True), ALL, "smartrow")
+    assert [(a.name, keys) for a, keys in lay.groups] == [("hci2", ["ftms", "pm5", "smartrow_copy"])]
+    assert lay.plan.second is None
+    s = settings(ftms=True, pm5=True, cps=True, heart_rate_sensor=True, smartrow_copy=True)
+    s.coach.enabled, s.coach.seat_sensor, s.outputs.seat_pod_copy = True, "pod", True
+    s.outputs.ftms_bike = True
+    lay = radio_layout.layout(s, [BUILTIN, DONGLE], "smartrow")
+    assert lay.groups[0][1] == ["ftms", "pm5", "bike"]
+    assert lay.unplaced == ["hr_sensor", "smartrow_copy", "pod_copy"]
+
+
+def test_an_auto_rower_is_counted_but_said() -> None:
+    s = settings(ftms=True, pm5=False, smartrow_copy=False)
+    rows = radio_layout.capacity(s, ALL, "auto")
+    assert rows[0]["reads"]["items"][0] == "Rower, if it is a Bluetooth one"
 
 
 def test_one_radio_offers_one_device_and_reads_the_sources_too() -> None:

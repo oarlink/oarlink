@@ -82,7 +82,7 @@ Off by default. After each session Claude (Anthropic's API) reads the coach's nu
 **Recommended**
 
 - A **Bluetooth 5 USB dongle** (tested: TP-Link UB500). With a dongle, each Bluetooth output is a device of its own and the Pi's built-in radio is left for the rower and the strap. Without one, the Pi's radio offers one output at a time (a setting).
-- A **second dongle** if you use many apps at once. A UB500 offers at most three devices to apps (measured: it refuses a fourth); a second one takes the bike, the heart rate sensor and the copies for the SmartRow and Quiske apps, so the first keeps its room for the rowing apps. A dongle can also read a source instead (the rower, the strap or the seat pod; Settings, Advanced), and is then not used for apps.
+- A **second dongle** if you use many apps at once. A UB500 offers at most three devices to apps (measured: it refuses a fourth); Oarlink puts each device on a dongle with room: with a second one the bike, the heart rate sensor and the copies for the SmartRow and Quiske apps go there, so the first keeps its room for the rowing apps, and a full dongle passes a device on to the other. A dongle plugged in later is used once nobody rows. A dongle can also read a source instead (the rower, the strap or the seat pod; Settings, Advanced), and is then not used for apps.
 - An **ANT+ USB stick** (Dynastream ANTUSB2 or ANTUSB-m) for Garmin watches over ANT+, ANT+ straps and the temperature sensor.
 - A **heart-rate strap**, ANT+ or Bluetooth. For HRV: a Bluetooth strap that sends beat-to-beat intervals, such as a Polar H10.
 
@@ -320,7 +320,7 @@ Oarlink keeps running where it can:
 
 **Common questions**
 
-- *The app doesn't see Oarlink.* Check the page's red bar and `journalctl -u oarlink`. With one dongle and many apps, the dongle may be full: add a second dongle or turn off outputs you don't use.
+- *The app doesn't see Oarlink.* Check the page's red bar and `journalctl -u oarlink`. With many apps the dongles may be full (the red bar names what has no place): add a dongle or turn off outputs you don't use.
 - *No heart rate from my Bluetooth strap.* A watch or phone app may hold its connections. Use ANT+, or disconnect one of them.
 - *A Garmin watch doesn't find the bike.* Turn on CPS and CSC in Settings; they are off by default.
 

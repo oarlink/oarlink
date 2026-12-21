@@ -138,3 +138,25 @@ def test_a_dongle_gone_before_it_is_taken_picks_the_radios_anew(monkeypatch):
     monkeypatch.setattr(radio, "list_adapters", lambda: [here, gone])  # still there: carry on without it
     runtime.take_radios([here, gone])
     assert lost == []
+
+
+def test_a_new_dongle_places_the_apps_anew_once_nobody_rows(monkeypatch):
+    """21 Dec 2026 (UX review): something for the apps had no place; a dongle plugged in makes
+    room, and Oarlink restarts to use it, but not in the middle of a row."""
+    from oarlink.__main__ import QUIET_FOR_NEW_DONGLE_S, Runtime
+
+    old = radio.Adapter("hci1", 1, "A8:29:DC:00:00:03", True)
+    new = radio.Adapter("hci2", 2, "A8:29:DC:00:00:09", True)
+    lists = [[old], [old, new]]
+    monkeypatch.setattr(radio, "list_adapters", lambda: lists.pop(0) if len(lists) > 1 else lists[0])
+    quiet = [0.0, 5.0, QUIET_FOR_NEW_DONGLE_S]
+
+    async def go() -> Runtime:
+        runtime = Runtime.__new__(Runtime)
+        runtime.restart_requested = False
+        runtime.task = None
+        await asyncio.wait_for(runtime.watch_dongles([old], lambda: quiet.pop(0), every_s=0.01), 5)
+        return runtime
+
+    runtime = asyncio.run(go())
+    assert runtime.restart_requested and quiet == []

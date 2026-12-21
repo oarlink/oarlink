@@ -157,7 +157,7 @@ HEART_RATE_LABELS = {
     "rower": "rower",
 }
 COACH_OFF = "coach off (Settings turns it on)"
-COACH_WAITING = "the coach waits for a SmartRow's force curve"
+COACH_WAITING = "the coach waits for a force curve (SmartRow, Concept2 or a flywheel sensor)"
 
 
 def page_status(

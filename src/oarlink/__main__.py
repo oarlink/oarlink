@@ -32,6 +32,7 @@ import math
 import os
 import signal
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -422,6 +423,11 @@ def tools(args: argparse.Namespace) -> int | None:
     return asyncio.run(_upload(args, s))
 
 
+# A dongle plugged in while something for the apps had no place restarts Oarlink after this long
+# without a stroke, so nobody loses their apps mid-row.
+QUIET_FOR_NEW_DONGLE_S = 60.0
+
+
 class Runtime:
     """Builds and runs one configuration; `restart()` ends it so the service starts afresh."""
 
@@ -484,6 +490,28 @@ class Runtime:
         task = asyncio.get_running_loop().create_task(restart_when_back())
         self._lost_tasks.add(task)
         task.add_done_callback(self._lost_tasks.discard)
+
+    async def watch_dongles(
+        self, adapters: list[radio.Adapter], quiet_s: Callable[[], float], every_s: float = 10.0
+    ) -> None:
+        """Something for the apps had no place: start afresh when another dongle is plugged in, which
+        places the apps anew (radio_layout.place), but not while someone rows (quiet_s: seconds
+        since the last stroke; a restart waits for QUIET_FOR_NEW_DONGLE_S of it)."""
+        known = {a.mac for a in adapters if a.mac}
+        new: radio.Adapter | None = None
+        while True:
+            await asyncio.sleep(every_s)
+            if new is None:
+                now = await asyncio.to_thread(radio.list_adapters)
+                found = [a for a in now if a.usb and a.mac not in known]
+                if not found:
+                    continue
+                new = found[0]
+                log.info("A dongle was plugged in (%s); placing the apps anew when nobody rows", new.mac)
+            if quiet_s() >= QUIET_FOR_NEW_DONGLE_S:
+                log.warning("Restarting to place the apps on the new dongle %s", new.mac)
+                self.restart()
+                return
 
     def ant_lost(self, loop: asyncio.AbstractEventLoop, wait_s: float = 600.0) -> None:
         """The ANT+ stick left the USB bus (AntStick.on_lost, from a thread): restart once it is back,
@@ -694,10 +722,18 @@ class Runtime:
             "".join(f", {role} on {a.name}" for role, a in plan.sources.items()),
             " (one radio: the apps' radio reads the sources too)" if plan.shared else "",
         )
-        if use_ble and s.outputs.smartrow_copy and smartrow:
+        placed = {k for _, keys in lay.groups for k in keys}
+        for key in lay.unplaced:
+            label = radio_layout.LABELS[key]
+            log.warning("No place on the Bluetooth radios for the %s", label)
+            self.problems.append(
+                f"No place left on the Bluetooth dongles for the {label}: turn off something you "
+                "don't use in Settings, or plug in another dongle."
+            )
+        if use_ble and s.outputs.smartrow_copy and smartrow and "smartrow_copy" in placed:
             self.bridge = PulleyBridge()
-        pod_bridge = PulleyBridge() if pod_copy_wanted else None
-        copy_host: BleOutput | None = None  # the radio the copies go on
+        pod_bridge = PulleyBridge() if pod_copy_wanted and "pod_copy" in placed else None
+        copy_host: BleOutput | None = None  # the radio the pod's copy goes on
         session_box: list[SessionManager] = []
         try:
             source = self.build_source(
@@ -754,8 +790,8 @@ class Runtime:
             # with the cycling profiles, so on a second dongle it leaves the rowing apps their room
             if s.outputs.heart_rate_sensor and (s.outputs.ftms or s.outputs.pm5):
                 made["hr_sensor"] = HeartRatePersona(s.outputs.name)
-            # radio_layout places them: with a second dongle the cycling profiles, the heart rate
-            # sensor and the copies go there (the copies are offered on the last radio below)
+            # radio_layout places them on the dongles with room; the copies are offered below on
+            # the radio radio_layout put them on
             groups = [(adapter, [made[k] for k in keys if k in made]) for adapter, keys in lay.groups]
             # a radio without sets offers only the first: the one the settings choose
             profile = PROFILE_KINDS[s.outputs.one_radio_profile]
@@ -772,12 +808,12 @@ class Runtime:
                     from .sources import ble_backend
 
                     ble_backend.share(adapter.name, ble)  # the sources are read through its Bumble device
-                if n == len(groups) - 1:
+                keys = lay.groups[n][1]
+                if self.bridge is not None and "smartrow_copy" in keys:
+                    pulley_copy.offer(ble, self.bridge)
+                if pod_bridge is not None and "pod_copy" in keys:
                     copy_host = ble
-                    if self.bridge is not None:
-                        pulley_copy.offer(ble, self.bridge)
-                    if pod_bridge is not None:
-                        pod_copy.offer(ble, pod_bridge)
+                    pod_copy.offer(ble, pod_bridge)
                 outputs.append(ble)
         background = []
         recorder = None  # (set below with sessions.save; the strap hands it the RR intervals)
@@ -962,6 +998,12 @@ class Runtime:
             updater = Updater(Path(s.sessions.directory).parent)  # the state dir, as batteries.json
             background.append(updater.run)
 
+        if lay.unplaced and use_ble:
+            background.append(
+                lambda: self.watch_dongles(
+                    adapters, lambda: session.idle_s(loop.time()) if session.has_rowed else float("inf")
+                )
+            )
         self.app = App(source, outputs, session=session, status_path=args.status_file, background=background)
 
         web_server = None

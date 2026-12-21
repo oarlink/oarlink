@@ -42,6 +42,8 @@ has just installed Oarlink. Everything here can be changed later on the Settings
         <span>A RowErg, SkiErg or BikeErg with a PM5 monitor (Bluetooth), with its force curve.</span></label>
       <label class="choice"><input type="radio" name="rower" value="pm_usb"> <b>Concept2 with a USB cable</b>
         <span>A PM3, PM4 or PM5 connected to the Pi with its USB cable, with its force curve.</span></label>
+      <label class="choice"><input type="radio" name="rower" value="flywheel"> <b>A sensor at the flywheel</b>
+        <span>A reed or Hall sensor wired to the Pi (GPIO 17 unless you change it), with its force curve. Your rower's profile goes in settings.toml under [flywheel].</span></label>
       <label class="choice"><input type="radio" name="rower" value="ftms"> <b>A Bluetooth rower</b>
         <span>A rower that apps see as an "FTMS rower", such as a WaterRower with a ComModule.</span></label>
       <label class="choice"><input type="radio" name="rower" value="ble_rower"> <b>Another Bluetooth rower</b>
@@ -86,7 +88,7 @@ has just installed Oarlink. Everything here can be changed later on the Settings
   <section class="step" id="s-coach" data-title="Coach">
     <h2>The coach</h2>
     <label class="choice"><input type="checkbox" id="w-coach"> <b>Coach my intervals</b>
-      <span>Finds your hard efforts, cues during them and sums them up. Needs a SmartRow (its force curve).</span></label>
+      <span>Finds your hard efforts, cues during them and sums them up. Needs a rower that measures the force curve: a SmartRow, a Concept2 or a flywheel sensor.</span></label>
     <div id="coach-numbers">
       <label>Your rowing FTP in watts <span class="muted">(empty: from intervals.icu once linked)</span>
         <input type="number" id="w-ftp" min="0" max="1000" inputmode="numeric"></label>
