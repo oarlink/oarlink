@@ -123,6 +123,14 @@ class HandleSettings:
 
 
 @dataclass
+class WitMotionSettings:
+    # A WitMotion motion sensor (WT9011DCL-BT50) on the handle or the body: its raw data is kept
+    # beside each session (<id>.witmotion.csv), for analysis afterwards (open point 5)
+    enabled: bool = False
+    address: str = ""  # only this one (its MAC); empty: the first one heard
+
+
+@dataclass
 class SessionSettings:
     save: bool = True  # save each session (for FIT files and uploads)
     directory: str = "/var/lib/oarlink/sessions"
@@ -197,6 +205,7 @@ class Settings:
     radio: RadioSettings = field(default_factory=RadioSettings)
     web: WebSettings = field(default_factory=WebSettings)
     handle: HandleSettings = field(default_factory=HandleSettings)
+    witmotion: WitMotionSettings = field(default_factory=WitMotionSettings)
     sessions: SessionSettings = field(default_factory=SessionSettings)
     uploads: UploadSettings = field(default_factory=UploadSettings)
     mqtt: MqttSettings = field(default_factory=MqttSettings)

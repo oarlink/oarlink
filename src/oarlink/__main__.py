@@ -882,6 +882,23 @@ class Runtime:
             background.append(strap.run)
             ble_strap = strap
 
+        if s.witmotion.enabled and strap_radio is not None and hub_for("strap") is not None:
+            # on the radio that reads the strap: on testdag 5 it carried the WitMotion at 50 Hz
+            # beside the SmartRow and the pod
+            from .sources.witmotion_ble import WitMotion
+
+            def not_the_motion_sensor() -> set[str]:
+                rower = self.rower_address()
+                return self.own_addresses() | ({rower} if rower else set())
+
+            witmotion = WitMotion(
+                strap_radio.name,
+                hub_for("strap"),
+                address=s.witmotion.address or None,
+                exclude=not_the_motion_sensor,
+            )
+            background.append(witmotion.run)
+
         stick = None
         if s.outputs.ant or s.heart_rate.ant_strap or s.temperature.ant:
             from .antstick import AntStick

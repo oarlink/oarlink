@@ -46,7 +46,8 @@ class RawLog:
 
 SMARTROW = RawLog()  # the SmartRow source writes here, whichever way it was started (auto or set)
 POD = RawLog()  # every notification of the seat pod, all three axes, before any is left out
-SUFFIXES = {".smartrow.csv": SMARTROW, ".podraw.csv": POD}
+WITMOTION = RawLog()  # a WitMotion motion sensor, on the handle or the body (sources/witmotion_ble.py)
+SUFFIXES = {".smartrow.csv": SMARTROW, ".podraw.csv": POD, ".witmotion.csv": WITMOTION}
 
 
 class RawWriter(SeatWriter):

@@ -37,6 +37,7 @@
     ["ant-strap-number", () => on("ant-strap")],
     ["temperature-number", () => on("temperature-ant")],
     ["ant-device-number", () => on("ant")],
+    ["witmotion-address", () => on("witmotion-on")],
   ];
   // [the input, when it can be chosen, why not]: greyed with the reason otherwise
   const ENABLE = [

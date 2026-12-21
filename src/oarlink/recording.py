@@ -40,6 +40,10 @@ from .settings import sync_dir
 
 log = logging.getLogger(__name__)
 
+# A session's files beside its .json: the seat, the handle phone, the pod (as used and raw), the
+# pulley's messages and the WitMotion's (raw_capture.py). Trimmed, discarded and pruned with it.
+RAW_SUFFIXES = (".seat.csv", ".handle.csv", ".pod.csv", ".smartrow.csv", ".podraw.csv", ".witmotion.csv")
+
 DEFAULT_DIR = Path("/var/lib/oarlink/sessions")
 DISCARDED = "discarded"  # discarded sessions' files, beside the sessions
 TEMPERATURE_EVERY_S = 30.0  # the room's temperature kept this often (it changes slowly)
@@ -226,7 +230,7 @@ class Recorder:
             record["interrupted"] = True
             if not self._save(session_id, record):
                 return
-            for suffix in (".seat.csv", ".handle.csv", ".pod.csv", ".smartrow.csv", ".podraw.csv"):
+            for suffix in RAW_SUFFIXES:
                 trim_cut_off(self.directory / f"{session_id}{suffix}")
             log.info(
                 "Session %s was cut off (Oarlink stopped before it ended); kept as last saved: %s m",
@@ -343,16 +347,7 @@ class Recorder:
             with contextlib.suppress(OSError):
                 write_json(session_path(self.directory, session_id), {**record, "discarded": True})
         bin_dir = self.directory / DISCARDED
-        for suffix in (
-            ".json",
-            ".uploads.json",
-            ".seat.csv",
-            ".handle.csv",
-            ".pod.csv",
-            ".smartrow.csv",
-            ".podraw.csv",
-            ".claude.json",
-        ):
+        for suffix in (".json", ".uploads.json", ".claude.json", *RAW_SUFFIXES):
             src = self.directory / f"{session_id}{suffix}"
             if src.exists():
                 try:
@@ -566,12 +561,8 @@ class Recorder:
             for path in (
                 self.directory / f"{old}.json",
                 self.directory / f"{old}.uploads.json",
-                self.directory / f"{old}.seat.csv",
-                self.directory / f"{old}.handle.csv",
-                self.directory / f"{old}.pod.csv",
-                self.directory / f"{old}.smartrow.csv",
-                self.directory / f"{old}.podraw.csv",
                 self.directory / f"{old}.claude.json",
+                *(self.directory / f"{old}{suffix}" for suffix in RAW_SUFFIXES),
             ):
                 with contextlib.suppress(OSError):
                     path.unlink()

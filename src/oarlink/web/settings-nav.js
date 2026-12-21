@@ -39,7 +39,9 @@
     "heart-rate": () => [on("ant-strap") && "ANT+", on("ble-strap") && "Bluetooth"].filter(Boolean).join(" and ") || "off",
     radios: () => ($("radio-hint") && !$("radio-hint").hidden ? "no place left" : ""),
     coach: () => (on("coach-on") ? (Number(val("coach-ftp")) ? `FTP ${val("coach-ftp")} W` : "on") : "off"),
-    sensors: () => picked("coach-seat-kind").split(" (")[0].replace("A lidar (TF-Luna), found by itself", "Lidar"),
+    sensors: () =>
+      [picked("coach-seat-kind").split(" (")[0].replace("A lidar (TF-Luna), found by itself", "Lidar"), on("witmotion-on") && "WitMotion"]
+        .filter(Boolean).join(", "),
     uploads: () => [on("intervals") && "intervals.icu", on("strava") && "Strava"].filter(Boolean).join(", ") || (on("save-sessions") ? "saved" : "off"),
     claude: () => (on("claude-on") ? "on" : "off"),
     "home-assistant": () => (on("mqtt") ? "on" : "off"),

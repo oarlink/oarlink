@@ -16,3 +16,19 @@ def test_messages_are_saved_with_the_sessions_time(tmp_path):
     assert w.update(("2026-12-21T180000", 110.0)) == 1
     lines = (tmp_path / "2026-12-21T180000.smartrow.csv").read_text().splitlines()
     assert lines == ["t,hex", "0.500,7802", "1.000,7803", "2.250,7804"]
+
+
+def test_the_witmotion_is_found_by_name_or_service_and_kept_raw():
+    from types import SimpleNamespace as NS
+
+    from oarlink import raw_capture
+    from oarlink.sources.witmotion_ble import SERVICE, WitMotion, is_witmotion
+
+    assert is_witmotion(NS(name="WT901BLE67"), NS(local_name=None, service_uuids=[]))
+    assert is_witmotion(NS(name=None), NS(local_name=None, service_uuids=[SERVICE.upper()]))
+    assert not is_witmotion(NS(name="Polar H10"), NS(local_name="Polar H10", service_uuids=[]))
+    w = WitMotion("hci0", hub=NS())
+    before = raw_capture.WITMOTION.seq
+    w.on_data(bytes.fromhex("556116001c07d203feff0100feffe22b86fff48e"))
+    assert raw_capture.WITMOTION.seq == before + 1 and w.packets == 1
+    assert raw_capture.WITMOTION.rows[-1][2].startswith("5561")

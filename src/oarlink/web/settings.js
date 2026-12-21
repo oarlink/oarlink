@@ -280,6 +280,8 @@ async function fillForm() {
   $("temperature-ant").checked = settings.temperature.ant;
   $("temperature-number").value = settings.temperature.sensor_number;
   $("ant-strap-number").value = settings.heart_rate.ant_strap_number;
+  $("witmotion-on").checked = settings.witmotion.enabled;
+  $("witmotion-address").value = settings.witmotion.address;
   $("ant-device-number").value = settings.outputs.ant_device_number;
   $("claude-key").textContent = claudeKey ? "" : "(enter its key below first)";
   $("mqtt").checked = settings.mqtt.enabled;
@@ -426,6 +428,7 @@ function formSettings() {
       ant_strap_number: parseInt($("ant-strap-number").value, 10) || 0,
     },
     sessions: { save: $("save-sessions").checked },
+    witmotion: { enabled: $("witmotion-on").checked, address: $("witmotion-address").value.trim().toUpperCase() },
     handle: {
       enabled: $("handle-on").checked,
       phyphox: $("handle-phyphox").value.trim() || "off",
