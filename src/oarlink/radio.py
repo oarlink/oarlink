@@ -149,6 +149,9 @@ def _ioctl(request: int, index: int) -> None:
         fcntl.ioctl(sock.fileno(), request, index)
 
 
+BUILT_IN_SETTLE_S = 3.0
+
+
 def release(adapter: Adapter, tries: int = 3, wait_s: float = 1.0) -> bool:
     """Take the adapter from BlueZ, for Bumble. The kernel keeps a loaded firmware. A dongle that
     doesn't answer (13 Dec 2026: "Connection timed out" right after a test used it) is tried again;
@@ -166,6 +169,10 @@ def release(adapter: Adapter, tries: int = 3, wait_s: float = 1.0) -> bool:
             time.sleep(wait_s)
             continue
         log.info("Took %s from BlueZ", adapter.name)
+        if not adapter.usb:
+            # The Pi's built-in radio sits on a UART: taken at once, it gave no answer to Bumble's
+            # reset (21 Dec 2026, first one-radio proof); 3 s later it worked (second proof)
+            time.sleep(BUILT_IN_SETTLE_S)
         return True
     return False
 
