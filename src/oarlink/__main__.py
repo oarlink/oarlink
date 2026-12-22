@@ -72,8 +72,8 @@ ANT_CHECK_S = 1.0  # how often a lost ANT+ stick is looked for
 ANT_BACK_CHECKS = 5  # seen this many times in a row before it counts as back
 
 SOURCES = (
-    "auto", "smartrow", "ftms", "pm5", "pm_usb", "s4", "flywheel", *settings_mod.BRAND_KINDS, "kettler",
-    "nordictrack", "replay",
+    "auto", "smartrow", "ftms", "pm5", "pm_usb", "s4", "flywheel", "waterrower_a1",
+    *settings_mod.BRAND_KINDS, "kettler", "nordictrack", "replay",
 )  # fmt: skip
 RESTART_EXIT_CODE = 75  # systemd (Restart=always) starts Oarlink again
 
@@ -102,8 +102,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--replay", type=Path, help="capture to play back with --source replay")
     p.add_argument(
         "--replay-kind",
-        choices=("smartrow", "ftms", "s4", "flywheel"),
-        help="capture format (flywheel: an Open Rowing Monitor recording, with [flywheel] profile)",
+        choices=("smartrow", "ftms", "s4", "flywheel", "waterrower_a1"),
+        help="capture format (flywheel: an Open Rowing Monitor recording, with [flywheel] profile; "
+        "waterrower_a1: the paddle's pulses, from [flywheel] capture)",
     )
     p.add_argument("--speed", type=float, default=1.0, help="replay speed")
     p.add_argument("--loop", action="store_true", help="replay over and over")
@@ -623,6 +624,17 @@ class Runtime:
                     flank=fw.flank,
                     debounce_us=fw.debounce_us,
                     profile=fw.profile,
+                    capture=Path(fw.capture) if fw.capture else None,
+                )
+            if kind == "waterrower_a1":
+                from .sources.waterrower_a1 import WaterRowerA1Source
+
+                fw = s.flywheel
+                return WaterRowerA1Source(
+                    chip=fw.gpio_chip,
+                    pin=fw.gpio_pin,
+                    flank=fw.flank,
+                    debounce_us=fw.debounce_us,
                     capture=Path(fw.capture) if fw.capture else None,
                 )
             if kind == "pm_usb":

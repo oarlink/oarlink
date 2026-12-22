@@ -32,6 +32,7 @@ KIND_NAMES = {
     "pm_usb": "Concept2 on USB",
     "ftms": "Bluetooth rower",
     "flywheel": "Flywheel sensor",
+    "waterrower_a1": "WaterRower A1",
 }
 
 

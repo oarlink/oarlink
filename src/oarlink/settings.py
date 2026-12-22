@@ -27,7 +27,8 @@ BRAND_KINDS = (
     "proform_sport_rl", "proform_750r", "proform_pfrw48120",
 )  # fmt: skip
 SOURCE_KINDS = (
-    "auto", "s4", "smartrow", "ftms", "pm5", "pm_usb", "flywheel", *BRAND_KINDS, "kettler", "nordictrack",
+    "auto", "s4", "smartrow", "ftms", "pm5", "pm_usb", "flywheel", "waterrower_a1", *BRAND_KINDS, "kettler",
+    "nordictrack",
 )  # fmt: skip
 FLYWHEEL_FLANKS = ("rising", "falling", "both")
 ONE_RADIO_PROFILES = ("ftms", "pm5", "cps", "csc", "bike")
@@ -37,7 +38,7 @@ COACH_SENSITIVITIES = ("low", "normal", "high")
 @dataclass
 class SourceSettings:
     # auto (SmartRow, S4, Concept2, FTMS) | smartrow | s4 | pm5 (Bluetooth) | pm_usb (PM3, PM4 or PM5 on
-    # USB) | ftms | flywheel (a sensor on a GPIO pin)
+    # USB) | ftms | flywheel (a sensor on a GPIO pin) | waterrower_a1 (its paddle sensor on a GPIO pin)
     kind: str = "auto"
     # only this rower (MAC); empty: the first one found. Kettler: its address (needed); NordicTrack:
     # the iFit tablet's IP address, to read its log with adb (empty: UDP from QZ Companion only)
@@ -47,7 +48,8 @@ class SourceSettings:
 
 @dataclass
 class FlywheelSettings:
-    # A reed or Hall sensor at the flywheel, wired to a GPIO pin (source.kind = "flywheel"); the
+    # A reed or Hall sensor at the flywheel, wired to a GPIO pin (source.kind = "flywheel"; also the
+    # paddle sensor of a WaterRower A1, "waterrower_a1", which leaves out the first two); the
     # physics and the rowers' settings are Open Rowing Monitor's (docs/rower_settings.md there)
     profile: str = "DEFAULT"  # an ORM rower profile, e.g. Concept2_RowErg, Sportstech_WRX700
     rower_settings: str = ""  # own values on top, with ORM's names: "flywheelInertia=0.1, dragFactor=110"

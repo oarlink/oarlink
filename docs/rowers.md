@@ -8,6 +8,7 @@ Oarlink reads one rower at a time. Choose it under **Settings, Rower**: first th
 |---|---|---|
 | [SmartRow pulley](#smartrow) | Bluetooth | yes |
 | [WaterRower S4 monitor](#waterrower-s4) | USB cable | no |
+| [WaterRower A1 monitor](#waterrower-a1) | its sensor cable, on the Pi's GPIO | no |
 | [Concept2 PM5](#concept2) | Bluetooth | yes |
 | [Concept2 PM3, PM4 or PM5](#concept2) | USB cable | yes |
 | [A Bluetooth FTMS rower](#bluetooth-ftms-rowers) (such as the WaterRower ComModule) | Bluetooth | no |
@@ -21,6 +22,16 @@ The SmartRow pulley on a WaterRower, over Bluetooth. Oarlink reads its force cur
 ## WaterRower S4
 
 The S4 monitor on a USB cable to the Pi. It reports no battery and stays on while its cable is in: pull the cable from the S4 after rowing.
+
+## WaterRower A1
+
+**Not tried on an A1 yet.** The A1 has no USB or Bluetooth, but its paddle sensor can be read beside the monitor, as [waterrower-a1-logger](https://github.com/andresol/waterrower-a1-logger) does with a splitter on the sensor's cable. Oarlink works out distance, pace, power, stroke rate and strokes from the pulses, one for every 20.81 cm. There are too few of them for a force curve, so the coach stays quiet.
+
+1. **Measure first.** A Pi's pin takes at most 3.3 V. With the monitor on, measure the voltage between the two wires of the sensor's cable while you turn the paddle slowly. If it goes above 3.3 V, don't connect it to the Pi. Oarlink can't check this, and the project above doesn't say what it is.
+2. Turn the Pi off. Split the sensor's cable: one branch stays on the A1, the other goes to **GPIO 17** (pin 11) and **ground** (pin 9). Not GPIO 4, which that project uses, unless you set `gpio_pin = 4`.
+3. Turn the Pi on and choose **WaterRower A1 monitor** under **Settings, Rower**.
+
+The pin, the edge and the debounce are those of [a flywheel sensor](#a-rower-without-electronics), under `[flywheel]` in `/etc/oarlink/settings.toml`; so is `capture`, which keeps every pulse. Such a recording replays with `--source replay --replay FILE --replay-kind waterrower_a1`. A 32-bit Raspberry Pi OS needs the `gpiod` package installed by hand, as there.
 
 ## Concept2
 
@@ -80,6 +91,7 @@ A recording replays without a sensor, Open Rowing Monitor's own included: `--sou
 | Rower | State | What helps most |
 |---|---|---|
 | SmartRow, WaterRower S4, ComModule | rowed every day | |
+| WaterRower A1 | tried with pulses made from a WaterRower S4's recording | the voltage on the sensor's cable, and whether distance and strokes match the A1's own; with a recording of the pulses (`[flywheel] capture`) |
 | Concept2 PM5 over Bluetooth | built on Concept2's definition, tried against Oarlink's own PM5 | a report with the PM5's firmware version (Oarlink logs it), and a recording: open [pm5-dump](https://ergarcade.github.io/pm5-dump) in Chrome, connect it to your PM5, select all messages, row a few minutes with some harder strokes, and attach the JSON file |
 | Concept2 PM3, PM4, PM5 on USB | tried against Concept2's examples | a report with the PM's model and firmware |
 | Rowers with their own protocol | checked against qdomyos-zwift's tests and captures | a report with the make and model |

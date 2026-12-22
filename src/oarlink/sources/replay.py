@@ -8,7 +8,8 @@ Capture formats:
 - FTMS: Rower Data lines ("19:59:19 DATA flags=0x0f2c 2c0f...");
 - S4: lines as `--s4-capture` writes them ("12.345 IDD055012C");
 - flywheel: an Open Rowing Monitor recording, one time between impulses per line ("0.0123"),
-  through the flywheel physics with the given rower settings.
+  through the flywheel physics with the given rower settings;
+- waterrower_a1: the same kind of file, with the pulses of a WaterRower A1's paddle.
 """
 
 from __future__ import annotations
@@ -86,7 +87,7 @@ class ReplaySource:
         capture_time: bool = False,
         rower_settings: Mapping[str, Any] | None = None,
     ) -> None:
-        if kind not in ("smartrow", "ftms", "s4", "flywheel"):
+        if kind not in ("smartrow", "ftms", "s4", "flywheel", "waterrower_a1"):
             raise ValueError(f"unknown capture kind {kind!r}")
         if kind == "flywheel" and rower_settings is None:
             raise ValueError("a flywheel recording needs the rower's settings")
@@ -112,6 +113,10 @@ class ReplaySource:
             from .flywheel_gpio import CAPABILITIES
 
             return CAPABILITIES
+        if self.kind == "waterrower_a1":
+            from . import waterrower_a1
+
+            return waterrower_a1.CAPABILITIES
         caps = self._ftms.capabilities()
         if not caps.counters:  # nothing decoded yet: learn from the first record
             for _, raw in read_ftms(self.path):
@@ -126,7 +131,7 @@ class ReplaySource:
 
     async def run(self, emit: Emit) -> None:
         clock = asyncio.get_running_loop().time
-        if self.kind == "flywheel":
+        if self.kind in ("flywheel", "waterrower_a1"):
             await self._run_flywheel(emit, clock)
             return
         while True:
@@ -154,14 +159,17 @@ class ReplaySource:
                 return
 
     async def _run_flywheel(self, emit: Emit, clock: Any) -> None:
-        from .flywheel_gpio import FlywheelDecoder, read_flywheel
+        from .flywheel_gpio import FlywheelDecoder, PulseDecoder, read_flywheel
+        from .waterrower_a1 import MAX_STROKE_S, A1Decoder
 
-        assert self.rower_settings is not None
+        a1 = self.kind == "waterrower_a1"
+        settings = self.rower_settings or {}
+        pause = MAX_STROKE_S if a1 else settings["maximumStrokeTimeBeforePause"]
         while True:
             records = list(read_flywheel(self.path))
             if not records:
                 raise ValueError(f"no impulses in {self.path}")
-            decoder = FlywheelDecoder(self.rower_settings)
+            decoder: PulseDecoder = A1Decoder() if a1 else FlywheelDecoder(settings)
             self._connected = True
             start = clock()
             for t, dt in records:
@@ -172,9 +180,7 @@ class ReplaySource:
                 for msg in decoder.feed(dt, now):
                     emit(msg)
             last = records[-1][0]
-            end = (last if self.capture_time else start + last) + self.rower_settings[
-                "maximumStrokeTimeBeforePause"
-            ]
+            end = (last if self.capture_time else start + last) + pause
             for msg in decoder.idle(end):  # the flywheel has stopped
                 emit(msg)
             self._connected = False

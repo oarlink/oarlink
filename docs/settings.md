@@ -12,8 +12,8 @@ The settings live in `/etc/oarlink/settings.toml`; Oarlink reads them at the sta
 
 | Section | What it holds |
 |---|---|
-| `source` | the rower: `auto`, `smartrow`, `s4`, `pm5` (Bluetooth), `pm_usb` (USB), `ftms`, `flywheel`, or a rower with its own protocol (`ble_rower` for any found automatically, `domyos`, `echelon`, `sportstech`, `sportsplus`, `fitplus`, `proform`, `proform_sport_rl`, `proform_750r`, `proform_pfrw48120`, `fitshow`, `pafers`, `iconsole`, `kettler`, `nordictrack`); one rower's address; the Kettler's RFCOMM channel |
-| `flywheel` | with a flywheel sensor: the rower's profile, own values, the GPIO pin and edge, a recording of the pulses |
+| `source` | the rower: `auto`, `smartrow`, `s4`, `pm5` (Bluetooth), `pm_usb` (USB), `ftms`, `flywheel`, `waterrower_a1`, or a rower with its own protocol (`ble_rower` for any found automatically, `domyos`, `echelon`, `sportstech`, `sportsplus`, `fitplus`, `proform`, `proform_sport_rl`, `proform_750r`, `proform_pfrw48120`, `fitshow`, `pafers`, `iconsole`, `kettler`, `nordictrack`); one rower's address; the Kettler's RFCOMM channel |
+| `flywheel` | with a flywheel sensor (the pin, edge and recording also with a WaterRower A1): the rower's profile, own values, the GPIO pin and edge, a recording of the pulses |
 | `heart_rate` | the ANT+ and Bluetooth strap; one specific strap; the Bluetooth strap beside ANT+ |
 | `temperature` | the ANT+ temperature sensor |
 | `outputs` | FTMS, PM5, ANT+, the bike (FTMS bike, CPS, CSC) and its wheel size, the heart rate sensor, the copies for the SmartRow and Quiske apps, the name apps see |
@@ -43,7 +43,7 @@ Run as the service user: `sudo -u oarlink /opt/oarlink/venv/bin/python -m oarlin
 | `--upload ID` | send a saved session to every linked service |
 | `--fit ID OUT`, `--tcx ID OUT` | write a saved session as a FIT or TCX file |
 | `--source KIND` | use this rower for this run |
-| `--replay FILE --replay-kind KIND` | play back a recording (with `--speed`, `--loop`); `flywheel` for an Open Rowing Monitor recording |
+| `--replay FILE --replay-kind KIND` | play back a recording (with `--speed`, `--loop`); `flywheel` for an Open Rowing Monitor recording, `waterrower_a1` for a WaterRower A1's pulses |
 | `--s4-capture FILE` | with the S4: also write every S4 line to a file |
 | `--no-web` | run without the web page |
 | `--config FILE` | another settings file |

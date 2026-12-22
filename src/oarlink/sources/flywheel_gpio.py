@@ -23,7 +23,7 @@ import time
 from collections.abc import Callable, Iterator, Mapping
 from datetime import timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from ..flywheel.engine import DRIVE, RECOVERY, STOPPED, WAITING, Rower
 from ..metrics import Capabilities, Counter, Live, Sample, StrokeEvent, StrokePhase
@@ -215,6 +215,14 @@ def read_flywheel(path: Path) -> Iterator[tuple[float, float]]:
         yield t, dt
 
 
+class PulseDecoder(Protocol):
+    """What turns the pulses into strokes: the flywheel's physics, or a rower's own way (waterrower_a1.py)."""
+
+    def feed(self, dt: float, now: float) -> list[Message]: ...
+
+    def idle(self, now: float) -> list[Message]: ...
+
+
 class FlywheelSource:
     """Reads the flywheel's impulses from a GPIO pin."""
 
@@ -229,7 +237,7 @@ class FlywheelSource:
         capture: Path | None = None,
     ) -> None:
         self.name = f"flywheel sensor ({profile})" if profile else "flywheel sensor"
-        self.decoder = FlywheelDecoder(rower_settings)
+        self.decoder: PulseDecoder = FlywheelDecoder(rower_settings)
         self.chip = chip
         self.pin = pin
         self.flank = flank
