@@ -26,7 +26,9 @@ BAUD_RATE = 19200  # auto-baud up to 115200; 19200 recommended for slow updates
 MIN_SEND_INTERVAL_S = 0.025
 MAX_PACKET = 50
 # USB product string per the spec: "CDC RS-232: WR-S4.2" (manufacturer "Microchip Technology Inc.").
-PRODUCT_MARKER = "WR-S4"
+# The spec gives "WR-S5.0" for the S5, which speaks the same protocol. Its memory map is not in there
+# ("unique to each version of code"), so the S4's is used. [Not tried: no S5 seen yet]
+PRODUCT_MARKERS = ("WR-S4", "WR-S5")
 
 # ---------------------------------------------------------------------------- commands (PC -> S4)
 

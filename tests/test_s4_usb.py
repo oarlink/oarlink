@@ -97,6 +97,38 @@ def test_source_reads_an_s4():
     assert fake.closed and fake.written[-1] == b"EXIT\r\n"
 
 
+def test_an_s5_is_found_and_named():
+    """WaterRower's protocol gives the S5 the product text "WR-S5.0" and model 5; the rest as the S4."""
+    s5 = SimpleNamespace(device="/dev/ttyACM1", vid=None, product="CDC RS-232: WR-S5.0", description="")
+    assert find_port([s5]) == "/dev/ttyACM1"
+
+    class FakeS5(FakeS4):
+        def write(self, data):
+            before = len(self.out)
+            super().write(data)
+            self.out[before:] = [line.replace(b"IV4", b"IV5") for line in self.out[before:]]
+
+    async def main():
+        got = []
+        source = S4Source(
+            find=lambda: "/dev/ttyACM1", opener=lambda _p: FakeS5({0x055: "012C"}), search_interval_s=0.05
+        )
+        assert source.name == "WaterRower S4"
+        task = asyncio.create_task(source.run(got.append))
+        for _ in range(100):
+            await asyncio.sleep(0.02)
+            if source.name == "WaterRower S5" and got:
+                break
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+        return source, got
+
+    source, got = asyncio.run(main())
+    assert source.name == "WaterRower S5" and source.decoder.model.model == 5
+    assert got
+
+
 def test_no_wr_answer_means_not_an_s4():
     class Silent(FakeS4):
         def write(self, data):

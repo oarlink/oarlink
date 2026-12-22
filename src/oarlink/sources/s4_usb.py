@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""WaterRower S4 monitor over USB (a CDC serial port), with pyserial in its own thread.
+"""WaterRower S4 (or S5) monitor over USB (a CDC serial port), with pyserial in its own thread.
 
 Written new from the S4/S5 USB protocol (issue 1.04): the port is chosen only by its USB
-identity (Microchip vendor ID and/or the "WR-S4" product string) and confirmed with the
+identity (Microchip vendor ID and/or the "WR-S4" or "WR-S5" product string) and confirmed with the
 "_WR_" answer to "USB"; no other serial port is ever opened. The thread reads every line
 (the spec asks to service the port often, or it stalls) and sends at most one packet per
 25 ms: memory reads in a round, as the spec recommends. Lines go to the event loop with
@@ -60,7 +60,8 @@ def find_port(ports: list[Any] | None = None, skip: set[str] | frozenset[str] = 
         if str(p.device) in skip:
             continue
         product = f"{getattr(p, 'product', '') or ''} {getattr(p, 'description', '') or ''}"
-        if s4.PRODUCT_MARKER in product or (getattr(p, "vid", None) == MICROCHIP_VID and "WR" in product):
+        named = any(marker in product for marker in s4.PRODUCT_MARKERS)
+        if named or (getattr(p, "vid", None) == MICROCHIP_VID and "WR" in product):
             return str(p.device)
         if by_id is None and (getattr(p, "vid", None), getattr(p, "pid", None)) == S4_USB_ID:
             by_id = str(p.device)
@@ -111,8 +112,11 @@ class S4Source:
         loop = asyncio.get_running_loop()
 
         def deliver(line: bytes) -> None:
+            known = self.decoder.model
             for msg in self.decoder.feed(line, loop.time()):
                 emit(msg)
+            if self.decoder.model != known and self.decoder.model is not None:
+                self._identified(self.decoder.model)
 
         capture = self.capture.open("a", encoding="ascii") if self.capture else None
         start = time.monotonic()
@@ -134,6 +138,13 @@ class S4Source:
             await asyncio.to_thread(thread.join, 3)
             if capture is not None:
                 capture.close()
+
+    def _identified(self, info: s4.ModelInfo) -> None:
+        """The monitor's own answer to what it is: the name on the pages, and the log."""
+        self.name = f"WaterRower S{info.model}"
+        log.info("%s, firmware %d.%02d", self.name, info.version_major, info.version_minor)
+        if info.model != 4:
+            log.warning("%s: read as an S4, not tried yet; please report how it goes", self.name)
 
     # ------------------------------------------------------------------ I/O thread
 

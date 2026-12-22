@@ -23,6 +23,8 @@ The SmartRow pulley on a WaterRower, over Bluetooth. Oarlink reads its force cur
 
 The S4 monitor on a USB cable to the Pi. It reports no battery and stays on while its cable is in: pull the cable from the S4 after rowing.
 
+An **S5** should work the same way: WaterRower's USB protocol covers both, and Oarlink recognises it on the cable. Not tried yet: that document lists only the S4's memory addresses, so check the numbers against the monitor. Choose **WaterRower S4 monitor**, or **Find it myself**.
+
 ## WaterRower A1
 
 **Not tried on an A1 yet.** The A1 has no USB or Bluetooth, but its paddle sensor can be read beside the monitor, as [waterrower-a1-logger](https://github.com/andresol/waterrower-a1-logger) does with a splitter on the sensor's cable. Oarlink works out distance, pace, power, stroke rate and strokes from the pulses, one for every 20.81 cm. There are too few of them for a force curve, so the coach stays quiet.
@@ -91,6 +93,7 @@ A recording replays without a sensor, Open Rowing Monitor's own included: `--sou
 | Rower | State | What helps most |
 |---|---|---|
 | SmartRow, WaterRower S4, ComModule | rowed every day | |
+| WaterRower S5 | built on WaterRower's protocol, tried with an imitated S5 | whether distance, pace and power match the monitor, and the log with its firmware |
 | WaterRower A1 | tried with pulses made from a WaterRower S4's recording | the voltage on the sensor's cable, and whether distance and strokes match the A1's own; with a recording of the pulses (`[flywheel] capture`) |
 | Concept2 PM5 over Bluetooth | built on Concept2's definition, tried against Oarlink's own PM5 | a report with the PM5's firmware version (Oarlink logs it), and a recording: open [pm5-dump](https://ergarcade.github.io/pm5-dump) in Chrome, connect it to your PM5, select all messages, row a few minutes with some harder strokes, and attach the JSON file |
 | Concept2 PM3, PM4, PM5 on USB | tried against Concept2's examples | a report with the PM's model and firmware |
