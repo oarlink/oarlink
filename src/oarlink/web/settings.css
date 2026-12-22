@@ -186,7 +186,7 @@ input[aria-invalid="true"] { border-color: #c62828 !important; outline: 2px soli
 input[type=text], input[type=password], input[type=number], input:not([type]), select, textarea, button, a.btn {
   min-height: 44px; font-size: 1rem; }
 a.btn { display: inline-flex; align-items: center; }
-label:has(> input[type=checkbox]), label:has(> input[type=radio]) { display: flex; gap: .6rem; align-items: center;
+label:not(.choice):has(> input[type=checkbox]), label:not(.choice):has(> input[type=radio]) { display: flex; gap: .6rem; align-items: center;
   min-height: 44px; margin: .2rem 0; cursor: pointer; }
 label:has(> input[type=checkbox]) > input, label:has(> input[type=radio]) > input { flex: none; }
 @media (pointer: coarse) {

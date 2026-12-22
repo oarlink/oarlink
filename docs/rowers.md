@@ -2,12 +2,12 @@
 
 [Back to the documentation](README.md)
 
-Oarlink reads one rower at a time. Choose it under **Settings, Rower**: first the kind, then the model when there is more than one. Or leave it on **Find it myself**: Oarlink looks for a SmartRow, then a WaterRower S4 or Concept2 on USB, then a Bluetooth rower, and takes one it knows before a new one.
+Oarlink reads one rower at a time. Choose it under **Settings, Rower**: first the kind, then the model when there is more than one. Or leave it on **Find it myself**: Oarlink looks for a SmartRow, then a WaterRower S4/S5 or Concept2 on USB, then a Bluetooth rower, and takes one it knows before a new one.
 
 | Rower | How it connects | Force curve (for the coach) |
 |---|---|---|
 | [SmartRow pulley](#smartrow) | Bluetooth | yes |
-| [WaterRower S4 monitor](#waterrower-s4) | USB cable | no |
+| [WaterRower S4/S5 monitor](#waterrower-s4) | USB cable | no |
 | [WaterRower A1 monitor](#waterrower-a1) | its sensor cable, on the Pi's GPIO | no |
 | [Concept2 PM5](#concept2) | Bluetooth | yes |
 | [Concept2 PM3, PM4 or PM5](#concept2) | USB cable | yes |
@@ -23,7 +23,7 @@ The SmartRow pulley on a WaterRower, over Bluetooth. Oarlink reads its force cur
 
 The S4 monitor on a USB cable to the Pi. It reports no battery and stays on while its cable is in: pull the cable from the S4 after rowing.
 
-An **S5** should work the same way: WaterRower's USB protocol covers both, and Oarlink recognises it on the cable. Not tried yet: that document lists only the S4's memory addresses, so check the numbers against the monitor. Choose **WaterRower S4 monitor**, or **Find it myself**.
+An **S5** should work the same way: WaterRower's USB protocol covers both, and Oarlink recognises it on the cable. Not tried yet: that document lists only the S4's memory addresses, so check the numbers against the monitor. Choose **WaterRower S4/S5 monitor**, or **Find it myself**.
 
 ## WaterRower A1
 
