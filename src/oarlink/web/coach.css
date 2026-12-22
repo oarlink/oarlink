@@ -53,18 +53,15 @@ header #where { flex: 1 1 0; min-width: 6em; overflow: hidden; text-overflow: el
    a phone has it in the menu only, its header has no room */
 @media (max-width: 700px) { #fullHint { display: none; } }
 /* Discard sits at the far end, apart from Done, so a tap meant for one can't land on the other */
-#menu { position: fixed; z-index: 20; right: max(10px, env(safe-area-inset-right)); top: 3.4em;
-        display: grid; grid-template-columns: repeat(2, minmax(11em, auto)); gap: 8px 12px; align-items: start;
-        max-width: calc(100vw - 20px); max-height: calc(100vh - 4.2em); max-height: calc(100dvh - 4.2em);
-        overflow-y: auto; overscroll-behavior: contain; padding: 10px;  /* never past the screen: it scrolls */
+#menu { position: fixed; z-index: 20; right: max(10px, env(safe-area-inset-right)); top: 4em;
+        display: flex; flex-direction: column; gap: 8px; min-width: 15em; padding: 10px;
+        max-height: calc(100vh - 5em); max-height: calc(100dvh - 5em);
+        overflow-y: auto; overscroll-behavior: contain;  /* never past the screen: it scrolls */
         background: var(--bg); border: 1px solid var(--faint); border-radius: 14px;
         box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6); }
 #menu[hidden] { display: none; }
-#menu .mgroup { display: flex; flex-direction: column; gap: 8px; }
-#menu .mgroup > * { text-align: left; }
-#menu a.btn { display: flex; align-items: center; text-decoration: none; }
-@media (max-width: 480px) { #menu { grid-template-columns: minmax(14em, 1fr); } }
-#menu #discardBtn { grid-column: 1 / -1; margin-top: 10px; border-color: var(--red); color: var(--red); }
+#menu > * { flex: none; text-align: left; }
+#menu #discardBtn { margin-top: 10px; border-color: var(--red); color: var(--red); }
 header #awake { color: var(--dim); white-space: nowrap; }
 
 /* minmax(0, ...) and min(..., 100%): columns and grids may shrink to a phone's width (after SmartRowBridge e5cf63b) */
@@ -343,8 +340,6 @@ table.laps .dim { color: var(--dim); }
 
 @media (pointer: coarse) { #classes select, #classes input, #classes .dd summary { font-size: max(16px, var(--label)) !important; } }  /* iOS zooms in on smaller */
 
-/* The logo (21 Dec 2026): small at the start of the header, large on the screen before rowing */
-header .head-logo { flex: none; width: 1.7em; height: 1.7em; border-radius: .35em; }
 .message .msg-logo { width: min(34vmin, 260px); height: auto; display: block; margin: 0 auto 2vmin; }
 
 /* Time per power zone each week (Progress) */
@@ -359,7 +354,7 @@ header .head-logo { flex: none; width: 1.7em; height: 1.7em; border-radius: .35e
    that fits a phone: the place name gives way first, then the logo */
 header button, header a.btn { min-height: 44px; }
 @media (pointer: coarse) { button, a.btn, select { min-height: 48px; } header button { min-height: 44px; } }
-@media (max-width: 420px) { header { gap: 6px; } header .head-logo { display: none; } }
+@media (max-width: 420px) { header { gap: 6px; } }
 /* A phone on its side (21 Dec 2026): 390 px high left the curve half out of view and the rhythm,
    cue and distance under it. Now the numbers on the left, the curve with its rhythm and cue on the
    right, all on one screen. */
@@ -406,3 +401,13 @@ button.zrow { width: 100%; background: none; border: 0; padding: 4px 0; text-ali
 .zmins[hidden] { display: none; }
 .tech .mark { font-size: .75em; }
 .tech .good .mark { color: var(--green); } .tech .near .mark { color: var(--amber); } .tech .off .mark { color: var(--red); }
+/* The bar with the pages (nav.css, 22 Dec 2026) starts the header; the row's own things follow it, and
+   only on Live: Sessions, Progress and Classes look like Devices and Settings. On a tablet held
+   upright the bar has a line of its own. */
+header .site { margin-right: 10px; }
+body.away header > a, body.away #drillBtn, body.away #doneBtn, body.away #menuBtn, body.away #fullHint { display: none !important; }
+body.away header #note { margin-left: auto; }
+@media (min-width: 601px) and (max-width: 1000px) and (orientation: portrait) {
+  header { flex-wrap: wrap; } header .site { flex: 1 0 100%; margin: 0; }
+}
+@media (max-width: 600px) and (orientation: portrait) { header .site { margin: 0; } body.away header { min-height: 0; } }

@@ -6,17 +6,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Oarlink settings</title>
 <link rel="stylesheet" href="/settings.css">
+<link rel="stylesheet" href="/nav.css">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/icon-192.png">
 </head>
-<body>
-<header class="brandbar">
-  <a class="brand" href="/" title="Back to rowing"><img src="/logo.svg" alt="" width="44" height="44"><span>Oarlink</span></a>
-  <nav class="pages" aria-label="Pages">
-    <a href="/">Live</a><a href="/devices">Devices</a><a href="/settings" aria-current="page">Settings</a>
-  </nav>
+<body class="has-site">
+<header class="site-row">
+<nav class="site" aria-label="Oarlink">
+  <img src="/logo.svg" alt="" width="36" height="36">
+  <a href="/" data-view="live">Live</a>
+  <a href="/#sessions" data-view="sessions">Sessions</a>
+  <a href="/#progress" data-view="progress">Progress</a>
+  <a href="/#classes" data-view="classes" hidden>Classes</a>
+  <a href="/devices" data-view="devices">Devices</a>
+  <a href="/settings" data-view="settings" aria-current="page">Settings</a>
+</nav>
 </header>
+<div class="page">
 <h1>Settings</h1>
 <div id="message" role="status" aria-live="polite"></div>
 <div class="muted" id="source">…</div>
@@ -206,7 +213,7 @@ and what to do when the PIN is gone. -->
       </select>
     </label>
     <label><input type="checkbox" id="witmotion-on"> A WitMotion motion sensor, on the handle or the body <span class="muted">(its raw data is kept with each session, for analysis; nothing shows live yet)</span></label>
-    <label><input type="checkbox" id="handle-on"> A phone on the handle may send its motion (the dashboard's menu: Phone on handle)</label>
+    <label><input type="checkbox" id="handle-on"> A phone on the handle may send its motion (on the live page: Options, Phone on handle)</label>
     <label data-show="handle-on">phyphox app on that phone (off; auto: look for it on the network; or its address)
       <input type="text" id="handle-phyphox" autocomplete="off"></label>
   </fieldset>
@@ -399,6 +406,8 @@ and what to do when the PIN is gone. -->
   <p class="muted">Shut down the Pi before you take its power off.</p>
   <button type="button" id="shutdown" class="danger">Shut down the Pi</button>
 </section>
+</div>
+<script src="/nav.js"></script>
 <script src="/pinpad.js"></script>
 <script src="/settings.js"></script>
 <script src="/settings-rules.js"></script>

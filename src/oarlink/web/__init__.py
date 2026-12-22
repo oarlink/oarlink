@@ -298,6 +298,8 @@ class WebServer:
         app.router.add_get("/", self._file("coach.html", "text/html"))
         app.router.add_get("/coach.js", self._file("coach.js", "text/javascript"))
         app.router.add_get("/coach.css", self._file("coach.css", "text/css"))
+        app.router.add_get("/nav.css", self._file("nav.css", "text/css"))
+        app.router.add_get("/nav.js", self._file("nav.js", "text/javascript"))
         app.router.add_get("/theme.js", self._file("theme.js", "text/javascript"))
         app.router.add_post("/mcp", self._mcp)
         app.router.add_get("/mcp", self._mcp_get)

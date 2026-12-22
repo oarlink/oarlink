@@ -161,21 +161,8 @@ label .why { color: #965a00; font-size: .9rem; }
 :where([data-theme="dark"]) label.cannot { color: #777; }
 :where([data-theme="dark"]) label .why { color: #f5af2d; }
 
-/* The brand (21 Dec 2026): the logo and name at the top of each page, with the pages beside it */
-.brandbar { display: flex; align-items: center; gap: 1rem; padding: .5rem 0 .7rem; margin-bottom: .4rem;
-  border-bottom: 1px solid #ddd; }
-.brand { display: flex; align-items: center; gap: .6rem; text-decoration: none; color: #0f2b4b; }
-.brand img { border-radius: 10px; }
-.brand span { font-size: 1.45rem; font-weight: 750; letter-spacing: .01em; }
-.brandbar .pages { margin-left: auto; display: flex; gap: .3rem; }
-.brandbar .pages a { padding: .55rem .9rem; min-height: 44px; display: inline-flex; align-items: center;
-  border-radius: 10px; color: inherit; text-decoration: none; }
-.brandbar .pages a[aria-current] { background: #e3f6fe; color: #0f2b4b; font-weight: 600; }
 .login-logo, .setup-logo { display: block; border-radius: 16px; margin-bottom: .6rem; }
 /* dark theme */
-:where([data-theme="dark"]) .brandbar { border-bottom-color: #333; }
-:where([data-theme="dark"]) .brand { color: #fff; }
-:where([data-theme="dark"]) .brandbar .pages a[aria-current] { background: #12324f; color: #7fd8fd; }
 
 /* Number fields (21 Dec 2026): a short name, the field with its unit, help under it, an error at it */
 label.field { display: grid; gap: .25rem; margin: .9rem 0; max-width: 28rem; }
@@ -207,11 +194,6 @@ label:has(> input[type=checkbox]) > input, label:has(> input[type=radio]) > inpu
   .split { grid-template-columns: 1fr; }
   #side { position: static; }
 }
-@media (max-width: 520px) {
-  .brandbar { gap: .4rem; }
-  .brand span { display: none; }
-  .brandbar .pages a { padding: .5rem .7rem; }
-}
 #panes button.back { margin: 0 0 .6rem; border: 0; background: none; color: #1565c0; font-weight: 600; padding-left: 0; }
 /* dark theme */
 :where([data-theme="dark"]) #panes button.back { background: none; border: 0; color: #8ab4f8; }
@@ -238,3 +220,7 @@ label:has(> input[type=checkbox]) > input, label:has(> input[type=radio]) > inpu
 fieldset.question { border: 0; padding: 0; margin: .6rem 0; }
 fieldset.question legend { font-weight: 600; padding: 0; margin-bottom: .2rem; }
 .steps-list { padding-left: 1.2rem; } .steps-list li { margin: .3rem 0; } #peloton-line { width: 100%; font: .85rem ui-monospace, monospace; }
+/* Under the bar with the pages (nav.css, 22 Dec 2026), which has the page's whole width */
+body.has-site { max-width: none; margin: 0; padding: 0; }
+.page { max-width: 72rem; margin: 0 auto; padding: 0 1rem 1rem; }
+@media (max-width: 600px) and (orientation: portrait) { .actions { bottom: calc(57px + env(safe-area-inset-bottom)); } }

@@ -10,20 +10,14 @@
 <link rel="apple-touch-icon" href="/icon-192.png">
 <!-- The Devices page (UX review U1, 21 Dec 2026): what Oarlink is connected to, in one place,
 like a pairing screen. Dark like the coach page, readable at arm's length on a tablet. -->
+<link rel="stylesheet" href="/nav.css">
 <style>
   :root { --bg:#111; --card:#1c1c1c; --line:#2c2c2c; --fg:#eee; --dim:#9a9a9a;
     --ok:#4caf50; --warn:#ffb300; --off:#666; }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.35 system-ui, sans-serif; }
-  header { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
-  .brand { display: flex; align-items: center; gap: 10px; color: var(--fg); text-decoration: none; }
-  .brand img { border-radius: 10px; }
-  .brand span { font-size: 22px; font-weight: 750; }
-  .pages { margin-left: auto; display: flex; gap: 8px; }
-  .pages a[aria-current] { background: #12324f; border-color: #42c5fb; color: #7fd8fd; }
-  header .pages a, .btn { color: var(--fg); background: #262626; border: 1px solid #3a3a3a; border-radius: 10px;
+  .btn { color: var(--fg); background: #262626; border: 1px solid #3a3a3a; border-radius: 10px;
     padding: 10px 16px; min-height: 48px; display: inline-flex; align-items: center; text-decoration: none; font-size: 16px; }
-  header .grow { flex: 1; }
   h1 { font-size: 26px; margin: 18px 20px 2px; }
   .sub { color: var(--dim); margin: 0 20px 14px; }
   #problems { margin: 0 20px 12px; padding: 12px 16px; border-radius: 10px; background: #4a3600; color: #ffe08a; }
@@ -52,29 +46,26 @@ like a pairing screen. Dark like the coach page, readable at arm's length on a t
   .muted { color: var(--dim); font-size: 14px; }
   .known { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
   .known .grow { flex: 1; } .known .btn { min-height: 44px; }
-  /* A phone (21 Dec 2026): the name gives way so the three pages fit beside the logo */
-  @media (max-width: 520px) { header { padding: 10px 12px; gap: 8px; } .brand span { display: none; }
-    header .pages a { padding: 10px 12px; } h1, .sub, #problems { margin-left: 12px; margin-right: 12px; }
-    .tiles, .cols { padding-left: 12px; padding-right: 12px; } }
-  /* WCAG 1.4.10 reflow: 320 px wide without scrolling sideways */
-  @media (max-width: 360px) { header { gap: 6px; padding: 8px; } header .pages { gap: 4px; }
-    header .pages a { padding: 8px 9px; } }
   /* The light theme (21 Dec 2026, chosen per device): the same parts, dark text on light */
   [data-theme="light"] { --bg:#fff; --card:#f3f3f3; --line:#d6d6d6; --fg:#111; --dim:#595959;
     --ok:#1e7d33; --warn:#9a5600; --off:#8a8a8a; }
-  [data-theme="light"] header .pages a, [data-theme="light"] .btn { background: #fff; border-color: #bbb; }
-  [data-theme="light"] .pages a[aria-current] { background: #e3f6fe; border-color: #1f6fc5; color: #0f2b4b; }
+  [data-theme="light"] .btn { background: #fff; border-color: #bbb; }
   [data-theme="light"] #problems { background: #fff3cd; color: #5a4500; }
   [data-theme="light"] .tile.ok .state, [data-theme="light"] .tag.ok { color: #1e7d33; }
   [data-theme="light"] .meter b { background: #ddd; } [data-theme="light"] .meter b.u { background: #1f6fc5; }
 </style>
 </head>
-<body>
-<header class="brandbar dark">
-  <a class="brand" href="/" title="Back to rowing"><img src="/logo.svg" alt="" width="44" height="44"><span>Oarlink</span></a>
-  <nav class="pages" aria-label="Pages">
-    <a href="/">Live</a><a href="/devices" aria-current="page">Devices</a><a href="/settings">Settings</a>
-  </nav>
+<body class="has-site">
+<header class="site-row">
+<nav class="site" aria-label="Oarlink">
+  <img src="/logo.svg" alt="" width="36" height="36">
+  <a href="/" data-view="live">Live</a>
+  <a href="/#sessions" data-view="sessions">Sessions</a>
+  <a href="/#progress" data-view="progress">Progress</a>
+  <a href="/#classes" data-view="classes" hidden>Classes</a>
+  <a href="/devices" data-view="devices" aria-current="page">Devices</a>
+  <a href="/settings" data-view="settings">Settings</a>
+</nav>
 </header>
 <h1>Devices</h1>
 <p class="sub">What Oarlink is connected to now.</p>
@@ -88,6 +79,7 @@ like a pairing screen. Dark like the coach page, readable at arm's length on a t
       around, choose <b>Only this one</b>; forget a device you no longer have.</p>
     <div id="known"></div></section>
 </div>
+<script src="/nav.js"></script>
 <script src="/devices.js"></script>
 </body>
 </html>

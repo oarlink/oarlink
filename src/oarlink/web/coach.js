@@ -928,17 +928,40 @@ function freshSession() {
     Date.now() / 1000 - (newest.started_at + newest.rowing_s) < 3 * 3600 ? newest : null;
 }
 
+// ------------------------------------------------------------------ the pages in the bar (nav.js)
+// Sessions, Progress and Classes are views of this page, each with its own address (#sessions,
+// #sessions/<id>, #progress, #classes): the bar's links, the browser's Back and a bookmark work.
+const VIEW_TITLES = { sessions: "Sessions", progress: "Progress", classes: "Classes" };
+function away(view) {  // which view is open; null: Live
+  reviewing = !!view;
+  $("layout").classList.toggle("reviewing", reviewing);
+  document.body.classList.toggle("away", reviewing);
+  document.title = view ? `${VIEW_TITLES[view]} · Oarlink` : "Oarlink";
+  window.oarlinkNav.here(view || "live");
+  if (view) $("close").hidden = true;
+}
+function route() {
+  const [view, id] = location.hash.slice(1).split("/");
+  if (view === "sessions") return openSessionView(id);
+  if (view === "progress") return openProgressView();
+  if (view === "classes") return openClassesView();
+  if (reviewing) closeSessionView();
+}
+function address(hash) {  // the view that opened, without opening it again
+  if (location.hash !== hash) history.pushState(null, "", hash || location.pathname);
+}
+function nothingYet(view, title, text) {
+  away(view);
+  message(title, text, $("dot").className.replace("dot ", ""));
+}
+
 async function loadSessions() {
   try {
     const r = await fetch("/sessions.json", { cache: "no-store" });
     if (!r.ok) return;
     sessionList = await r.json();
   } catch (e) { return; }
-  const btn = $("sessBtn");
-  btn.hidden = sessionList.length === 0;
-  const fresh = freshSession();  // point at its summary until it has been opened
-  btn.textContent = fresh ? "Summary ready" : "Sessions";
-  btn.classList.toggle("accent", !!fresh);
+  window.oarlinkNav.fresh(!!freshSession());  // point at its summary until it has been opened
   $("sessPick").innerHTML = sessionList.map((x) =>
     `<option value="${x.id}">${fmtWhen(x.started_at)} · ${fmtTime(x.rowing_s)} · ${fmtKm(x.distance_m)}` +
     `${x.drill ? " · drills" : x.intervals ? ` · ${x.intervals} interval${x.intervals > 1 ? "s" : ""}` : ""}${x.complete ? "" : " · in progress"}</option>`
@@ -947,18 +970,21 @@ async function loadSessions() {
 }
 
 async function openSessionView(id) {
+  if (!sessionList.length) await loadSessions();
+  const asked = id;
   id = id || (sessionList[0] && sessionList[0].id);
-  if (!id) return;
-  const r = await fetch(`/session/${id}.json`, { cache: "no-store" });
-  if (!r.ok) return;
+  if (!id) return nothingYet("sessions", "No sessions yet", "Your rows show here, from 30 strokes on");
+  const r = await fetch(`/session/${id}.json`, { cache: "no-store" }).catch(() => null);
+  if (!r || !r.ok) {
+    return nothingYet("sessions", r ? "This session isn't there" : "Can't reach the Pi", r ? "Pick Sessions for your newest row" : "Try again in a moment");
+  }
   openSession = await r.json();
   if (sessionList[0] && id === sessionList[0].id) {
     seenSession = id;
     try { localStorage.setItem("seenSession", id); } catch (e) { /* storage off: fine */ }
   }
-  reviewing = true;
-  $("layout").classList.add("reviewing");
-  $("close").hidden = true;
+  away("sessions");
+  address(asked ? `#sessions/${id}` : "#sessions");
   show("session");
   $("sessPick").value = id;
   renderSession(openSession);
@@ -967,8 +993,8 @@ async function openSessionView(id) {
 
 function closeSessionView() {
   afterDone = null;
-  reviewing = false;
-  $("layout").classList.remove("reviewing");
+  away(null);
+  if (location.hash) history.replaceState(null, "", location.pathname);
   render();
 }
 
@@ -1191,9 +1217,12 @@ function renderSession(s) {
                   : " No heart rate: turn on a strap under Settings to have it here.");
 }
 
-$("sessBtn").addEventListener("click", () => openSessionView());
-$("progBtn").addEventListener("click", () => openProgressView());
-$("back").addEventListener("click", closeSessionView);
+window.addEventListener("hashchange", route);
+document.querySelector('.site a[data-view="live"]').addEventListener("click", (e) => {  // no reload: Live is here
+  e.preventDefault();
+  if (location.hash) history.pushState(null, "", location.pathname);
+  closeSessionView();
+});
 $("rLast").addEventListener("click", () => openSessionView());
 $("sessPick").addEventListener("change", (e) => openSessionView(e.target.value));
 loadSessions();
@@ -1207,12 +1236,11 @@ async function openProgressView() {
   const weeks = $("pRange").value;
   try {
     const r = await fetch(`/progress.json${weeks ? `?weeks=${weeks}` : ""}`, { cache: "no-store" });
-    if (!r.ok) return;
+    if (!r.ok) throw new Error(r.status);
     progressData = await r.json();
-  } catch (e) { return; }
-  reviewing = true;
-  $("layout").classList.add("reviewing");
-  $("close").hidden = true;
+  } catch (e) { return nothingYet("progress", "Can't read your progress", "Try again in a moment"); }
+  away("progress");
+  address("#progress");
   show("progress");
   renderProgress(progressData);
 }
@@ -1476,10 +1504,7 @@ function renderProgress(d) {
   ).join("") || `<div class="hint">No sessions in this period.</div>`;
 }
 
-$("toProgress").addEventListener("click", openProgressView);
 $("pRange").addEventListener("change", openProgressView);
-$("pBack").addEventListener("click", closeSessionView);
-$("toSessions").addEventListener("click", () => openSessionView());
 $("pList").addEventListener("click", (e) => {
   const row = e.target.closest(".row");
   if (row) openSessionView(row.dataset.id);
@@ -2973,7 +2998,7 @@ const PELOTON_CLASS = (id) => `https://members.onepeloton.com/classes/rowing?mod
 let pel = null, pelLike = null, pelShown = 100;
 
 async function checkClasses() {
-  try { $("classesBtn").hidden = !(await fetch("/peloton/classes.json", { method: "HEAD", cache: "no-store" })).ok; }
+  try { window.oarlinkNav.classes((await fetch("/peloton/classes.json", { method: "HEAD", cache: "no-store" })).ok); }
   catch (e) { /* no index: no button */ }
 }
 
@@ -3034,8 +3059,8 @@ async function openClassesView() {
       + `<span><i style="background:${C.drill};opacity:.6"></i>drill</span>`
       + `<span><i style="height:2px;background:${C.faint}"></i>no target</span><span>- - - Challenging</span>`;
   }
-  reviewing = true;
-  $("layout").classList.add("reviewing");
+  away("classes");
+  address("#classes");
   $("close").hidden = true;
   show("classes");
   renderClasses();
@@ -3191,8 +3216,6 @@ function renderPairs() {
       ${classGraph([a, b])}</div>`).join("") || `<div class="hint">No pairs at that length and intensity: try another.</div>`;
 }
 
-$("classesBtn").addEventListener("click", openClassesView);
-$("cBack").addEventListener("click", closeSessionView);
 $("cGroup").addEventListener("change", () => {
   const drills = $("cGroup").value === DRILLS;
   $("cPart").hidden = !drills;
@@ -3251,7 +3274,7 @@ $("cClear").addEventListener("click", () => {
 $("cLike").addEventListener("click", (e) => { if (e.target.id === "cUnlike") { pelLike = null; renderClasses(); } });
 checkClasses();
 
-// Everything but the session's own buttons is in the menu; a choice closes it, as does a tap
+// Options: how this screen works on this device, and Discard; a choice closes it, as does a tap
 // outside it or Escape.
 (function menu() {
   const btn = $("menuBtn"), nav = $("menu");
@@ -3261,3 +3284,6 @@ checkClasses();
   document.addEventListener("click", (e) => { if (!nav.hidden && !nav.contains(e.target)) set(false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") set(false); });
 })();
+
+// A link or bookmark to one of the views (/#progress from Devices)
+if (location.hash) route();

@@ -1,0 +1,33 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+The pages of Oarlink, the same bar on each of them (22 Dec 2026, David: sometimes there is a menu,
+sometimes not, Devices is now in the menu and now a button, Sessions hides behind Progress).
+Left at the top; on a phone held upright along the bottom, under the thumb. Its sizes are its own, not
+the page's, so it stays in the same place from page to page. */
+.site { --n-fg: #eee; --n-on: #7fd8fd; --n-on-bg: #12324f; --n-bg: #000; --n-line: #333;
+  display: flex; align-items: center; gap: 4px; flex: none; }
+[data-theme="light"] .site { --n-fg: #222; --n-on: #0f2b4b; --n-on-bg: #d6effb; --n-bg: #fff; --n-line: #ccc; }
+.site img { display: block; width: 36px; height: 36px; border-radius: 8px; margin-right: 6px; }
+.site a { position: relative; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 48px;
+  padding: 0 12px; border-radius: 10px; color: var(--n-fg); text-decoration: none; white-space: nowrap;
+  font: 600 17px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.site a[hidden] { display: none; }
+.site a[aria-current] { background: var(--n-on-bg); color: var(--n-on);}
+.site a:focus-visible { outline: 3px solid #1e88e5; outline-offset: -3px; }
+/* a summary you haven't seen yet: a dot, and words for a screen reader (nav.js) */
+.site a.fresh::after { content: ""; position: absolute; top: 9px; right: 3px; width: 9px; height: 9px; border-radius: 50%; background: #46cd5f; }
+/* The bar's own row on Devices and Settings, where the live page has its header */
+.site-row { display: flex; align-items: center; min-height: 48px;
+  padding: max(clamp(8px, 1.6vmin, 18px), env(safe-area-inset-top)) max(clamp(8px, 1.6vmin, 18px), env(safe-area-inset-left)) 8px; }
+/* A phone on its side: little height, so a tighter bar */
+@media (max-height: 520px) and (orientation: landscape) {
+  .site a { min-height: 44px; padding: 0 9px; font-size: 15px; }
+  .site img { width: 28px; height: 28px; margin-right: 2px; }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  .site { position: fixed; z-index: 15; left: 0; right: 0; bottom: 0; gap: 0; background: var(--n-bg);
+    border-top: 1px solid var(--n-line); padding: 4px 4px max(4px, env(safe-area-inset-bottom)); }
+  .site img { display: none; }
+  .site a { flex: 1 1 0; min-width: 0; padding: 0 2px; font-size: 13px; }
+  .site-row { min-height: 0; padding: 0; }
+  body.has-site { padding-bottom: calc(65px + env(safe-area-inset-bottom)) !important; }
+}

@@ -6,7 +6,7 @@
 
 Every session is saved on the Pi, in `/var/lib/oarlink/sessions`; a running one is written every minute. A session starts with your first stroke and ends two minutes after your last, or when you tap **Done**. While rowing you can also mark it as **Drills** (saved and uploaded without the coach's analysis) or **Discard** it.
 
-On the live page, **Menu, Sessions** shows each saved session: the row over time, the efforts as a table, what the coach saw, Claude's report, and pictures for Strava. **Progress** shows the weeks.
+**Sessions**, in the bar on every page, shows each saved session: the row over time, the efforts as a table, what the coach saw, Claude's report, and pictures for Strava. **Progress** shows the weeks.
 
 **Files**: FIT (the coach's efforts as laps, per-stroke fields of the Rowing Data Standard such as the force curve, drive length and work, and beat-to-beat intervals from a strap that sends them) or TCX:
 

@@ -524,3 +524,24 @@ def test_mqtt_and_peloton_are_set_up_on_the_page(tmp_path):
         assert not (await (await client.get("/api/links")).json())["mqtt"]["linked"]
 
     run(scenario, tmp_path)
+
+
+def test_every_page_has_the_same_bar(tmp_path):
+    """22 Dec 2026 (David): sometimes a menu, sometimes buttons, Sessions hidden behind Progress."""
+    import re
+
+    async def scenario(client, origin):
+        bars = {}
+        for page in ("/", "/devices", "/settings"):
+            html = await (await client.get(page)).text()
+            (bar,) = re.findall(r'<nav class="site".*?</nav>', html, re.S)
+            assert bar.count('aria-current="page"') == 1 and '<script src="/nav.js">' in html
+            bars[page] = re.sub(r'\s+|aria-current="page"', "", bar)
+        assert len(set(bars.values())) == 1
+        assert re.findall(r'data-view="(\w+)"', html) == [
+            "live", "sessions", "progress", "classes", "devices", "settings"
+        ]  # fmt: skip
+        for f in ("/nav.css", "/nav.js"):
+            assert (await client.get(f)).status == 200
+
+    run(scenario, tmp_path)

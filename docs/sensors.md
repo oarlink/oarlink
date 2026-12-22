@@ -31,7 +31,7 @@ For the coach's stroke timing and technique (the coach must be on):
 
 ## Phone on the handle
 
-A phone strapped to the handle sends its motion, which Oarlink puts on its own clock and keeps with the session. Turn it on under **Settings, Sensors on the rower**. Then, on the live page, **Menu, Phone on handle** shows a QR code: the phone opens a page over https (Oarlink's own certificate, accepted once) and taps Start. The free **phyphox** app works too (set the field under it to `auto`, and turn on remote access in phyphox).
+A phone strapped to the handle sends its motion, which Oarlink puts on its own clock and keeps with the session. Turn it on under **Settings, Sensors on the rower**. Then, on the live page, **Options, Phone on handle** shows a QR code: the phone opens a page over https (Oarlink's own certificate, accepted once) and taps Start. The free **phyphox** app works too (set the field under it to `auto`, and turn on remote access in phyphox).
 
 ## WitMotion motion sensor
 
