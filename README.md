@@ -14,6 +14,8 @@ A Raspberry Pi beside your rower that reads it, coaches you, and passes everythi
 
 <p align="center"><a href="https://oarlink.nl">oarlink.nl</a> · <a href="#quick-start">Quick start</a> · <a href="https://github.com/oarlink/oarlink/blob/main/docs/README.md">Documentation</a> · <a href="#help-wanted">Help wanted</a></p>
 
+<p align="center"><img src="https://raw.githubusercontent.com/oarlink/oarlink/main/docs/screenshots/live.png" alt="The live screen on a tablet during a hard effort: watts, stroke rate, pace and time in large figures, the power zone, the force curve of the last stroke with the coach's verdict Looks good, the heart rate, and a list of the intervals so far." width="800"></p>
+
 > **Early releases (0.1.x).** Oarlink runs every day on a Raspberry Pi 3B with a WaterRower, and each part is tried at that rower. Settings and file formats may still change between versions. Other rowers are built from their makers' or other projects' descriptions and wait for someone to try them: see [Help wanted](#help-wanted).
 
 ## Why Oarlink
@@ -25,6 +27,13 @@ Most rowing machines talk to one app at a time, and each app wants its own conne
 - **Every session kept.** Saved on the Pi as FIT and TCX, uploaded to intervals.icu and Strava, with progress over weeks on the web page.
 - **Set up in the browser.** Open the Pi's page on your tablet: a short setup, then a live screen to row with. No app to install.
 - **Yours.** Everything stays on the Pi unless you link a service. Open source, GPL-3.0.
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/oarlink/oarlink/main/docs/screenshots/session.png" alt="A saved session: a chart of power and heart rate with four shaded efforts, and a table with each interval's time, watts, distance, pace, stroke rate, heart rate and shape." width="560">
+<img src="https://raw.githubusercontent.com/oarlink/oarlink/main/docs/screenshots/setup.png" alt="The setup on a phone, at the step Apps: switches for ErgData and ErgZone, Zwift, Kinomap, EXR and CityRow, and a Garmin or other ANT+ watch are on; the SmartRow app is off." width="169">
+</p>
+
+<p align="center"><sub>A session afterwards, and the setup on a phone. The pictures show an invented training.</sub></p>
 
 ## What it works with
 
