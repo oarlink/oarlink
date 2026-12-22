@@ -1192,7 +1192,7 @@ function drawTimeline(canvas, strokes, iv, bands) {
     g.fillText(String(i.index), (x0 + x1) / 2, T + 12);
   });
   // axes: watts left, minutes along the bottom
-  g.strokeStyle = "#2a2a2a"; g.fillStyle = C.dim; g.font = "11px system-ui, sans-serif"; g.textAlign = "right";
+  g.strokeStyle = C.faint; g.fillStyle = C.dim; g.font = "11px system-ui, sans-serif"; g.textAlign = "right";
   const step = pMax > 300 ? 100 : 50;
   for (let p = step; p < pMax; p += step) {
     g.beginPath(); g.moveTo(L, Y(p)); g.lineTo(W - R, Y(p)); g.stroke();
@@ -1236,6 +1236,42 @@ async function loadTimeline(s) {
   if (iv.length) { lapsTile.hidden = false; $("ssLaps").innerHTML = lapsTable(lapsFrom(strokes, iv)); }
 }
 
+// The curve's shape (coach.stroke_shape, 14 Dec 2026): shown and collected, not judged yet.
+const SHAPE = [
+  { key: "fullness_pct", name: "How full", sub: "full", show: (v) => `${Math.round(v)}%`,
+    why: "The average force over the drive against the peak: 100% is a rectangle, 50% a triangle." },
+  { key: "catch_cm", name: "Half force at", sub: "to half force", show: (v) => `${Math.round(v)} cm`,
+    why: "How far the handle travels from the catch before the force reaches half its peak. Lower is quicker." },
+  { key: "rise70_pct", name: "70% force at", sub: "of the drive to 70% force", show: (v) => `${Math.round(v)}%`,
+    why: "How far into the drive the force reaches 70% of its peak. Kleshnev (The Biomechanics of Rowing) reads this as " +
+      "the best single sign of an effective stroke: the arms can take up load quickly, but only legs and body moving the " +
+      "rower's mass bring it to 70% early. On water about 13-16% of the stroke; ergometer curves are slimmer." },
+  { key: "dips_pct", name: "Uneven", sub: "uneven", show: (v) => `${v.toFixed(1)}%`,
+    why: "How far the force in the middle of the drive falls below a smooth line (a hollow, or a flat spot between two " +
+      "steeper stretches), as a share of the stroke's force. Lower is smoother, 0 is smooth." },
+];
+
+function shapeRows(s) {
+  const easy = s.easy_shape || {}, iv = s.intervals || [];
+  const efforts = (key) => {  // weighted by their strokes
+    const got = iv.filter((i) => i[key] != null), n = got.reduce((a, i) => a + (i.strokes || 1), 0);
+    return got.length ? got.reduce((a, i) => a + i[key] * (i.strokes || 1), 0) / n : null;
+  };
+  return SHAPE.filter((m) => easy[m.key] != null).map((m) => {
+    const e = efforts(m.key);
+    return { ...m, easy: m.show(easy[m.key]), efforts: e != null ? m.show(e) : null };
+  });
+}
+
+function shapeTable(rows) {
+  const efforts = rows.some((r) => r.efforts != null);
+  return `<table class="laps"><thead><tr><th scope="col">Measure</th><th scope="col">Easy</th>${efforts ? '<th scope="col">Efforts</th>' : ""}</tr></thead><tbody>` +
+    rows.map((r) => `<tr><th scope="row">${r.name}</th><td><b>${r.easy}</b></td>${efforts ? `<td>${r.efforts ?? "–"}</td>` : ""}</tr>`).join("") +
+    `</tbody></table><details><summary>What these mean</summary><dl>` +
+    rows.map((r) => `<dt>${r.name}</dt><dd>${r.why}</dd>`).join("") +
+    `</dl><p>Compare with your own earlier sessions: there is no ideal curve.</p></details>`;
+}
+
 function renderSession(s) {
   const iv = s.intervals || [];
   $("ssTitle").textContent = fmtWhen(s.started_at);
@@ -1252,33 +1288,14 @@ function renderSession(s) {
     const good = iv.filter((i) => i.rating === "good" && !i.legs_late).length;
     stats.push(["INTERVALS", `${iv.length}`, `${good} kept their shape`]);
   }
-  // The curve's shape (coach.stroke_shape, 14 Dec 2026): shown and collected, not judged yet.
-  const es = s.easy_shape || {};
-  if (es.fullness_pct != null || es.catch_cm != null) {
-    const eff = (key) => {
-      const got = iv.filter((i) => i[key] != null);
-      return got.length ? got.reduce((a, i) => a + i[key] * (i.strokes || 1), 0) / got.reduce((a, i) => a + (i.strokes || 1), 0) : null;
-    };
-    const ef = eff("fullness_pct"), ec = eff("catch_cm"), ed = eff("dips_pct"), e70 = eff("rise70_pct");
-    stats.push(["CURVE (EASY)",
-      es.fullness_pct != null ? `${Math.round(es.fullness_pct)}% full` : "–",
-      (es.catch_cm != null ? `half force at ${Math.round(es.catch_cm)} cm` : "") +
-      (ef != null || ec != null ? ` · efforts ${ef != null ? Math.round(ef) + "%" : "–"}, ${ec != null ? Math.round(ec) + " cm" : "–"}` : "") +
-      (es.rise70_pct != null ? ` · 70% at ${Math.round(es.rise70_pct)}% of the drive${e70 != null ? ` (efforts ${Math.round(e70)}%)` : ""}` : "") +
-      (es.dips_pct != null ? ` · uneven ${es.dips_pct.toFixed(1)}%${ed != null ? ` (efforts ${ed.toFixed(1)}%)` : ""}` : ""),
-      "How full: the average force over the drive against the peak (100% a rectangle, 50% a triangle). " +
-      "Half force at: how far the handle travels from the catch before the force reaches half its peak (lower = quicker). " +
-      "70% at: how far into the drive the force reaches 70% of its peak. Kleshnev (The Biomechanics of Rowing) reads this as " +
-      "the best single sign of an effective stroke: the arms can take up load quickly, but only legs and body moving the " +
-      "rower's mass bring it to 70% early. On water about 13-16% of the stroke; ergometer curves are slimmer, so compare with yourself. " +
-      "Uneven: how far the force in the middle of the drive falls below a smooth line (a hollow, a flat spot between " +
-      "two steeper stretches), stroke by stroke, as % of the stroke's force (lower = smoother; 0 = smooth). " +
-      "Your own trend matters, not a target: there is no ideal curve."]);
-  }
+  const shape = shapeRows(s);
+  if (shape.length) stats.push(["CURVE (EASY)", `${shape[0].easy} ${shape[0].sub}`, shape[0].efforts != null ? `efforts ${shape[0].efforts}` : ""]);
+  $("ssShapeTile").hidden = !shape.length;
+  if (shape.length) $("ssShape").innerHTML = shapeTable(shape);
   if (s.heart_rate) stats.push(["HEART RATE", `${s.heart_rate.avg} bpm`, `max ${s.heart_rate.max}` +
     (s.heart_rate.drift_pct !== null && s.heart_rate.drift_pct !== undefined ? ` · drift ${signed(Math.round(s.heart_rate.drift_pct), "%")}` : "")]);
-  $("ssStats").innerHTML = stats.map(([l, v, sub, tip]) =>
-    `<div class="tile"${tip ? ` title="${esc(tip)}"` : ""}><div class="label">${l}</div><div class="value">${v}</div><div class="sub">${sub}</div></div>`).join("");
+  $("ssStats").innerHTML = stats.map(([l, v, sub]) =>
+    `<div class="tile"><div class="label">${l}</div><div class="value">${v}</div><div class="sub">${sub}</div></div>`).join("");
   $("ssFindings").innerHTML = (s.findings || []).map((f) => `<li>${esc(f)}</li>`).join("");  // a workout's name can be in them
   loadTimeline(s);
   loadCurves(s);

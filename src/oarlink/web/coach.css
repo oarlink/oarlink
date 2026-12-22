@@ -185,7 +185,7 @@ aside .row .sub { color: var(--dim); font-size: .85em; }
   background: var(--tile); border: 1px solid var(--faint); border-radius: 10px; padding: 6px 8px; }
 .sesstitle { font-size: clamp(20px, 4.5vmin, 40px); font-weight: 700; }
 .sesssub { color: var(--dim); font-size: var(--label); margin-top: 2px; }
-.stats { display: grid; gap: var(--pad); grid-template-columns: repeat(auto-fit, minmax(min(9em, 100%), 1fr)); }
+.stats { display: grid; gap: var(--pad); grid-template-columns: repeat(auto-fit, minmax(min(max(9em, 19vmin), 100%), 1fr)); }  /* as wide as its largest value needs */
 .stats .value { font-size: clamp(20px, 3.6vmin, 40px); margin-top: 4px; white-space: nowrap; }
 .stats .sub { color: var(--dim); font-size: var(--label); margin-top: 2px; }
 .findings { margin: 0; padding-left: 1.2em; font-size: clamp(14px, 2.6vmin, 22px); line-height: 1.4; }
@@ -299,8 +299,18 @@ table.laps td.n { color: var(--dim); font-weight: 700; }
 .places button { flex: 1 1 auto; min-height: 44px; padding: 4px 8px; font-size: var(--label); }
 .places button[aria-pressed="true"] { border-color: var(--fg); font-weight: 700; box-shadow: inset 0 0 0 1px var(--fg); }
 /* The session page: over time, and the laps */
+#ssShape table.laps { width: auto; min-width: min(100%, 26em); }
+#ssShape table.laps td, #ssShape table.laps th { padding: 6px 8px; }
+#ssShape table.laps th[scope="row"] { color: var(--fg); border-top: 1px solid #262626; }
+#ssShape summary { cursor: pointer; font-size: var(--label); padding: 12px 8px; min-height: 44px; box-sizing: border-box; }
+#ssShape dl, #ssShape details p { margin: 0 8px 8px; max-width: 46em; line-height: 1.45; }
+#ssShape dt { font-weight: 700; }
+#ssShape dd { margin: 0 0 10px; color: var(--dim); }
+[data-theme="light"] #ssShape table.laps th[scope="row"] { border-top-color: #ddd; }
 #ssTime { display: block; width: 100%; height: clamp(160px, 30vh, 280px); }
+#ssLaps { overflow-x: auto; }  /* on the narrowest phones the table scrolls, not the page */
 #ssLaps table.laps td, #ssLaps table.laps th { padding: 6px 8px; }
+@media (max-width: 480px) { #ssLaps table.laps td, #ssLaps table.laps th { padding: 6px 4px; } }  /* a phone: the whole table fits */
 table.laps tr.rest td { color: var(--dim); font-size: .9em; }
 table.laps .dim { color: var(--dim); }
 
