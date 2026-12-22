@@ -49,19 +49,28 @@ function known(list, loggedIn) {
     const pin = d.by === "address"
       ? `<button class="btn" data-act="only" data-on="${d.only_this ? "" : "1"}" ${data}>${d.only_this ? "Any one" : "Only this one"}</button>`
       : "";
-    const button = loggedIn ? `${pin}<button class="btn" data-act="forget" ${data}>Forget</button>` : "";
+    const button = loggedIn ? `${pin}<button class="btn" data-act="forget" data-held="${d.only_this ? "1" : ""}" ${data}>Forget</button>` : "";
     return `<div class="known"><div class="grow"><div>${esc(d.role_label)}: <b>${esc(d.name)}</b></div>` +
       `<div class="muted">${how} · ${esc(ago(d.last))}${only}</div></div>${button}</div>`;
   }).join("") + (loggedIn ? "" : `<p class="muted">Log in under <a href="/settings" style="color:inherit">Settings</a> to forget a device.</p>`);
 }
 
 let lastKnown = "";
+let rowing = false;
+let restartingSince = 0;  // the message stays until Oarlink has been away
 
 $("known").addEventListener("click", async (e) => {
   const b = e.target.closest("button[data-key]");
   if (!b) return;
   const forget = b.dataset.act === "forget";
-  if (forget && !confirm(`Forget ${b.dataset.name}? Oarlink then takes it again only like a new device.`)) return;
+  // A device the settings hold on to: letting go of it, or holding on, restarts Oarlink. Say so first.
+  const name = b.dataset.name;
+  const restart = "Oarlink restarts for this (about 10 s)." +
+    (rowing ? " A session is being rowed: it is saved as it is, and rowing on starts a new one." : "");
+  const question = forget
+    ? `Forget ${name}? Oarlink then takes it again only like a new device.${b.dataset.held ? ` ${restart}` : ""}`
+    : b.dataset.on ? `Use only ${name}? ${restart}` : `Use any device again, not only ${name}? ${restart}`;
+  if (!confirm(question)) return;
   b.disabled = true;
   try {
     const r = await fetch(forget ? "/api/devices/forget" : "/api/devices/only", {
@@ -71,8 +80,7 @@ $("known").addEventListener("click", async (e) => {
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(data.error || r.statusText);
     lastKnown = "";
-    $("problems").hidden = !data.restarting;
-    $("problems").textContent = data.restarting ? "Oarlink restarts to look afresh…" : "";
+    restartingSince = data.restarting ? Date.now() : 0;
     refresh();
   } catch (err) {
     b.disabled = false;
@@ -90,11 +98,14 @@ async function refresh() {
     $("radios").innerHTML = radios(v.radios);
     const k = JSON.stringify([v.known, v.logged_in]);  // redrawn only when it changes: keeps a press
     if (k !== lastKnown) { lastKnown = k; $("known").innerHTML = known(v.known || [], v.logged_in); }
-    $("problems").hidden = !v.problems.length;
-    $("problems").textContent = v.problems.join(" ");
+    rowing = v.session_running;
+    if (Date.now() - restartingSince > 5000) restartingSince = 0;  // it answers: back, or not gone at all
+    const problems = restartingSince ? "Oarlink restarts…" : v.problems.join(" ");
+    $("problems").hidden = !problems;
+    $("problems").textContent = problems;
   } catch (e) {
     $("problems").hidden = false;
-    $("problems").textContent = "Oarlink does not answer; it may be restarting.";
+    $("problems").textContent = restartingSince ? "Oarlink restarts…" : "Oarlink does not answer; it may be restarting.";
   }
 }
 

@@ -141,16 +141,24 @@
   $("settings").addEventListener("submit", (e) => e.preventDefault());
   $("save-again").addEventListener("click", () => save($("save-again")));
 
-  $("restart-now").addEventListener("click", async () => {
+  // Every button that restarts Oarlink says so first, and what that means for a session being rowed.
+  // The restart bar has said it already, so it asks only when there is more to know.
+  async function restartWith(path, question, more) {
     await save();  // a field left by this tap
     if (failed) return;
-    const questions = [];
+    const parts = question ? [question] : [];
     try { rowing = (await api("/api/settings")).session_running; } catch (e) { /* the restart says so itself */ }
-    if (rowing) questions.push("A session is being rowed. The session is saved as it is, and rowing on starts a new one.");
+    if (rowing) parts.push("A session is being rowed: it is saved as it is, and rowing on starts a new one.");
+    if (more) parts.push(...await more());
+    act(path, {}, parts.length ? parts.join(" ") + (question ? "" : " Restart now?") : null);
+  }
+  $("restart-now").addEventListener("click", () => restartWith("/api/restart", "", async () => {
     const over = await refreshRadios();
-    if (over.length) questions.push(`No place on the Bluetooth radios for: ${over.join(", ")}. Oarlink starts without them.`);
-    act("/api/restart", {}, questions.length ? `${questions.join(" ")} Restart now?` : null);
-  });
+    return over.length ? [`No place on the Bluetooth radios for: ${over.join(", ")}. Oarlink starts without them.`] : [];
+  }));
+  $("restart").addEventListener("click", () => restartWith("/api/restart", "Restart Oarlink?"));
+  $("forget").addEventListener("click", () => restartWith("/api/forget-rower",
+    "Look for another rower? Oarlink restarts for this (about 10 s). Switch on the rower you want, and the other one off."));
 
   // The settings and what waits for a restart, each time the form is filled
   const original = window.fillForm;

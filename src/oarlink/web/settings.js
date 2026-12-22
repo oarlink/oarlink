@@ -499,8 +499,6 @@ function formSettings() {
   };
 }
 
-$("forget").addEventListener("click", () => act("/api/forget-rower"));
-$("restart").addEventListener("click", () => act("/api/restart", {}, "Restart Oarlink?"));
 $("upd-check").addEventListener("click", () => { show("upd-text", "Checking…"); loadUpdate(true); });
 $("upd-install").addEventListener("click", () => install(update.latest,
   `Install Oarlink ${update.latest}? Oarlink restarts when it is done; don't do this while rowing.`));

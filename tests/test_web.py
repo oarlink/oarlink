@@ -431,6 +431,31 @@ def test_my_devices_only_this_one_and_forget(tmp_path):
     assert settings_mod.load(path).source.rower_address == "" and events["restarts"] == 2
 
 
+def test_look_for_another_rower_lets_go_of_the_kept_one_and_restarts(tmp_path):
+    async def scenario(client, origin):
+        h = {"Origin": origin}
+        assert (await client.post("/api/forget-rower", json={}, headers=h)).status == 401
+        await client.post("/api/login", json={"pin": PIN}, headers=h)
+        body = {"source": {"rower_address": "E1:2B:3C:4D:5E:6F"}}
+        assert (await client.post("/api/settings", json=body, headers=h)).status == 200
+        assert (await (await client.get("/api/devices")).json())["session_running"] is False
+        r = await (await client.post("/api/forget-rower", json={}, headers=h)).json()
+        assert r["restarting"]
+
+    _server, events, path = run(scenario, tmp_path)
+    assert settings_mod.load(path).source.rower_address == "" and events["restarts"] == 1
+
+
+def test_every_restart_button_asks_or_says_so_first():
+    """22 Dec 2026: "Look for another rower" restarted Oarlink at once, without a word."""
+    web = Path(settings_mod.__file__).parent / "web"
+    for script in web.glob("settings*.js"):
+        text = script.read_text(encoding="utf-8")
+        assert 'act("/api/forget-rower")' not in text and 'act("/api/restart")' not in text
+    save = (web / "settings-save.js").read_text(encoding="utf-8")
+    assert "Look for another rower? Oarlink restarts" in save and '"Restart Oarlink?"' in save
+
+
 def test_settings_page_ids_are_unique_and_its_scripts_are_served(tmp_path):
     """21 Dec 2026 (U2): a section named "claude" took the id of the live table's cell, and the page
     wrote the report's state over the whole section."""

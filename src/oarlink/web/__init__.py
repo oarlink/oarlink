@@ -562,6 +562,7 @@ class WebServer:
         )
         view["known"] = devices_view.known_list(self.known, self.settings) if self.known else []
         view["logged_in"] = self._authorised(_request)
+        view["session_running"] = self._session_running()  # the page asks before a restart
         return self._json(view)
 
     async def _only_device(self, request: web.Request) -> web.Response:
@@ -956,13 +957,7 @@ class WebServer:
         """Let go of the rower that was chosen: look for one afresh."""
         if (refused := self._need_login(request)) is not None:
             return refused
-        self.settings.source.rower_address = ""
-        try:
-            await asyncio.to_thread(settings_mod.save, self.settings, self.settings_path)
-        except (OSError, ValueError) as exc:
-            return self._json({"error": f"could not save the settings on the Pi ({exc})"}, 500)
-        self._later(self.restart)
-        return self._json({"ok": True, "restarting": True})
+        return await self._hold(self.settings.source, "rower_address", "")
 
     async def _restart(self, request: web.Request) -> web.Response:
         if (refused := self._need_login(request)) is not None:
