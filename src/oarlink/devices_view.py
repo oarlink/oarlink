@@ -165,6 +165,17 @@ def room_tile(status: dict[str, Any], s: Settings, batteries: list[dict[str, Any
     return _tile("Room", f"{t:.1f} °C", "Temperature sensor", "ok", ["ANT+", _battery_fact(b)], None)
 
 
+def _copy_to_come(status: dict[str, Any], s: Settings, ble: dict[str, Any]) -> bool:
+    """The copy of the pulley is on, but not offered yet: no SmartRow has connected so far."""
+    if not s.outputs.smartrow_copy or s.source.kind not in ("auto", "smartrow") or not ble.get("devices"):
+        return False
+    if any("pulley" in str(d.get("label")) or "SmartRow" in str(d.get("label")) for d in ble["devices"]):
+        return False  # there, or listed as without a place
+    source = status.get("source") or {}
+    found = plain_name(str(source.get("name") or ""))
+    return not source.get("connected") or found.lower() == "smartrow"
+
+
 def apps_list(status: dict[str, Any], s: Settings) -> list[dict[str, Any]]:
     """What Oarlink offers the apps, each with whether an app is connected."""
     outputs = status.get("outputs") or {}
@@ -181,6 +192,17 @@ def apps_list(status: dict[str, Any], s: Settings) -> list[dict[str, Any]]:
             text, level = "Offered, no app yet", "off"
         out.append(
             {"name": d.get("name") or d.get("label"), "what": d.get("label"), "state": text, "level": level}
+        )
+    if _copy_to_come(status, s, ble):
+        # Its layout is taken from the pulley itself, so it is there only once that has connected
+        # (22 Dec 2026, David: why isn't the SmartRow copy in the list?)
+        out.append(
+            {
+                "name": "SmartRow",
+                "what": "copy of the pulley",
+                "state": "Offered once your SmartRow is awake",
+                "level": "off",
+            }
         )
     if ble.get("failed"):
         out.append(

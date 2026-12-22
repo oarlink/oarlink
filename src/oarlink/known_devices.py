@@ -108,6 +108,15 @@ class KnownDevices:
 
     # ------------------------------------------------------------------ use
 
+    def addresses(self) -> set[str]:
+        """The fixed addresses of all the devices Oarlink has used."""
+        return {
+            str(e["address"]).upper()
+            for entries in self.devices.values()
+            for e in entries
+            if e["by"] == "address" and e["address"]
+        }
+
     def entries(self, role: str) -> list[dict[str, Any]]:
         return list(self.devices.get(role, []))
 

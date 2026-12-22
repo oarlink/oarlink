@@ -42,6 +42,10 @@ TIMEOUT_S = 120.0
 CONNECT_TIMEOUT_S = 10.0
 MAX_RETRIES = 1
 RETRY_S = 3600.0  # a session whose report failed is tried again after this
+RETRY_SOON_S = 120.0  # no connection, or Anthropic busy: free to try again, and before the uploads' next try
+WAIT_CHECK_S = 60.0  # how often run() looks for reports still to be written
+WAIT_KEEP_S = 2 * 86400.0  # ... for this long after the first failure
+WAIT_FILE = "claude-waiting.json"  # beside the sessions: which they are, over a restart
 RETRY_ASKED_S = 300.0  # ... or after this when its page is opened (the credit may be topped up)
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
@@ -366,9 +370,43 @@ class ClaudeReporter:
         self._client = client
         self._lock = asyncio.Lock()
         self._failed: dict[str, float] = {}  # session -> when it last failed (no retry for an hour)
+        # Sessions whose report failed for want of a connection (or Anthropic busy) -> since when.
+        # 22 Dec 2026, test day 6: the upload went through 3 minutes later without the report, and
+        # nothing tried it again, though the message said so.
+        self.waiting: dict[str, float] = self._read_waiting()
         self.failures: dict[str, str] = {}  # session -> why its report could not be written
         self.last = ""  # for the status
         self.problem: str | None = None  # why the last report failed; None once one is written
+
+    def _read_waiting(self) -> dict[str, float]:
+        try:
+            data = json.loads((self.directory / WAIT_FILE).read_text(encoding="utf-8"))
+            return {str(k): float(v) for k, v in data.items()}
+        except (OSError, ValueError, TypeError, AttributeError):
+            return {}
+
+    def _wait_for(self, session_id: str, waits: bool) -> None:
+        """Note (or drop) a session whose report is still to come."""
+        if waits == (session_id in self.waiting):
+            return
+        if waits:
+            self.waiting[session_id] = time.time()
+        else:
+            del self.waiting[session_id]
+        try:
+            recording.write_json(self.directory / WAIT_FILE, self.waiting)
+        except OSError as exc:  # still known until a restart
+            log.warning("Could not note the reports still to be written: %s", exc)
+
+    async def run(self) -> None:
+        """Beside the app: the reports that failed for want of a connection, tried again."""
+        while True:
+            for session_id, since in list(self.waiting.items()):
+                if time.time() - since > WAIT_KEEP_S or not self.due(session_id):
+                    self._wait_for(session_id, False)
+                    continue
+                await self.ensure(session_id)
+            await asyncio.sleep(WAIT_CHECK_S)
 
     def configured(self) -> bool:
         return self._client is not None or bool(self._key())
@@ -413,7 +451,8 @@ class ClaudeReporter:
             existing = read_report(self.directory, session_id)
             if existing:
                 return existing
-            if time.time() - self._failed.get(session_id, 0) < (RETRY_ASKED_S if asked else RETRY_S):
+            wait = RETRY_SOON_S if session_id in self.waiting else RETRY_ASKED_S if asked else RETRY_S
+            if time.time() - self._failed.get(session_id, 0) < wait:
                 return None
             try:
                 record = recording.read(self.directory, session_id)
@@ -429,12 +468,14 @@ class ClaudeReporter:
                 self.failures[session_id] = why
                 self.problem = why
                 self.last = f"session {session_id}: no report ({why})"
+                self._wait_for(session_id, why.endswith(TRIED_AGAIN))
                 log.warning("Claude report for session %s not written: %s (%s)", session_id, why, exc)
                 return None
             from .uploads import save_secret
 
             save_secret(report_path(self.directory, session_id), report)
             self.failures.pop(session_id, None)
+            self._wait_for(session_id, False)
             self.problem = None
             self.last = f"session {session_id}: report written"
             log.info("Claude report for session %s written", session_id)
@@ -518,6 +559,9 @@ class ClaudeReporter:
         }
 
 
+TRIED_AGAIN = "tried again by itself"  # what run() does with these
+
+
 def describe_failure(exc: BaseException) -> str:
     """Why a report could not be written, in words a rower can act on."""
     text = str(exc)
@@ -528,11 +572,11 @@ def describe_failure(exc: BaseException) -> str:
     if name in ("AuthenticationError", "PermissionDeniedError") or "api key" in low or "x-api-key" in low:
         return "Anthropic refused the API key: set it again (python -m oarlink --setup-claude)"
     if name == "RateLimitError":
-        return "too many requests to Anthropic just now; tried again later"
+        return f"too many requests to Anthropic just now; {TRIED_AGAIN}"
     if name in ("APIConnectionError", "APITimeoutError") or isinstance(exc, (OSError, TimeoutError)):
-        return "no connection to Anthropic; tried again later"
+        return f"no connection to Anthropic; {TRIED_AGAIN}"
     if name in ("InternalServerError", "ServiceUnavailableError", "OverloadedError"):
-        return "Anthropic is busy; tried again later"
+        return f"Anthropic is busy; {TRIED_AGAIN}"
     if text in ("declined", "cut off"):
         return f"Claude's reply was {text}"
     return text[:160] or name

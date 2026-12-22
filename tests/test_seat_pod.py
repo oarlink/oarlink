@@ -429,3 +429,17 @@ def test_the_pods_samples_are_saved_and_give_the_same_positions_again(tmp_path, 
         pod.log_tracking()
     assert "3 strokes worked out, 0 lost" in caplog.text
     assert pod.track.strokes == 0
+
+
+def test_a_stroke_rowed_on_from_a_rest_is_kept():
+    """Test day 6 (22 Dec 2026), 20 s of it: at 259.8 s a stroke went on without a rest at the back.
+    That first stroke was dropped (a gap of 1.7 s) and the seat coming to rest after the next one
+    counted as a lost stroke."""
+    path = DATA.with_name("pod_seat_2026-12-22.csv")
+    rows = [line.split(",") for line in path.read_text(encoding="ascii").splitlines()[1:]]
+    t, out = track([(float(a), float(b)) for a, b in rows])
+    assert t.lost == 0
+    times = [a for a, _ in out if a > 5]
+    assert max(b - a for a, b in itertools.pairwise(times)) < 0.05
+    top = max(cm for a, cm in out if 9.8 < a < 11.5) - BACK_CM
+    assert 60 <= top <= 80  # as far as the strokes around it

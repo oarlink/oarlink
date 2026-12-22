@@ -1008,6 +1008,8 @@ class Runtime:
                     Path(s.sessions.directory), targets, prepare=reporter.ensure if reporter else None
                 )
                 background.append(uploader.run)
+            if reporter is not None:
+                background.append(reporter.run)  # reports that failed for want of a connection
             report_tasks: set[asyncio.Task[Any]] = set()
 
             def on_saved(session_id: str) -> None:
@@ -1140,6 +1142,10 @@ class Runtime:
                 web_server = None
 
         if use_ble:
+            if not plan.shared:
+                from .sources.stale_links import release
+
+                await release(known.addresses())  # links a killed Oarlink left behind
             self.take_radios(plan.peripherals)
         try:
             await self.app.run()

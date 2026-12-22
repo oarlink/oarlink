@@ -289,3 +289,43 @@ def test_intervals_icu_load_goes_in_when_there(tmp_path):
     asyncio.run(rep.ensure("2026-12-12T090000"))
     data = json.loads(messages.calls[0]["messages"][0]["content"].split("\n\n", 1)[1])
     assert data["intervals_icu_load"]["form"] == -14.0
+
+
+def test_a_report_that_failed_without_a_connection_comes_by_itself(tmp_path, monkeypatch):
+    """Test day 6 (22 Dec 2026): the upload went through 3 minutes later without it, and nothing
+    tried it again, though the message said "tried again later"."""
+    sid = "2026-12-22T075444"
+    save(tmp_path, sid, time.time())
+    fake, messages = client(fail=TimeoutError())
+    rep = ClaudeReporter(tmp_path, tmp_path / "claude.json", client=fake)
+    assert asyncio.run(rep.ensure(sid)) is None and sid in rep.waiting
+    assert rep.failures[sid].endswith("tried again by itself")
+    messages.fail = None
+    assert asyncio.run(rep.ensure(sid)) is None  # not at once
+    rep._failed[sid] -= claude_report.RETRY_SOON_S + 1
+    assert asyncio.run(rep.ensure(sid)) and not rep.waiting  # the uploads' next try has it
+
+    # Oarlink restarted in between: still known, and written by run() on its own.
+    save(tmp_path, "2026-12-22T081013", time.time())
+    messages.fail = TimeoutError()
+    rep = ClaudeReporter(tmp_path, tmp_path / "claude.json", client=fake)
+    asyncio.run(rep.ensure("2026-12-22T081013"))
+    messages.fail = None
+    again = ClaudeReporter(tmp_path, tmp_path / "claude.json", client=fake)
+    assert "2026-12-22T081013" in again.waiting
+
+    async def one_round():
+        task = asyncio.create_task(again.run())
+        await asyncio.sleep(0.2)
+        task.cancel()
+
+    asyncio.run(one_round())
+    assert claude_report.read_report(tmp_path, "2026-12-22T081013") and not again.waiting
+
+
+def test_used_up_credit_does_not_wait_in_the_queue(tmp_path):
+    save(tmp_path, "2026-12-22T090000", time.time())
+    fake, _ = client(fail=BadRequestError("Your credit balance is too low to access the Anthropic API."))
+    rep = ClaudeReporter(tmp_path, tmp_path / "claude.json", client=fake)
+    asyncio.run(rep.ensure("2026-12-22T090000"))
+    assert not rep.waiting

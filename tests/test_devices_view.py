@@ -58,7 +58,12 @@ def test_a_tile_per_role_and_the_apps():
         "138 bpm",
         "From the ANT+ strap",
     ) and "Polar H10: Battery 80 %" in hr["facts"]
-    assert [a["state"] for a in v["apps"]] == ["1 app connected", "Offered, no app yet", "Sending"]
+    assert [a["state"] for a in v["apps"]] == [
+        "1 app connected",
+        "Offered, no app yet",
+        "Offered once your SmartRow is awake",  # its copy needs the pulley's own layout
+        "Sending",
+    ]
     assert (v["radios"]["apps_used"], v["radios"]["apps_limit"], v["radios"]["missing"]) == (2, 3, [])
 
 
@@ -169,3 +174,24 @@ def test_a_smartrow_found_by_itself_has_a_force_curve():
     assert tile["name"] == "SmartRow" and any("the coach can work" in f for f in tile["facts"])
     st = status(source={"name": "looking for a rower", "connected": False}, metrics={"force_curve_n": []})
     assert not any("orce curve" in f for f in devices_view.rower_tile(st, Settings(), None)["facts"])
+
+
+def test_the_smartrow_copy_is_listed_before_it_can_be_offered():
+    """22 Dec 2026: it needs the pulley's own layout, so it was missing from the list until then."""
+    s = Settings()
+    s.outputs.smartrow_copy = True
+
+    def names(st):
+        return [a["what"] for a in devices_view.apps_list(st, s)]
+
+    st = status(source={"name": "looking for a rower", "connected": False})
+    (row,) = [a for a in devices_view.apps_list(st, s) if a["what"] == "copy of the pulley"]
+    assert row["name"] == "SmartRow" and "awake" in row["state"]
+    st["outputs"]["ble"]["devices"].append({"label": "copy of the pulley", "name": "SmartRow", "apps": 0})
+    assert names(st).count("copy of the pulley") == 1  # offered now: once, with its own state
+    other = status(source={"name": "WaterRower S4 (chosen automatically)", "connected": True})
+    assert "copy of the pulley" not in names(other)  # another rower: there is no pulley to copy
+    s.outputs.smartrow_copy = False
+    assert "copy of the pulley" not in names(
+        status(source={"name": "looking for a rower", "connected": False})
+    )

@@ -27,6 +27,7 @@ RETRY_DELAY_S = 5.0
 QUIET_RETRY_S = 30.0  # while the device isn't needed now (heart rate comes another way)
 SAY_EVERY = 20  # failed tries in a row: the first is a warning, then one line in this many
 CONNECT_TIMEOUT_S = 10.0
+DROP_TIMEOUT_S = 5.0  # letting go at a stop must not hold it up
 HOLD_CHECK_S = 5.0  # how often a held link checks whether it is needed again
 
 
@@ -92,7 +93,16 @@ class BleLink:
         return self.matcher(device, adv) and (self.prefer is None or self.prefer.allows(device, adv))
 
     async def run(self, on_connected: Callable[[BleakClient], Awaitable[None]]) -> None:
-        """Forever: find, connect, call on_connected (subscribe), wait for the link to drop."""
+        """Forever: find, connect, call on_connected (subscribe), wait for the link to drop. When
+        it is stopped the link is let go: BlueZ keeps a connection whose program ended, and the
+        device can then not be found or connected again (22 Dec 2026, on the Pi)."""
+        try:
+            await self._run(on_connected)
+        finally:
+            with contextlib.suppress(Exception):
+                await asyncio.wait_for(self.drop(), DROP_TIMEOUT_S)
+
+    async def _run(self, on_connected: Callable[[BleakClient], Awaitable[None]]) -> None:
         while True:
             if self.hold():
                 if not self._held:

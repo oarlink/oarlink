@@ -79,5 +79,5 @@ disable_error_code = [
 ]
 
 [[tool.mypy.overrides]]
-module = ["openant.*", "gpiod.*"]
-ignore_missing_imports = true  # no type information (gpiod: not installed on a dev machine)
+module = ["openant.*", "gpiod.*", "dbus_fast.*"]
+ignore_missing_imports = true  # no type information (gpiod, dbus_fast: not installed on a dev machine)

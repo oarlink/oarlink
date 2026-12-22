@@ -205,6 +205,7 @@ class PodTrack:
         # Rowing on without rests: the end of the last cycle worked out (time, cm, cm/s towards
         # the front, the acceleration's mean in g), to carry the positions on from until the next
         self._cycle: tuple[float, float, float, float] | None = None
+        self._cycle_cm = BACK_CM  # the place at that end (_cycle's own place moves on with _provisional)
 
     def feed(self, t: float, x_g: float) -> None:
         self.raw.append((t, x_g))
@@ -340,7 +341,8 @@ class PodTrack:
         stop. Before 21 Dec 2026 this stroke was dropped: a gap of about 1.8 s each time the rower
         paused at the back after strokes without a rest."""
         assert self._cycle is not None
-        t0, cm, _v, _mean = self._cycle
+        t0, _cm, _v, _mean = self._cycle
+        cm = self._cycle_cm
         self._cycle = None
         self.position = BACK_CM
         forward = self.forward
@@ -354,6 +356,12 @@ class PodTrack:
         n = len(acc)
         if n < 2 or (n - 1) * DT > MAX_SEGMENT_S:
             self._lose("too long")
+            return
+        if (n - 1) * DT < MIN_CYCLE_S:
+            # Too short for a stroke: the drive had ended, the seat only came to rest at the back
+            # (22 Dec 2026: counted as a lost stroke before)
+            for k, t in enumerate(grid):
+                self._out(t, cm + (BACK_CM - cm) * k / (n - 1))
             return
         # Two unknowns, the starting speed and the acceleration's bias, from the two things known
         # at the end: still, and at the back stop. (The cycle's own end speed is too rough.)
@@ -454,6 +462,7 @@ class PodTrack:
         if len(marks) < 2:
             return
         a, b = marks[0], marks[1]
+        lead = self.raw[: a + 1] if self._cycle is None and self.position is not None and a > 1 else None
         even = self._even(self.raw[a : b + 1])
         self.raw = self.raw[b:]
         if even is None:
@@ -481,10 +490,13 @@ class PodTrack:
             self._cycle = None
             self._lose("travel")
             return
+        if lead is not None and self.position is not None:
+            self._from_rest(lead, self.position, BACK_CM + pos[0] - lo, forward * v[0], forward)
         for t, p in zip(grid, pos, strict=True):
             self._out(t, BACK_CM + p - lo)
         self.forward = forward
-        self._cycle = (grid[-1], BACK_CM + pos[-1] - lo, forward * v[-1], mean)
+        self._cycle_cm = BACK_CM + pos[-1] - lo
+        self._cycle = (grid[-1], self._cycle_cm, forward * v[-1], mean)
         self.position = None
         self.strokes += 1
         # The samples that came after this cycle's end while it was being worked out (its mark is
@@ -492,6 +504,34 @@ class PodTrack:
         # position (21 Dec 2026: a gap of about 0.4 s every stroke rowed without a rest at the back)
         for t, g in self.raw[1:]:
             self._provisional(t, g)
+
+    def _from_rest(
+        self, raw: list[tuple[float, float]], start: float, end: float, speed: float, forward: float
+    ) -> None:
+        """The stroke between a rest and the first cycle rowed on from it: still at `start`, and at
+        `end` with the cycle's own speed, so the bias (growing linearly) that makes both hold is
+        fitted. Before 22 Dec 2026 this stroke was dropped: a gap of about 1.7 s."""
+        even = self._even(raw)
+        if even is None or self.rest_level is None:
+            return
+        grid, acc = even
+        n = len(acc)
+        if n < 20 or (n - 1) * DT > MAX_SEGMENT_S:
+            return
+        v0, x0 = _integrate([forward * (g - self.rest_level) * G_CMS2 for g in acc])
+        v1, x1 = _integrate([1.0] * n)
+        v2, x2 = _integrate([k * DT for k in range(n)])
+        det = v1[-1] * x2[-1] - v2[-1] * x1[-1]
+        dv, dx = v0[-1] - speed, x0[-1] - (end - start)
+        c0 = (dv * x2[-1] - v2[-1] * dx) / det
+        c1 = (v1[-1] * dx - x1[-1] * dv) / det
+        xs = [start + x0[k] - c0 * x1[k] - c1 * x2[k] for k in range(n)]
+        travel = max(xs) - min(xs)
+        if not MIN_TRAVEL_CM <= travel <= MAX_TRAVEL_CM or min(xs) < BACK_CM - WRONG_WAY * travel:
+            return
+        for t, p in zip(grid, xs, strict=True):
+            self._out(t, p)
+        self.strokes += 1
 
     def _provisional(self, t: float, x_g: float) -> None:
         """After a cycle, positions carried on from its end until the next is worked out (for at

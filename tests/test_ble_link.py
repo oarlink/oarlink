@@ -176,3 +176,50 @@ def test_a_device_whose_address_changes_is_found_again_by_its_name():
     # a fixed address stays the way back
     fixed = BleLink("strap", "hci0", Hub(), lambda d, a: True, address="A0:9E:1A:12:34:56")
     assert fixed.pinned_name is None and not fixed._wanted(later, NS(local_name="SmartRow app"))
+
+
+def test_stopping_lets_the_link_go():
+    """22 Dec 2026, on the Pi: BlueZ keeps a link whose program ended, and the strap can't be found again."""
+    clients = []
+
+    class Client:
+        is_connected = True
+
+        def __init__(self, *_a, **_kw):
+            clients.append(self)
+            self.dropped = False
+
+        async def connect(self):
+            pass
+
+        async def disconnect(self):
+            self.dropped = True
+
+    link = BleLink("heart rate strap", "hci0", Hub(), lambda d, a: True, client_factory=Client)
+
+    async def go():
+        task = asyncio.create_task(link.run(lambda _c: asyncio.sleep(0)))
+        await asyncio.sleep(0.05)
+        assert link.connected
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+
+    asyncio.run(go())
+    assert clients[0].dropped and link.client is None
+
+
+def test_links_left_behind_only_our_own():
+    from oarlink.sources.stale_links import DEVICE, left_behind
+
+    def dev(address, connected):
+        return {DEVICE: {"Address": NS(value=address), "Connected": NS(value=connected)}}
+
+    objects = {
+        "/a": dev("24:AC:AC:07:C4:D8", True),
+        "/b": dev("D8:E2:E9:99:30:91", False),
+        "/c": dev("11:22:33:44:55:66", True),  # another program's
+        "/org/bluez/hci0": {"org.bluez.Adapter1": {}},
+    }
+    ours = {"24:AC:AC:07:C4:D8", "D8:E2:E9:99:30:91"}
+    assert left_behind(objects, ours) == [("/a", "24:AC:AC:07:C4:D8")]
