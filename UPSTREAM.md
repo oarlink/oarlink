@@ -38,7 +38,7 @@ Libraries Oarlink pins, and what a new release would let it drop:
 
 | Library | Pinned | Waiting for |
 |---|---|---|
-| [Bumble](https://github.com/google/bumble) | 0.0.236 | a release with PR #1058 (issue #1057; merged 17 Dec 2026, not yet in a PyPI release): then a static address of its own for the device, and after a Fenix test the workaround goes; a release with PR #1061 (issue #1056): then Oarlink's own handling of a vanished dongle in `ble.py` goes |
+| [Bumble](https://github.com/google/bumble) | 0.0.236 | a release with PR #1058 (issue #1057; merged 17 Dec 2026, not yet in a PyPI release): then a static address of its own for the device, and after a Fenix test the workaround goes; a release with PR #1061 (issue #1056; merged 22 Dec 2026, not yet in a PyPI release): then Oarlink's own handling of a vanished dongle in `ble.py` goes |
 | [openant](https://github.com/Tigge/openant) | 1.3.4 | a release after 1.3.4: then the temporary workaround goes |
 
 Oarlink's own additions to ported files, to keep apart when taking over upstream changes:
