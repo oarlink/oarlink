@@ -132,7 +132,7 @@ and what to do when the PIN is gone. -->
     <label class="switch"><span class="txt">Your heart rate for apps that take it only from a sensor, such as CityRow<small class="help">Bluetooth heart rate sensor, "<span id="hr-name">Oarlink HR</span>"</small></span><input type="checkbox" role="switch" id="heart_rate_sensor"></label>
     <label class="switch"><span class="txt">Garmin and other watches<small class="help">ANT+, needs the USB stick</small></span><input type="checkbox" role="switch" id="ant"></label>
     <label class="switch"><span class="txt">The SmartRow app beside Oarlink<small class="help">A copy of the pulley</small></span><input type="checkbox" role="switch" id="smartrow_copy"></label>
-    <label class="switch"><span class="txt">The Quiske app beside Oarlink<small class="help">A copy of the seat pod, when the coach uses the pod; pick "Quiske Oarlink" in the app</small></span><input type="checkbox" role="switch" id="seat_pod_copy"></label>
+    <label class="switch"><span class="txt">The Quiske app beside Oarlink<small class="help">A copy of the seat pod, when the coach uses the pod; in the app pick "Quiske Oarlink", not the pod itself</small></span><input type="checkbox" role="switch" id="seat_pod_copy"></label>
     <p class="muted">Your rowing as a bike: one device, "<span id="bike-name">Oarlink Bike</span>", that offers what you turn on here.</p>
     <label class="switch"><span class="txt">Bike apps, such as Zwift as a cyclist<small class="help">Bluetooth FTMS bike</small></span><input type="checkbox" role="switch" id="ftms-bike"></label>
     <label class="switch"><span class="txt">Watches without rowing: power as a bike<small class="help">Bluetooth cycling power, CPS</small></span><input type="checkbox" role="switch" id="cps"></label>
@@ -187,10 +187,13 @@ and what to do when the PIN is gone. -->
       <label class="field"><span class="name">Body weight</span>
         <span class="unit-input"><input type="number" id="coach-weight" min="30" max="200" step="0.1" inputmode="decimal" data-empty="not set"><span class="unit">kg</span></span>
         <small class="help">For force per kg and weight-corrected test times. Leave empty if you prefer not to say.</small></label>
-      <label>Heart-rate zones: each zone's top in bpm, such as 125,140,155,170,185 (empty: from intervals.icu, else from the maximum heart rate)
-        <input type="text" id="coach-hr-zones" autocomplete="off" inputmode="numeric"></label>
+      <label class="field"><span class="name">Heart-rate zones</span>
+        <input type="text" id="coach-hr-zones" autocomplete="off">
+        <small class="help">Each zone's top in bpm, such as 125,140,155,170,185. Leave empty to take them from intervals.icu, or else from the maximum heart rate.</small></label>
       <p class="hint" id="coach-numbers"></p>
-      <label>Workouts folder (FIT files put here are followed; empty: off) <input type="text" id="coach-workouts"></label>
+      <label class="field"><span class="name">Workouts folder</span>
+        <input type="text" id="coach-workouts" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <small class="help">The coach follows the workouts (FIT files) in this folder on the Pi. Leave empty for none.</small></label>
     </div>
   </fieldset>
 
@@ -199,7 +202,7 @@ and what to do when the PIN is gone. -->
     <label>Seat sensor
       <select id="coach-seat-kind">
         <option value="auto">A lidar (TF-Luna), found by itself</option>
-        <option value="pod">A Quiske pod on the seat (close the Quiske app)</option>
+        <option value="pod">A Quiske pod on the seat</option>
         <option value="port">A lidar on a given port</option>
         <option value="off">None</option>
       </select>

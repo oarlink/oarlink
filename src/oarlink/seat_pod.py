@@ -38,7 +38,7 @@ unchanged. The positions are relative: the back stop is BACK_CM.
 
 The pod: the coach setting seat_sensor = "pod"; the first board advertising the MetaWear service
 is taken, or the one in seat_pod_address. It takes one connection at a time, so the Quiske app
-must be closed, or use the copy of the pod (outputs/pod_copy.py, outputs.seat_pod_copy): then the
+must not be connected to it, but to the copy of the pod (outputs/pod_copy.py, outputs.seat_pod_copy): then the
 app's writes go to the pod and the pod's notifications to the app, and while the app is attached it
 drives the pod and Oarlink reads its accelerometer along, at the rate and range the app set (taken
 from the app's data config command; above 100 Hz every n-th sample is used, below it none).
@@ -755,8 +755,8 @@ class PodSeatSensor:
             device, _adv = await asyncio.wait_for(self.hub.find(self._is_pod), self.look_s)
         except TimeoutError:
             log.warning(
-                "Seat pod: not heard in %.0f s. Is it charged and on, and the Quiske app closed? "
-                "Oarlink looks for it again at the first stroke",
+                "Seat pod: not heard in %.0f s. Is it charged and on, and is no app connected "
+                "to the pod itself? Oarlink looks for it again at the first stroke",
                 self.look_s,
             )
         else:
@@ -1024,9 +1024,7 @@ class PodSeatSensor:
                 from .battery import read_level
 
                 self.on_battery(await read_level(client))
-            log.info(
-                "Seat pod %s: accelerometer on (close the Quiske app to use the pod there)", link.address
-            )
+            log.info("Seat pod %s: accelerometer on", link.address)
 
         self._ready = False
         try:
