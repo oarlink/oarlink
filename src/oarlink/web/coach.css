@@ -282,7 +282,6 @@ table.laps td.n { color: var(--dim); font-weight: 700; }
 .znames { display: flex; gap: 4px; margin-top: 2px; }
 .znames span { flex: 1; text-align: center; color: var(--dim); font-size: clamp(11px, 1.8vmin, 16px); }
 .znames span.here { font-weight: 700; }
-@media (max-width: 700px) { .znames { display: none; } }
 /* A phone upright: the numbers two by two and bigger, the curve no more than about a third */
 @media (max-width: 600px) and (orientation: portrait) {
   #rowing.coached .grid4 { grid-template-columns: 1fr 1fr; }
@@ -369,14 +368,24 @@ header button, header a.btn { min-height: 44px; }
   #rowing.coached #rFooter { grid-column: 1; grid-row: 5; }
   #rowing.coached #rCurveTile { grid-column: 2; grid-row: 1 / 4; }
   #rowing.coached #rRhythm { grid-column: 2; grid-row: 4; }
-  #rowing.coached #rTech, #rowing.coached #rAppTargets { grid-column: 1 / 3; }
+  #rowing.coached #rAppTargets { grid-column: 1 / 3; }
+  /* with a seat sensor (22 Dec 2026): the curve makes room for the technique, all still on one screen */
+  #rowing.coached:has(#rTech:not([hidden])) #rCurveTile { grid-row: 1 / 3; }
+  #rowing.coached:has(#rTech:not([hidden])) #rRhythm { grid-row: 3; align-self: center; }
+  #rowing.coached #rTech { grid-column: 2; grid-row: 4; margin: 0; }
+  #rowing.coached:has(#rTech:not([hidden])) .tsub { min-height: 0; }
+  #rowing.coached:has(#rTech:not([hidden])) .grid4 .value { font-size: 28px; }
   #rowing.coached #rCue { grid-column: 2; grid-row: 5; }
-  #rowing.coached .znames { display: none; }
   #rowing.coached #rBanner { flex-direction: column; gap: 0; padding: 4px 10px; }
   #rowing.coached #rBanner #rState { font-size: 18px; white-space: nowrap; }
   #rowing.coached #rBanner .sub { font-size: 14px; }
   #rowing.coached .bandbar { margin: 4px 6px; }
   #rowing.coached .grid4 .tile { padding: 4px; }
+  #rowing.coached:has(#rTech:not([hidden])) { gap: 4px 8px; }
+  #rowing.coached:has(#rTech:not([hidden])) #rBanner { flex-flow: row nowrap; gap: .6em; padding: 2px 10px; }
+  #rowing.coached:has(#rTech:not([hidden])) #rBanner .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #rowing.coached:has(#rTech:not([hidden])) .bandbar { margin: 2px 6px; }
+  #rowing.coached:has(#rTech:not([hidden])) #rCue { padding: 1px; }
 }
 /* WCAG 1.4.10 reflow (21 Dec 2026): the header fits 320 px; the place name shrinks to nothing first */
 @media (max-width: 360px) { header #where { min-width: 0; } header button { padding: 6px 8px; } }
@@ -411,8 +420,22 @@ body.away header #note { margin-left: auto; }
   header { flex-wrap: wrap; } header .site { flex: 1 0 100%; margin: 0; }
 }
 @media (max-width: 600px) and (orientation: portrait) { header .site { margin: 0; } body.away header { min-height: 0; } }
-/* A tablet with the browser's bars in view: rhythm and technique need the height (22 Dec 2026); the zone
-   you are in is named in the WATTS tile already */
+/* The zones' names stay on every size (WCAG 1.4.1 and 1.4.4, David, 22 Dec 2026: is leaving them out
+   compliant?): in a workout the WATTS tile says "on target", so the name is told nowhere else. Where
+   a segment is wide enough they share the line with the numbers at its borders, which costs no height. */
+@media (min-width: 900px) {
+  .bandbar { position: relative; }
+  .znames { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; line-height: 1.5em; pointer-events: none; }
+  .znames span { font-size: clamp(13px, 2.2vmin, 18px); }
+}
+/* A tablet with the browser's bars in view: rhythm and technique need the height */
 @media (min-width: 900px) and (max-height: 740px) {
-  .znames { display: none; } .bandbar { margin: 4px 6px; } #rowing.coached .grid4 .value { font-size: clamp(28px, 8vmin, 90px); }
+  .bandbar { margin: 4px 6px; } #rowing.coached .grid4 .value { font-size: clamp(28px, 8vmin, 90px); }
+}
+/* A phone upright: with rhythm and technique the row is taller than the screen, so the page scrolls; the
+   parts ran through each other (22 Dec 2026) */
+@media (max-width: 600px) and (orientation: portrait) {
+  body:not(.away) { height: auto; min-height: 100%; }
+  body:not(.away) #layout, body:not(.away) main, body:not(.away) #rowing { min-height: auto; }
+  #rowing.coached:has(#rTech:not([hidden])) #rCurveTile { flex-basis: 20vh; }
 }
