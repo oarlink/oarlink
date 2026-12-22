@@ -22,8 +22,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from . import recording
+from . import curves, recording
 from .coach import drive_end
+from .curves import at, quarters_of
 from .session_views import SessionViews, strokes
 
 log = logging.getLogger(__name__)
@@ -220,11 +221,11 @@ class SessionIndex:
             if len(curve) < 2:
                 continue
             series.append({"t": r["t"], "power_w": r["power_w"], "spm": r["spm"],
-                           "force_n": round(_at(curve, position_pct / 100), 1)})  # fmt: skip
+                           "force_n": round(at(curve, position_pct / 100), 1)})  # fmt: skip
         if not series:
             return {"session_id": session_id, "position_pct": position_pct, "strokes": 0,
                     "note": "this session has no force curves (the rower sends none)"}  # fmt: skip
-        quarters = [_mean([s["force_n"] for s in q]) for q in _quarters(series)]
+        quarters = [_mean([s["force_n"] for s in q]) for q in quarters_of(series)]
         return {
             "session_id": session_id,
             "position_pct": position_pct,
@@ -234,38 +235,28 @@ class SessionIndex:
             "series": _thin(series),
         }
 
-    def curves_by_quarter(self, session_id: str, points: int = 24) -> dict[str, Any]:
-        """Four mean force curves, one per quarter of the session's strokes, each `points` long from
-        the catch to the finish, in newton (not scaled to a peak, so a stronger quarter shows)."""
-        curves = []
-        for r in self._stroke_rows(session_id):
-            if r["force"]:
-                force = json.loads(r["force"])
-                curve = force[: drive_end(force) + 1]
-                if len(curve) >= 2:
-                    curves.append(
-                        {"t": r["t"], "curve": [_at(curve, k / (points - 1)) for k in range(points)]}
-                    )
-        if not curves:
+    def curves_by_quarter(
+        self, session_id: str, points: int = curves.POINTS, rowing: str = "all"
+    ) -> dict[str, Any]:
+        """Four mean force curves, one per quarter of the session's strokes (rowing="easy": of its Easy
+        rowing), each `points` long from the catch to the finish, in newton (curves.py)."""
+        if rowing not in ("all", "easy"):
+            raise ValueError("rowing must be all or easy")
+        rows = [{**dict(r), "force_n": json.loads(r["force"] or "[]")} for r in self._stroke_rows(session_id)]
+        chosen = curves.with_curve(rows)
+        if not chosen:
             return {"session_id": session_id, "quarters": [],
                     "note": "this session has no force curves (the rower sends none)"}  # fmt: skip
-        out = []
-        for q in _quarters(curves):
-            if not q:
-                continue
-            mean = [round(sum(c["curve"][k] for c in q) / len(q), 1) for k in range(points)]
-            top = max(mean)
-            out.append(
-                {
-                    "from_s": q[0]["t"],
-                    "to_s": q[-1]["t"],
-                    "strokes": len(q),
-                    "curve_n": mean,
-                    "peak_n": top,
-                    "peak_at_pct": round(100 * mean.index(top) / (points - 1)),
-                }
-            )
-        return {"session_id": session_id, "points": points, "unit": "newton", "quarters": out}
+        if rowing == "easy":
+            view = self.views.session(session_id) or {}
+            chosen = curves.easy(chosen, view.get("intervals") or [])
+        return {
+            "session_id": session_id,
+            "rowing": rowing,
+            "points": points,
+            "unit": "newton",
+            "quarters": curves.quarters(chosen, points),
+        }
 
 
 def _session_row(r: sqlite3.Row) -> dict[str, Any]:
@@ -295,19 +286,6 @@ def _day_start(day: str) -> float:
         return datetime.strptime(day, "%Y-%m-%d").timestamp()
     except ValueError:
         raise ValueError(f"a date as YYYY-MM-DD, not {day!r}") from None
-
-
-def _at(curve: list[float], x: float) -> float:
-    """The curve at x (0-1 of its length), between its samples."""
-    pos = x * (len(curve) - 1)
-    i = min(int(pos), len(curve) - 2)
-    f = pos - i
-    return float(curve[i] * (1 - f) + curve[i + 1] * f)
-
-
-def _quarters(items: list[Any]) -> list[list[Any]]:
-    n = len(items)
-    return [items[k * n // 4 : (k + 1) * n // 4] for k in range(4)]
 
 
 def _mean(values: list[float]) -> float | None:

@@ -320,6 +320,7 @@ class WebServer:
         app.router.add_get("/sessions.json", self._sessions_list)
         app.router.add_get("/session/{id}.json", self._session)
         app.router.add_get("/strokes/{id}.json", self._strokes)
+        app.router.add_get("/curves/{id}.json", self._curves)
         app.router.add_get("/progress.json", self._progress)
         app.router.add_get("/peloton/classes.json", self._peloton_file("classes.json"))
         app.router.add_get("/peloton/sync.json", self._peloton_file("sync.json"))
@@ -623,6 +624,25 @@ class WebServer:
         if self.sessions is not None:
             found = await asyncio.to_thread(self.sessions.strokes, request.match_info["id"])
         return self._json(found) if found is not None else self._json({"error": "not found"}, 404)
+
+    async def _curves(self, request: web.Request) -> web.Response:
+        """How the force curve changed over a session (curves.py); null when there is too little of it."""
+        if self.sessions is None:
+            return self._json({"error": "not found"}, 404)
+        from .. import curves
+
+        views, session_id = self.sessions, request.match_info["id"]
+
+        def work() -> tuple[bool, dict[str, Any] | None]:
+            view = views.session(session_id)
+            if view is None:
+                return False, None
+            if view.get("drill"):
+                return True, None  # drills change the stroke on purpose
+            return True, curves.for_page(views.strokes(session_id) or [], view.get("intervals") or [])
+
+        found, data = await asyncio.to_thread(work)
+        return self._json(data) if found else self._json({"error": "not found"}, 404)
 
     async def _progress(self, request: web.Request) -> web.Response:
         weeks_text = request.query.get("weeks", "")

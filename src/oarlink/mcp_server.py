@@ -193,7 +193,15 @@ TOOLS: list[dict[str, Any]] = [
         "newton (not scaled, so a weaker quarter shows), with its peak and where the peak falls.",
         "inputSchema": {
             "type": "object",
-            "properties": {"session_id": _ID},
+            "properties": {
+                "session_id": _ID,
+                "rowing": {
+                    "type": "string",
+                    "enum": ["all", "easy"],
+                    "default": "all",
+                    "description": "easy: the Easy rowing only, to compare like with like",
+                },
+            },
             "required": ["session_id"],
             "additionalProperties": False,
         },
@@ -291,7 +299,9 @@ class McpServer:
         if name == "force_at_position":
             return self.index.force_at(str(args.get("session_id", "")), float(args.get("position_pct", -1)))
         if name == "curves_by_quarter":
-            return self.index.curves_by_quarter(str(args.get("session_id", "")))
+            return self.index.curves_by_quarter(
+                str(args.get("session_id", "")), rowing=str(args.get("rowing", "all"))
+            )
         weeks = int(args.get("weeks", 12))
         if not 1 <= weeks <= 104:
             raise ToolError("weeks must be 1-104")

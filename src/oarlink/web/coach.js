@@ -1034,6 +1034,122 @@ function lapsFrom(strokes, iv) {
   return laps;
 }
 
+// ------------------------------------------------------------------ how the stroke changed (curves.py)
+// The mean force curve of each quarter of the Easy rowing, and the force at one place in the drive over
+// the row (after Jaap van Ekris, 21 Dec 2026). First and last quarter stand out, by colour, by a dash and
+// by name; the two between are thin. In newton, not scaled: a quarter that got weaker shows.
+const QUARTERS = ["first quarter", "last quarter"];
+let curvesOf = null, curvesData = null, curvesPlace = 0;
+
+async function loadCurves(s) {
+  const key = `${s.id} ${s.saved_at}`;  // a session still being rowed is saved again and again
+  if (curvesOf === key && curvesData) return drawCurves();  // redrawn after a turn of the screen
+  $("ssCurvesTile").hidden = true;
+  curvesOf = key; curvesData = null;
+  if (s.drill) return;
+  let d = null;
+  try {
+    const r = await fetch(`/curves/${s.id}.json`, { cache: "no-store" });
+    if (r.ok) d = await r.json();
+  } catch (e) { /* the rest of the page is there */ }
+  if (!d || curvesOf !== key) return;
+  curvesData = d;
+  $("ssCurvesTile").hidden = false;
+  $("ssCurvesLabel").textContent = `YOUR ${d.rowing === "easy" ? "EASY " : ""}STROKE, QUARTER BY QUARTER`;
+  $("ssCurvesText").textContent = d.text;
+  const a = d.quarters[0], z = d.quarters[d.quarters.length - 1];
+  const of = (q) => `${fmtTime(q.from_s)} to ${fmtTime(q.to_s)}${q.spm ? `, ${q.spm.toFixed(0)} spm` : ""}`;
+  $("ssQuartersKey").textContent = `First quarter ${of(a)} (dashed); last quarter ${of(z)} (solid); thin: the two between. Average force in newton along the drive.`;
+  $("ssPlaces").replaceChildren(...d.places.map((p, k) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = k === 0 ? `Early ${p}%` : k === d.places.length - 1 ? `Late ${p}%` : `${p}%`;
+    b.addEventListener("click", () => { curvesPlace = k; drawCurves(); });
+    return b;
+  }));
+  drawCurves();
+}
+
+function chartArea(canvas, top, bottom) {  // a canvas with a newton scale at the left
+  const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return null;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const g = canvas.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const a = { g, w, h, x0: 40, x1: w - 8, y0: 12, y1: h - 22 };
+  a.y = (v) => a.y1 - (v - bottom) / (top - bottom) * (a.y1 - a.y0);
+  g.font = "13px system-ui, sans-serif"; g.textBaseline = "middle"; g.textAlign = "right"; g.lineWidth = 1;
+  const span = top - bottom, step = [10, 20, 50, 100, 200, 500].find((x) => span / x <= 5) || 1000;
+  for (let v = Math.ceil(bottom / step) * step; v <= top; v += step) {
+    g.strokeStyle = C.faint; g.beginPath(); g.moveTo(a.x0, a.y(v)); g.lineTo(a.x1, a.y(v)); g.stroke();
+    g.fillStyle = C.dim; g.fillText(`${v}`, a.x0 - 5, a.y(v));
+  }
+  g.textBaseline = "alphabetic";
+  return a;
+}
+
+function drawCurves() {
+  const d = curvesData, qs = d.quarters, last = qs.length - 1, place = d.places[curvesPlace];
+  [...$("ssPlaces").children].forEach((b, k) => b.setAttribute("aria-pressed", String(k === curvesPlace)));
+  // 1. the curves
+  const cv = $("ssQuarters");
+
+  describe(cv, `Mean force curves. First quarter: peak ${Math.round(qs[0].peak_n)} newton at ${qs[0].peak_at_pct}% of the drive; ` +
+    `last quarter: peak ${Math.round(qs[last].peak_n)} newton at ${qs[last].peak_at_pct}%. ${d.text}`);
+  const a = chartArea(cv, Math.max(...qs.map((q) => q.peak_n)) * 1.08, 0);
+  if (a) {
+    const { g } = a, x = (k, n) => a.x0 + k / (n - 1) * (a.x1 - a.x0);
+    const px = a.x0 + place / 100 * (a.x1 - a.x0);  // the place the other chart follows
+    g.strokeStyle = C.dim; g.lineWidth = 1; g.setLineDash([2, 4]);
+    g.beginPath(); g.moveTo(px, a.y0); g.lineTo(px, a.y1); g.stroke();
+    const order = [...qs.keys()].filter((k) => k !== 0 && k !== last).concat(0, last);
+    for (const k of order) {
+      const edge = k === 0 || k === last, c = qs[k].curve_n;
+      g.strokeStyle = k === 0 ? C.blue : k === last ? C.amber : C.dim;
+      g.lineWidth = edge ? 3 : 1; g.setLineDash(k === 0 ? [9, 5] : []);
+      g.beginPath(); c.forEach((v, i) => (i ? g.lineTo(x(i, c.length), a.y(v)) : g.moveTo(x(i, c.length), a.y(v)))); g.stroke();
+    }
+    g.setLineDash([]);
+    g.fillStyle = C.dim; g.textAlign = "left"; g.fillText("catch", a.x0, a.h - 5);
+    g.textAlign = "right"; g.fillText("finish", a.x1, a.h - 5);
+    g.textAlign = "center"; g.fillText(`${place}%`, Math.min(Math.max(px, a.x0 + 60), a.x1 - 60), a.h - 5);
+    // the names, at the right where the curves are low
+    [[0, C.blue, [9, 5]], [last, C.amber, []]].forEach(([k, colour, dash], n) => {
+      const y = a.y0 + 10 + n * 22;
+      g.strokeStyle = colour; g.lineWidth = 3; g.setLineDash(dash);
+      g.beginPath(); g.moveTo(a.x1 - 34, y - 4); g.lineTo(a.x1, y - 4); g.stroke(); g.setLineDash([]);
+      g.textAlign = "right"; g.lineWidth = 5; g.strokeStyle = C.tile;  // clear of the lines behind it
+      g.strokeText(QUARTERS[n], a.x1 - 40, y);
+      g.fillStyle = C.fg; g.fillText(QUARTERS[n], a.x1 - 40, y);
+    });
+  }
+  // 2. the force at one place, over the row
+  const pv = $("ssPlace"), ys = d.series.map((r) => r.n[curvesPlace]), ts = d.series.map((r) => r.t);
+  const means = qs.map((q) => ys.filter((_, i) => ts[i] >= q.from_s && ts[i] <= q.to_s)).map((v) => v.reduce((p, c) => p + c, 0) / Math.max(1, v.length));
+  describe(pv, `Force at ${place}% of the drive, average per quarter: ${means.map((m) => Math.round(m)).join(", ")} newton`);
+  const sorted = [...ys].sort((p, q) => p - q), at = (f) => sorted[Math.round(f * (sorted.length - 1))];
+  const lo = at(0.02), hi = at(0.98), pad = Math.max(20, (hi - lo) * 0.2);  // a stray stroke does not set the scale
+  const b = chartArea(pv, hi + pad, Math.max(0, lo - pad));
+  if (!b) return;
+  const { g } = b, t0 = ts[0], t1 = ts[ts.length - 1] || 1, bx = (t) => b.x0 + (t - t0) / Math.max(1, t1 - t0) * (b.x1 - b.x0);
+  g.save(); g.beginPath(); g.rect(b.x0, 0, b.x1 - b.x0, b.y1 + 2); g.clip();
+  g.fillStyle = C.dim;
+  ts.forEach((t, i) => { g.beginPath(); g.arc(bx(t), b.y(ys[i]), 2.2, 0, 7); g.fill(); });
+  g.restore();
+  qs.forEach((q, k) => {
+    const xa = bx(q.from_s), xb = bx(q.to_s), y = b.y(means[k]);
+    g.strokeStyle = k === 0 ? C.blue : k === last ? C.amber : C.fg; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(xa, y); g.lineTo(xb, y); g.stroke();
+    const label = `${Math.round(means[k])} N`, up = y - 9 > b.y0 + 8 ? y - 9 : y + 20;
+    g.font = "700 14px system-ui, sans-serif"; g.textAlign = "center";
+    g.lineWidth = 4; g.strokeStyle = C.tile; g.strokeText(label, (xa + xb) / 2, up);
+    g.fillStyle = C.fg; g.fillText(label, (xa + xb) / 2, up);
+  });
+  g.font = "13px system-ui, sans-serif"; g.fillStyle = C.dim;
+  g.textAlign = "left"; g.fillText(fmtTime(t0), b.x0, b.h - 5); g.textAlign = "right"; g.fillText(fmtTime(t1), b.x1, b.h - 5);
+}
+
 function lapsTable(laps) {
   const hr = laps.some((l) => l.hr_avg);
   const shape = (i) => i.rating === "unknown" ? "–" : i.balance !== null && i.balance !== undefined
@@ -1164,6 +1280,7 @@ function renderSession(s) {
     `<div class="tile"${tip ? ` title="${esc(tip)}"` : ""}><div class="label">${l}</div><div class="value">${v}</div><div class="sub">${sub}</div></div>`).join("");
   $("ssFindings").innerHTML = (s.findings || []).map((f) => `<li>${esc(f)}</li>`).join("");  // a workout's name can be in them
   loadTimeline(s);
+  loadCurves(s);
   const cl = s.claude;  // Claude's report (claude_report.py), when set up; plain text, escaped here
   $("ssClaudeTile").hidden = !cl && !s.claude_pending;
   if (!cl && s.claude_pending) {

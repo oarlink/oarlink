@@ -137,6 +137,15 @@ and apart from Done. -->
       <div class="tile" id="ssTimeTile" hidden><div class="label">OVER THE SESSION</div>
         <canvas id="ssTime"></canvas><div class="hint" id="ssTimeKey"></div></div>
       <div class="tile" id="ssLapsTile" hidden><div class="label">INTERVALS AND RESTS</div><div id="ssLaps"></div></div>
+      <div class="tile" id="ssCurvesTile" hidden><div class="label" id="ssCurvesLabel">YOUR STROKE, QUARTER BY QUARTER</div>
+        <p id="ssCurvesText"></p>
+        <div class="twocharts">
+          <figure><canvas id="ssQuarters"></canvas>
+            <figcaption class="hint" id="ssQuartersKey"></figcaption></figure>
+          <figure><canvas id="ssPlace"></canvas>
+            <div class="places" id="ssPlaces" role="group" aria-label="The place in the drive to follow"></div>
+            <figcaption class="hint">Each dot is a stroke, the bars are the quarters' averages. Pick where in the drive to look: 0% is the catch, 100% the finish.</figcaption></figure>
+        </div></div>
       <div class="tile"><div class="label">WHAT THE COACH SAW</div><ul class="findings" id="ssFindings"></ul></div>
       <div class="tile" id="ssClaudeTile" hidden><div class="label">CLAUDE'S VIEW (AI)</div><div class="claude" id="ssClaude"></div></div>
       <div class="cards" id="ssCards"></div>

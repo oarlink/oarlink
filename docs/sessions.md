@@ -8,6 +8,8 @@ Every session is saved on the Pi, in `/var/lib/oarlink/sessions`; a running one 
 
 **Sessions**, in the bar on every page, shows each saved session: the row over time, the efforts as a table, what the coach saw, Claude's report, and pictures for Strava. **Progress** shows the weeks.
 
+With a rower that sends the force curve, a session also shows **your stroke, quarter by quarter**: the average curve of the first and the last quarter of your Easy rowing, and the force at one place in the drive, stroke by stroke. It shows where in the stroke you lose force as you tire. Efforts, the 35 seconds after them and the first two minutes are left out, so that like is compared with like; a change is only named when it is 5% or more and larger than the strokes' own variation. It needs 40 such strokes; a short row without efforts is taken whole, if it has 40 in all. Drills are left out.
+
 **Files**: FIT (the coach's efforts as laps, per-stroke fields of the Rowing Data Standard such as the force curve, drive length and work, and beat-to-beat intervals from a strap that sends them) or TCX:
 
 ```sh
@@ -65,7 +67,7 @@ The assistant can:
 | `search_sessions` | sessions by date, distance, length, with or without efforts |
 | `get_session` | one session with the coach's analysis and Claude's report |
 | `force_at_position` | the force at one place in the drive, stroke by stroke, and its mean per quarter of the session |
-| `curves_by_quarter` | four mean force curves, one per quarter of the session, in newton |
+| `curves_by_quarter` | four mean force curves, one per quarter of the session or of its Easy rowing, in newton |
 | `weekly_trends` | sessions, distance, time and time per zone per week, best efforts, and the coach's sentences |
 
 It answers only from the home network (a private address) and only with the key. A new key stops the old one; Oarlink keeps only the key's SHA-256. The assistant itself may send what it reads to its maker, as any question you ask it.
