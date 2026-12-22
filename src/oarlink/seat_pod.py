@@ -25,7 +25,7 @@ seat's position (seat.py's lidar gives it in cm). PodTrack turns the one into th
   over that cycle and its mean is the bias; the starting speed is what brings the seat back.
   Until the next cycle is known, the positions are carried on from the last (PROVISIONAL_S);
 - a slide forward at an even speed reads the same as a rest, so between two rests at the back there
-  must be a drive (_really_rests). It holds for slides up to about 1.8 s; a slower one still gets lost;
+  must be a drive (_really_rests), and a seat that shakes is rolling (ROLLING_MG);
 - the rower may also pause at the front for a second or more (a drill): a movement from one end to
   the other is worked out with the speed zero at both ends only, and the faster of two such
   movements is the drive, which tells front from back;
@@ -59,6 +59,7 @@ import contextlib
 import itertools
 import json
 import logging
+import statistics
 import struct
 import threading
 import time
@@ -95,6 +96,12 @@ QUIET_N = 25  # samples (0.25 s) ...
 QUIET_RANGE_G = 0.06  # ... within this of each other: the seat is still
 REST_LEVEL_G = 0.03  # ... and this close to what the pod reads at rest (gravity along x, as tilted):
 #                      a steady push in the recovery is not a rest
+# A seat that rolls shakes, one that stands still doesn't: the spread of each sample against its two
+# neighbours was 17-55 mg in the slides forward of 22 Dec 2026 and 1-4 mg parked.
+ROLLING_MG = 10.0  # shaking more than this is not a rest, whatever the level
+FRONT_LEVEL_G = 0.1  # at the front the pod may read this much differently at rest (0.05 g on 22 Dec: a
+#                      pause of 3 s there went unseen); such a rest must be ...
+FRONT_N, FRONT_RANGE_G, FRONT_MG = 50, 0.04, 4.0  # ... this long (samples), this even, shaking this little
 DRIVE_G = 0.35  # the drive's start pulls at least this hard (13 Dec: 0.5 to 0.8 g)
 SLOW_G = 0.12  # ... and the seat slows towards the back stop at least this hard after it
 MARK_WINDOW_S = 1.0  # that slowing comes within this of the drive's start
@@ -109,7 +116,7 @@ REST_LEARN = 0.2  # how fast the rest level follows the rests
 GAP_FILL_S = 0.5  # missing samples up to this long are filled in by a straight line
 MAX_SEGMENT_S = 8.0  # longer from rest to rest: not a stroke
 MIN_TRAVEL_CM, MAX_TRAVEL_CM = 5.0, 110.0
-ROUND_TRIP = 0.25  # a movement whose top speed one way is below this share of the other went one way
+ROUND_TRIP = 0.15  # a movement whose top speed one way is below this share of the other went one way
 WRONG_WAY = 0.25  # a stroke may go this share of its travel the wrong way (noise), no more
 BACK_CM = 30.0  # where the back stop is put (the lidar's readings are whole cm above 0)
 STRENGTH = 1000  # "signal strength" of a pod reading: always good (seat.good)
@@ -159,6 +166,12 @@ def _integrate(acc: list[float]) -> tuple[list[float], list[float]]:
         v.append(v[-1] + (acc[k - 1] + acc[k]) / 2 * DT)
         x.append(x[-1] + (v[-2] + v[-1]) / 2 * DT)
     return v, x
+
+
+def shaking_mg(gs: list[float]) -> float:
+    """How much the samples jump about (mg): each against the mean of its two neighbours."""
+    d = [gs[i] - (gs[i - 1] + gs[i + 1]) / 2 for i in range(1, len(gs) - 1)]
+    return 1000 * statistics.pstdev(d) if d else 0.0
 
 
 def one_way_positions(acc_g: list[float]) -> tuple[list[float], list[float]]:
@@ -212,18 +225,22 @@ class PodTrack:
         # the front, the acceleration's mean in g), to carry the positions on from until the next
         self._cycle: tuple[float, float, float, float] | None = None
         self._drive_seen = False  # a drive's pull since the last rest
+        self._level_here: float | None = None  # what the pod read at a rest in front, if differently
         self._still_from: float | None = None  # looking still since, while not (yet) taken for a rest
         self._cycle_cm = BACK_CM  # the place at that end (_cycle's own place moves on with _provisional)
 
     def feed(self, t: float, x_g: float) -> None:
         self.raw.append((t, x_g))
         recent = [g for _, g in self.raw[-QUIET_N:]]
+        off = 0.0  # how far from what the pod reads at rest at the back
         quiet = len(recent) == QUIET_N and max(recent) - min(recent) < QUIET_RANGE_G
         if quiet:
             level = sum(recent) / QUIET_N
-            if self.rest_level is not None and abs(level - self.rest_level) > REST_LEVEL_G:
+            shaking = shaking_mg(recent)
+            off = 0.0 if self.rest_level is None else abs(level - self.rest_level)
+            if shaking > ROLLING_MG or (off > REST_LEVEL_G and not self._still_in_front(off)):
                 quiet = False
-            elif self.resting or self.rest_level is None:
+            elif off <= REST_LEVEL_G and (self.resting or self.rest_level is None):
                 rl = self.rest_level
                 self.rest_level = level if rl is None else rl + REST_LEARN * (level - rl) / QUIET_N
         if self.resting:
@@ -239,13 +256,14 @@ class PodTrack:
             pull = self.rest_level - x_g  # towards the back; which way that is may not be known yet
             if (abs(pull) if self.forward is None else pull * self.forward) >= DRIVE_G:
                 self._drive_seen = True
-        if quiet and not self._really_rests(t):
+        if quiet and not self._really_rests(t, PAUSE_S if off <= REST_LEVEL_G else PAUSE_S - FRONT_N * DT):
             quiet = False
         elif not quiet:
             self._still_from = None
         if quiet:
             self._movement()
             self.resting = True
+            self._level_here = level if off > REST_LEVEL_G else None
             self._drive_seen, self._still_from = False, None
             self.raw = self.raw[-QUIET_N:]
             self._rest_to(t)
@@ -257,7 +275,19 @@ class PodTrack:
             self._cycle = None
             self._lose("moving too long")
 
-    def _really_rests(self, t: float) -> bool:
+    def _still_in_front(self, off: float) -> bool:
+        """At another level than at the back, but so even and for so long that the seat stands still."""
+        recent = [g for _, g in self.raw[-FRONT_N:]]
+        if self.resting:  # already taken for a rest there: the samples kept are fewer
+            recent = recent[-QUIET_N:]
+        return (
+            off <= FRONT_LEVEL_G
+            and len(recent) >= (QUIET_N if self.resting else FRONT_N)
+            and max(recent) - min(recent) < FRONT_RANGE_G
+            and shaking_mg(recent) < FRONT_MG
+        )
+
+    def _really_rests(self, t: float, pause_s: float) -> bool:
         """Still, or sliding forward at an even speed? Between two rests at the back there is a drive;
         without one it is a rest only if the seat has hardly moved, or stays still for PAUSE_S."""
         if self._drive_seen or self._cycle is not None:
@@ -271,7 +301,7 @@ class PodTrack:
                 x += v * (t1 - t0)
             if abs(x) < MIN_TRAVEL_CM and abs(v) < SHUFFLE_CMS:
                 return True  # a shuffle while parked
-        return t - self._still_from >= PAUSE_S
+        return t - self._still_from >= pause_s
 
     def _rest_to(self, t: float) -> None:
         if self.position is None:
@@ -329,7 +359,9 @@ class PodTrack:
             self._lose("no rest yet")
             return
         dyn = [g - self.rest_level for g in acc]  # without gravity: the seat's own acceleration
-        x1, v1 = one_way_positions(dyn)
+        # one way: from what the pod read where it started (at the front a little different)
+        start = self.rest_level if self._level_here is None else self._level_here
+        x1, v1 = one_way_positions([g - start for g in acc])
         travel1 = max(x1) - min(x1)
         if travel1 < MIN_TRAVEL_CM:  # a shuffle while parked: still there
             for t in grid:
@@ -417,6 +449,16 @@ class PodTrack:
         """From a rest at one end to a rest at the other (a pause at the front). Which way is
         forward is known from the strokes before it, or else from the next movement: of the two,
         the faster is the drive."""
+        if self.forward is not None:
+            # Towards the back is a drive, and a drive ends at the back stop, wherever the seat was
+            # thought to be: a slow slide forward can start so gently that it looks like the rest
+            to_back = self.forward * x[-1] < 0
+            if to_back and (
+                self.position is None or self.position + self.forward * x[-1] < BACK_CM - MIN_TRAVEL_CM
+            ):
+                self.position = BACK_CM + abs(x[-1])
+            elif self.position is None:
+                self.position = BACK_CM
         if self.forward is None or self.position is None:
             pending, self._pending = self._pending, (grid, x, speed)
             if pending is None:

@@ -3,6 +3,7 @@
 import asyncio
 import itertools
 import math
+import random
 import struct
 from pathlib import Path
 
@@ -152,6 +153,34 @@ def test_an_even_slide_forward_is_not_a_rest():
         for when, cm in pts[200:]:
             if round(when, 2) in at:
                 assert at[round(when, 2)] == pytest.approx(BACK_CM + cm, abs=8.0)
+
+
+def test_a_slow_slide_that_shakes_is_not_a_rest():
+    """A rolling seat shakes (17-55 mg on 22 Dec 2026), a parked one doesn't (1-4 mg)."""
+    rng = random.Random(1)
+    pts, _ = stroke_profile(strokes=8, recovery=2.4, rest=0.8, slide=even_slide)
+    place = {round(t, 2): cm for t, cm in pts}
+    shaken = []
+    for t, g in accelerations(pts):
+        moving = abs(place.get(round(t + 0.01, 2), 0.0) - place.get(round(t, 2), 0.0)) > 0.1
+        shaken.append((t, g + (rng.gauss(0, 0.015) if moving else 0.0)))
+    track_, out = track(shaken)
+    assert (track_.strokes, track_.lost) == (8, 0)
+    assert max(cm for _, cm in out) == pytest.approx(BACK_CM + TRAVEL, abs=8.0)
+
+
+def test_a_pause_at_the_front_where_the_pod_reads_differently():
+    """22 Dec 2026: 3 s still at the front, 0.05 g off the level at the back: it went unseen and the
+    calculated place drifted out of range."""
+    samples = []
+    for line in DATA.with_name("pod_front_pause_2026-12-22.csv").read_text(encoding="ascii").splitlines():
+        if not line.startswith("#"):
+            when, g = line.split(",")
+            samples.append((float(when), float(g)))
+    _, out = track(samples)
+    paused = [cm for when, cm in out if 25.8 <= when <= 26.5]
+    assert len(paused) > 50 and max(paused) - min(paused) < 6.0
+    assert BACK_CM + 38 <= sum(paused) / len(paused) <= BACK_CM + 78
 
 
 def test_resting_at_the_front():
