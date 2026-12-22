@@ -33,7 +33,7 @@ An **S5** should work the same way: WaterRower's USB protocol covers both, and O
 2. Turn the Pi off. Split the sensor's cable: one branch stays on the A1, the other goes to **GPIO 17** (pin 11) and **ground** (pin 9). Not GPIO 4, which that project uses, unless you set `gpio_pin = 4`.
 3. Turn the Pi on and choose **WaterRower A1 monitor** under **Settings, Rower**.
 
-The pin, the edge and the debounce are those of [a flywheel sensor](#a-rower-without-electronics), under `[flywheel]` in `/etc/oarlink/settings.toml`; so is `capture`, which keeps every pulse. Such a recording replays with `--source replay --replay FILE --replay-kind waterrower_a1`. A 32-bit Raspberry Pi OS needs the `gpiod` package installed by hand, as there.
+The pin, the edge and the debounce are those of [a flywheel sensor](#a-rower-without-electronics), under `[flywheel]` in `/etc/oarlink/settings.toml`; so is `capture`, which keeps every pulse. Such a recording replays with `--source replay --replay FILE --replay-kind waterrower_a1`. On a 32-bit Raspberry Pi OS, first [install `gpiod`](#gpiod-on-a-32-bit-raspberry-pi-os).
 
 ## Concept2
 
@@ -85,8 +85,17 @@ The profiles are Open Rowing Monitor's: `Concept2_Model_C`, `Concept2_RowErg`, `
 
 A recording replays without a sensor, Open Rowing Monitor's own included: `--source replay --replay FILE --replay-kind flywheel`.
 
-- Oarlink reads the pin through the kernel (libgpiod), which stamps each pulse, so a busy Pi doesn't change the measured times. The `gpiod` package comes with the install on 64-bit Raspberry Pi OS; on 32-bit, install it in Oarlink's environment yourself.
+- Oarlink reads the pin through the kernel (libgpiod), which stamps each pulse, so a busy Pi doesn't change the measured times. It uses the `gpiod` package, which comes with the install on a 64-bit Raspberry Pi OS; on 32-bit, [install it yourself](#gpiod-on-a-32-bit-raspberry-pi-os).
 - On a Pi 3B, a rower with 6 magnets (a Concept2) takes about a third of the Pi's time while rowing; rowers with 1 or 2 magnets take very little.
+
+### gpiod on a 32-bit Raspberry Pi OS
+
+Only for a WaterRower A1 or a flywheel sensor. `getconf LONG_BIT` on the Pi says 32 or 64. If it says 32, run this once:
+
+```sh
+sudo /opt/oarlink/venv/bin/pip install gpiod
+sudo systemctl restart oarlink
+```
 
 ## Tried and untried
 
