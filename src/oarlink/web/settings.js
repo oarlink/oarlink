@@ -101,7 +101,8 @@ async function refresh() {
   try {
     const s = await api("/api/status");
     const m = s.metrics || {};
-    show("source", `${s.source.name} — ${s.source.connected ? "connected" : "not connected"}`);
+    const rower = s.source.name.replace(" (chosen automatically)", "");  // how it was chosen is under Rower
+    show("source", s.source.connected ? `${rower} connected` : /^looking/.test(rower) ? "Looking for a rower" : `${rower} not connected`);
     show("now-state", m.state || "–");
     show("now-distance", m.distance_m != null ? `${Math.round(m.distance_m)} m` : "–");
     show("now-elapsed", clock(m.elapsed_s));

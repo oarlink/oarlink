@@ -49,14 +49,22 @@ header .dot { width: .8em; height: .8em; border-radius: 50%; background: var(--f
 header .dot.ok { background: var(--green); } header .dot.warn { background: var(--amber); }
 header .dot.bad { background: var(--red); }
 header #where { flex: 1 1 0; min-width: 6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Full screen, offered in sight until you row (22 Dec 2026: the page is made for it, the menu hid it);
+   a phone has it in the menu only, its header has no room */
+@media (max-width: 700px) { #fullHint { display: none; } }
 /* Discard sits at the far end, apart from Done, so a tap meant for one can't land on the other */
 #menu { position: fixed; z-index: 20; right: max(10px, env(safe-area-inset-right)); top: 3.4em;
-        display: flex; flex-direction: column; gap: 8px; min-width: 14em; padding: 10px;
+        display: grid; grid-template-columns: repeat(2, minmax(11em, auto)); gap: 8px 12px; align-items: start;
+        max-width: calc(100vw - 20px); max-height: calc(100vh - 4.2em); max-height: calc(100dvh - 4.2em);
+        overflow-y: auto; overscroll-behavior: contain; padding: 10px;  /* never past the screen: it scrolls */
         background: var(--bg); border: 1px solid var(--faint); border-radius: 14px;
         box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6); }
 #menu[hidden] { display: none; }
-#menu > * { text-align: left; }
-#menu #discardBtn { margin-top: 10px; border-color: var(--red); color: var(--red); }
+#menu .mgroup { display: flex; flex-direction: column; gap: 8px; }
+#menu .mgroup > * { text-align: left; }
+#menu a.btn { display: flex; align-items: center; text-decoration: none; }
+@media (max-width: 480px) { #menu { grid-template-columns: minmax(14em, 1fr); } }
+#menu #discardBtn { grid-column: 1 / -1; margin-top: 10px; border-color: var(--red); color: var(--red); }
 header #awake { color: var(--dim); white-space: nowrap; }
 
 /* minmax(0, ...) and min(..., 100%): columns and grids may shrink to a phone's width (after SmartRowBridge e5cf63b) */
@@ -260,6 +268,7 @@ button.primary { background: #2e7d32; border-color: #2e7d32; color: #fff; font-w
   border-left: 8px solid var(--dim); border-radius: 10px; }
 .banner #rState { font-weight: 700; font-size: clamp(20px, 4.4vmin, 40px); letter-spacing: .03em; }
 .banner .sub { color: var(--dim); font-size: clamp(14px, 2.4vmin, 22px); }
+.banner #rLast { margin-left: auto; align-self: center; flex: none; font-size: var(--label); }
 .tsub { text-align: center; color: var(--dim); font-size: clamp(13px, 2.2vmin, 20px); min-height: 1.2em; font-variant-numeric: tabular-nums; }
 #rowing.coached .grid4 .tile { flex-direction: column; }
 #rowing.coached .grid4 .tile .label { order: 2; }

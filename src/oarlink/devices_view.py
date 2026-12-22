@@ -63,16 +63,26 @@ def _tile(
     }
 
 
+def plain_name(name: str) -> str:
+    """The rower's name for a page: without "(chosen automatically)"; empty while none is found yet."""
+    name = name.removesuffix(" (chosen automatically)")
+    return "" if name == "looking for a rower" else name
+
+
 def rower_tile(status: dict[str, Any], s: Settings, radio_label: str | None) -> dict[str, Any]:
     source = status.get("source") or {}
     m = status.get("metrics") or {}
     connected = bool(source.get("connected"))
     kind = s.source.kind
-    name = (source.get("name") if connected else None) or KIND_NAMES.get(kind, kind.capitalize())
-    curve = bool(m.get("force_curve_n")) or kind in CURVE_KINDS
+    found = plain_name(str(source.get("name") or "")) if connected else ""
+    name = found or KIND_NAMES.get(kind, kind.capitalize())
+    # chosen automatically: the rower found says it, not the setting
+    curve = bool(m.get("force_curve_n")) or kind in CURVE_KINDS or found.lower() in CURVE_KINDS
     facts = [
         radio_label,
-        "Force curve: yes, the coach can work" if curve else "No force curve: the coach stays quiet",
+        ("Force curve: yes, the coach can work" if curve else "No force curve: the coach stays quiet")
+        if connected or curve
+        else None,
         f"{round(m['stroke_rate_spm'])} strokes/min" if connected and m.get("stroke_rate_spm") else None,
     ]
     if connected:

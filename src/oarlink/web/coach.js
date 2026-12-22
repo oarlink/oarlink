@@ -39,6 +39,7 @@ const RATING = { good: C.green, ok: C.amber, short: C.red };
 const $ = (id) => document.getElementById(id);
 let state = null, stateAt = 0, recallUntil = 0, closedIndex = null, failures = 0;
 let reviewing = false, sessionList = [], openSession = null, seenSession = null;
+let afterDone = null;  // the session whose summary Done opened by itself
 try { seenSession = localStorage.getItem("seenSession"); } catch (e) { /* storage off: fine */ }
 
 function finishColour(pct) {
@@ -312,7 +313,9 @@ function trioGeometry(balance) {  // in % of the width
 function withSession(st) {
   const m = (st && st.metrics) || {}, s = st && st.session;
   if (!s) return m;
-  return s.session ? { ...m, elapsed_s: s.elapsed_s ?? 0, distance_m: s.distance_m ?? 0 } : { ...m, elapsed_s: 0, distance_m: 0 };
+  // the strokes too: the rower keeps counting after Done ("109 strokes" beside 0:00, 22 Dec 2026)
+  return s.session ? { ...m, elapsed_s: s.elapsed_s ?? 0, distance_m: s.distance_m ?? 0, stroke_count: s.strokes ?? m.stroke_count }
+    : { ...m, elapsed_s: 0, distance_m: 0, stroke_count: 0 };
 }
 
 // The curve's heading, the same on every view and display: the session time first, then what the curve is.
@@ -385,14 +388,19 @@ function renderRowing(st) {
   const effort = coach && coach.live;
   const wkr = coach && coach.workout && coach.workout.state === "running" ? coach.workout : null;
   const recovery = coach && !effort && coach.intensity === "Recovery";
-  const curve = coach && ((effort && (effort.stroke_curve || effort.curve)) || (coach.stroke_curve && coach.stroke_curve.length ? coach.stroke_curve : null));
+  // No row going on (before the first stroke, or after Done): ready, not "warming up"
+  const ready = !rowing && !!st.session && !st.session.session;
+  const curve = !ready && coach && ((effort && (effort.stroke_curve || effort.curve)) || (coach.stroke_curve && coach.stroke_curve.length ? coach.stroke_curve : null));
 
   // The banner: what you are rowing now (a workout's step has its own bar above instead).
   const banner = $("rBanner");
-  banner.hidden = !coach || !!wkr;
-  if (coach && !wkr) {
+  banner.hidden = (!coach && !ready) || !!wkr;
+  $("rLast").hidden = !ready || !freshSession();
+  if ((coach || ready) && !wkr) {
     let text, sub = "", colour;
-    if (effort) {
+    if (ready) {
+      text = "READY"; colour = C.green; sub = "row to start";
+    } else if (effort) {
       const name = effortName(effort);
       text = `INTERVAL ${effort.index}${name ? ` · ${name.toUpperCase()}` : ""}`;
       colour = ZONE_COLOURS[name] || C.amber;
@@ -454,7 +462,9 @@ function renderRowing(st) {
   // The curve and the cue: the effort's, or Easy's (with its rhythm and technique), or Recovery's.
   $("rowing").classList.toggle("coached", !!coach);
   $("rCurveTile").hidden = !coach;
-  $("rCue").hidden = !coach || !cuesOn;
+  // Under the curve only a cue or a note, not the banner's words again ("warming up", "RECOVERY")
+  const repeats = ready || (coach && !effort && (recovery || (!CUES[coach.cue] && (!coach.waiting || coach.waiting === "warming up"))));
+  $("rCue").hidden = !coach || !cuesOn || !!repeats;
   const rhythm = curve && !effort && !recovery && rowing ? coach.rhythm : null;
   $("rRhythm").hidden = !rhythm;
   if (rhythm) drawRhythm($("rRhythm"), rhythm);
@@ -496,12 +506,13 @@ function renderRowing(st) {
     if (cueColour) say(text);
   }
 
-  let footer = `${m.stroke_count ?? 0} strokes`;
+  const n = m.stroke_count ?? 0;
+  let footer = ready ? "" : `${n} stroke${n === 1 ? "" : "s"}`;
   if (m.heart_rate_bpm && !hrz) footer += ` · ♥ ${m.heart_rate_bpm}`;  // else the heart-rate bar shows it
   if (m.temperature_c !== null && m.temperature_c !== undefined) footer += ` · ${m.temperature_c.toFixed(1)} °C`;
-  if (!rowing) footer += " · paused";
-  if (coach && !effort) footer += coach.mode === "warmup" ? "" : ` · Easy ${coach.steady_power_w} W`;
-  $("rFooter").textContent = footer;
+  if (!rowing && !ready) footer += " · paused";
+  if (coach && !effort && !ready) footer += coach.mode === "warmup" ? "" : ` · Easy ${coach.steady_power_w} W`;
+  $("rFooter").textContent = footer.replace(/^ · /, "");
   $("rFooter").className = rowing ? "footer" : "footer idle";
 }
 
@@ -813,6 +824,9 @@ function render() {
   const st = state, now = Date.now() / 1000;
   $("close").hidden = true;
   $("wk").hidden = true;
+  // The summary that Done opened makes way once you row again: 3 strokes, not the handle put back
+  const again = afterDone && st && st.rowing && st.session;
+  if (again && again.session && again.session !== afterDone && again.strokes >= 3) closeSessionView();
   if (reviewing) return;  // a saved session is open: leave it until "Live"
   if (!st) return;
   if (st.stage === null || st.age_s === null || st.age_s > STALE_S) {
@@ -875,6 +889,7 @@ async function poll() {
     const same = state && next.time === state.time;  // Oarlink hasn't changed it since the last look
     state = next;
     sessionButtons(state);
+    showFullButton();
     showAlerts(state.problems, state.batteries, state.rowing);
     stateAt = performance.now() / 1000 - (state.age_s || 0);  // when Oarlink made it, on this device's clock
     failures = 0;
@@ -906,6 +921,13 @@ function fmtWhen(epoch) {
 const fmtKm = (m) => m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${m} m`;
 const ratingColour = shapeColour;
 
+// The newest session, if it just ended and its summary was not opened yet
+function freshSession() {
+  const newest = sessionList[0];
+  return newest && newest.complete && newest.id !== seenSession &&
+    Date.now() / 1000 - (newest.started_at + newest.rowing_s) < 3 * 3600 ? newest : null;
+}
+
 async function loadSessions() {
   try {
     const r = await fetch("/sessions.json", { cache: "no-store" });
@@ -914,10 +936,7 @@ async function loadSessions() {
   } catch (e) { return; }
   const btn = $("sessBtn");
   btn.hidden = sessionList.length === 0;
-  const newest = sessionList[0];
-  // A session that just ended: point at its summary until it has been opened.
-  const fresh = newest && newest.complete && newest.id !== seenSession &&
-                Date.now() / 1000 - (newest.started_at + newest.rowing_s) < 3 * 3600;
+  const fresh = freshSession();  // point at its summary until it has been opened
   btn.textContent = fresh ? "Summary ready" : "Sessions";
   btn.classList.toggle("accent", !!fresh);
   $("sessPick").innerHTML = sessionList.map((x) =>
@@ -947,6 +966,7 @@ async function openSessionView(id) {
 }
 
 function closeSessionView() {
+  afterDone = null;
   reviewing = false;
   $("layout").classList.remove("reviewing");
   render();
@@ -1174,6 +1194,7 @@ function renderSession(s) {
 $("sessBtn").addEventListener("click", () => openSessionView());
 $("progBtn").addEventListener("click", () => openProgressView());
 $("back").addEventListener("click", closeSessionView);
+$("rLast").addEventListener("click", () => openSessionView());
 $("sessPick").addEventListener("change", (e) => openSessionView(e.target.value));
 loadSessions();
 setInterval(loadSessions, 30000);
@@ -2708,7 +2729,10 @@ setInterval(drawPip, 500);
 const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement;
 const fsEnabled = document.fullscreenEnabled || document.webkitFullscreenEnabled;
 const standalone = window.matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
-function showFullButton() { $("full").textContent = fsElement() ? "Exit full screen" : "Full screen"; }
+function showFullButton() {
+  $("full").textContent = fsElement() ? "Exit full screen" : "Full screen";
+  $("fullHint").hidden = !fsEnabled || standalone || !!fsElement() || !!(state && state.rowing) || reviewing;
+}
 async function toggleFull() {
   try {
     if (fsElement()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
@@ -2721,6 +2745,8 @@ async function toggleFull() {
 if (fsEnabled && !standalone) {
   $("full").hidden = false;
   $("full").addEventListener("click", toggleFull);
+  $("fullHint").addEventListener("click", toggleFull);
+  showFullButton();
   document.addEventListener("fullscreenchange", showFullButton);
   document.addEventListener("webkitfullscreenchange", showFullButton);
 }
@@ -2887,8 +2913,13 @@ async function sessionAction(action, on = true, retried = false) {
       (answer.uploaded && answer.uploaded.length ? `; already uploaded to ${answer.uploaded.join(" and ")}: delete it there` : "")
       : "No session to discard");
     else if (answer.session && answer.saved === false) note(`Not saved: ${answer.error || "the Pi could not write it"}. Oarlink keeps trying`, true);
-    else note(answer.session ? "Session saved; uploads go now" : "Too short to keep");
-    loadSessions();
+    else note(answer.session ? "Session saved" : "Too short to keep");
+    await loadSessions();
+    // Done: your row's summary at once, not an empty screen (22 Dec 2026)
+    if (action === "finish" && answer.session && answer.saved !== false && !reviewing) {
+      await openSessionView(answer.session);
+      if (reviewing) afterDone = answer.session;
+    }
   } catch (e) { note("Can't reach the Pi", true); }
 }
 

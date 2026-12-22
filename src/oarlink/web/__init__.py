@@ -46,6 +46,7 @@ from typing import Any
 from aiohttp import web
 
 from .. import settings as settings_mod
+from ..devices_view import plain_name
 from ..metrics import SessionState
 
 log = logging.getLogger(__name__)
@@ -179,7 +180,7 @@ def page_status(
     now = time.time() if now is None else now
     source = status.get("source") or {}
     m = status.get("metrics") or {}
-    name = str(source.get("name") or "")
+    name = plain_name(str(source.get("name") or ""))
     hr = m.get("heart_rate_bpm") or 0
     coach_state = coach() if coach is not None else None
 

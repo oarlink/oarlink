@@ -54,10 +54,10 @@ Stop other bridges first (PiRowFlo, SmartRowBridge): Oarlink takes the Bluetooth
 
 ## Rowing with Oarlink
 
-1. **Open the live page** on the tablet on your rower. The status at the top left opens **Devices**: what Oarlink is connected to, the signal, the batteries, and what it offers your apps.
+1. **Open the live page** on the tablet on your rower, and tap **Full screen**: the page is made to be read from the seat, without the browser's bars. The status at the top left opens **Devices**: what Oarlink is connected to, the signal, the batteries, and what it offers your apps.
 2. **Connect your apps**: pick **Oarlink** in a rowing app, **PM5** in a Concept2 app, the rower in your Garmin's sensor list. [Which device in which app](https://github.com/oarlink/oarlink/blob/main/docs/apps.md)
 3. **Row.** The live page shows watts, stroke rate, pace and time, the power zones, your force curve over your usual Easy stroke, and the coach's cue. The coach can also say its cues out loud.
-4. **Stop.** The session is saved, uploaded to the services you linked, and summed up: your efforts, what the coach saw, and if you want, Claude's report with a next workout you can put ready for your next row.
+4. **Stop**, and tap **Done** (or wait two minutes). The session is saved, uploaded to the services you linked, and summed up: your efforts, what the coach saw, and if you want, Claude's report with a next workout you can put ready for your next row.
 
 ## The coach
 

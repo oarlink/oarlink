@@ -6,6 +6,7 @@ The coach is on by default and works from the force curve: a SmartRow pulley, a 
 
 ## While you row
 
+- **Full screen.** The live page is made for the whole screen, without the browser's bars: tap **Full screen** at the top before you row (on a phone: in the Menu). Tap **Exit full screen** in the Menu to leave. The button is not there where the browser has no full screen, such as on an iPhone.
 - **Your Easy stroke.** In the warm-up the curve area shows your Easy shape from your last row; then the coach learns today's, and each stroke is drawn over it.
 - **Efforts.** The coach finds your harder efforts by itself, compares each with your Easy stroke, and cues you during it: stronger finish, earlier push, longer strokes, better transition. Between efforts it cues your Easy rowing.
 - **Rhythm.** The drive against the recovery, with an aim that moves with your stroke rate: about 1:2.2 at 20 strokes a minute, 1:1.5 at 30.
@@ -18,6 +19,8 @@ The coach is on by default and works from the force curve: a SmartRow pulley, a 
 The coach times each part of the stroke (legs, body, arms, the recovery) and grades five technique measures per stroke against targets for your stroke rate, at a level you choose: rhythm, legs rhythm, legs stopped, style and legs speed.
 
 ## After the row
+
+Tap **Done** and the summary of your row opens; it makes way for the live page when you row again. Without Done the session ends two minutes after your last stroke, and **Your last row** on the live page opens its summary.
 
 The session's summary lists your efforts, each with its power, rate, heart rate and how its stroke held its shape, and findings on the whole row: rhythm, heart-rate drift at the same Easy power, W′ balance, ladders. A few figures after Valery Kleshnev, *The Biomechanics of Rowing* (2nd edition, 2020), each given beside his values from rowing on the water:
 

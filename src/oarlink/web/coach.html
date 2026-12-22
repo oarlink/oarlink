@@ -30,6 +30,7 @@ and apart from Done. -->
   </a>
   <span id="note" hidden></span>
   <button id="close" hidden>Close</button>
+  <button id="fullHint" hidden title="More room for the numbers: hides the browser's bars">&#x26F6; Full screen</button>
   <button id="drillBtn" hidden title="Mark this session as drills: saved and uploaded, without the coach's analysis">Drills: off</button>
   <button id="doneBtn" hidden title="Finish this session now: saved and uploaded at once">Done</button>
   <button id="alertsBtn" hidden aria-haspopup="true" aria-expanded="false" aria-controls="alerts" title="What needs your attention">Alerts <b id="alertsN"></b></button>
@@ -38,9 +39,16 @@ and apart from Done. -->
 <p id="problems" role="alert" hidden></p>
 <div id="alerts" role="dialog" aria-label="Alerts" hidden></div>
 <nav id="menu" hidden>
+  <!-- Two groups (22 Dec 2026: one long list ran off a tablet's screen, Devices and Settings with it):
+       where to go, and what this device does; side by side where there is room -->
+  <div class="mgroup" role="group" aria-label="Go to">
   <button id="sessBtn" hidden title="Saved summaries of your sessions">Sessions</button>
   <button id="progBtn">Progress</button>
   <button id="classesBtn" hidden title="Peloton's row classes, ranked by their class plans">Classes</button>
+  <a class="btn" id="devicesBtn" href="/devices">Devices</a>
+  <a class="btn" id="settingsBtn" href="/settings">Settings</a>
+  </div>
+  <div class="mgroup" role="group" aria-label="On this device">
   <button id="handleBtn" hidden title="Use a phone on the handle as a sensor: scan the code with it">Phone on handle</button>
   <button id="full" hidden title="Hide the browser's address bar (swipe from the top edge, or tap again, to leave)">Full screen</button>
   <button id="float" hidden title="Keep the coach in a floating window over other apps">Float</button>
@@ -49,8 +57,7 @@ and apart from Done. -->
   <button id="voiceBtn" title="The coach says its cues out loud (on this device)">Voice: off</button>
   <button id="beepBtn" title="Beeps at 3, 2, 1 and at the change of step of a planned workout (on this device)">Beeps: on</button>
   <button id="themeBtn" title="Dark, light, or as the device is set (on this device)">Theme: dark</button>
-  <a class="btn" id="devicesBtn" href="/devices">Devices</a>
-  <a class="btn" id="settingsBtn" href="/settings">Settings</a>
+  </div>
   <button id="discardBtn" class="danger" hidden title="Discard this session: not uploaded; its files go to the discarded folder on the Pi">Discard this session</button>
 </nav>
 
@@ -90,7 +97,8 @@ and apart from Done. -->
     you row Easy, an effort or a workout's step; the banner above says which, and the time tile counts
     what matters then (the session, the effort, or what is left of the step). -->
     <section id="rowing">
-      <div class="banner" id="rBanner" hidden><span id="rState"></span><span class="sub" id="rStateSub"></span></div>
+      <div class="banner" id="rBanner" hidden><span id="rState"></span><span class="sub" id="rStateSub"></span>
+        <button id="rLast" hidden>Your last row</button></div>
       <div class="grid4">
         <div class="tile"><div class="label">WATTS</div><div class="value" id="rWatts">–</div><div class="tsub" id="rWattsSub"></div></div>
         <div class="tile"><div class="label" id="rSpmLabel">STROKES / MIN</div><div class="value" id="rSpm">–</div><div class="tsub" id="rSpmSub"></div></div>

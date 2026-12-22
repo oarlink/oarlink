@@ -142,3 +142,30 @@ def test_the_signal_at_connection_shows_per_device():
     assert "Signal -62 dBm, good" in tiles[0]["facts"] and tiles[0]["signal_dbm"] == -62
     assert not any("dBm" in f for f in tiles[1]["facts"])
     assert "Signal -88 dBm, weak" in tiles[2]["facts"]
+
+
+def test_the_rowers_name_without_how_it_was_chosen():
+    """22 Dec 2026: on the rower "(chosen automatically)" says nothing and fills the header."""
+    from oarlink.devices_view import plain_name
+    from oarlink.web import page_status
+
+    assert (
+        plain_name("SmartRow (chosen automatically)") == "SmartRow"
+        and plain_name("looking for a rower") == ""
+    )
+    page = page_status({"source": {"name": "smartrow (chosen automatically)", "connected": True}}, None)
+    assert page["pulley"] == "SmartRow"
+    assert (
+        page_status({"source": {"name": "looking for a rower", "connected": False}}, None)["pulley"] is None
+    )
+
+
+def test_a_smartrow_found_by_itself_has_a_force_curve():
+    """The Devices page said "No force curve" for it between strokes: it went by the setting, auto."""
+    st = status(
+        source={"name": "SmartRow (chosen automatically)", "connected": True}, metrics={"force_curve_n": []}
+    )
+    tile = devices_view.rower_tile(st, Settings(), None)
+    assert tile["name"] == "SmartRow" and any("the coach can work" in f for f in tile["facts"])
+    st = status(source={"name": "looking for a rower", "connected": False}, metrics={"force_curve_n": []})
+    assert not any("orce curve" in f for f in devices_view.rower_tile(st, Settings(), None)["facts"])
