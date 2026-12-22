@@ -142,7 +142,9 @@
   fromHash();
   window.addEventListener("hashchange", () => { fromHash(); apply(); });
   const scrollToPart = () => {
-    if (scrollTo && $(scrollTo)) { $(scrollTo).scrollIntoView({ block: "start" }); scrollTo = null; }
+    // getElementById in full: CodeQL takes $(...) with something from the address for jQuery's
+    const part = scrollTo && document.getElementById(scrollTo);
+    if (part) { part.scrollIntoView({ block: "start" }); scrollTo = null; }
   };
   back.addEventListener("click", () => {
     listOpen = true;
