@@ -42,6 +42,12 @@ FORCE_SAMPLES = 24
 
 # Drive flag (V3 only): bit 0x10 of byte 3 (a distance digit whose high nibble
 # decode_packet() drops) is set while the handle is loaded and clears at the finish.
+# Without it (David's pulley sends plain digits) the force curve still says when the drive ended: its
+# first record, 'x', comes as the flag goes off (median 0.00 s, spread 0.04 s, 43 strokes of a V3 capture)
+# and, on 22 Dec 2026, 0.56 s after legs flat on the seat pod with a spread of 0.06 s (213 strokes, two
+# rows, the same in both; the records come every 0.1 s). That it is the finish itself: a motion sensor on
+# the handle (20 Dec 2026, 43 strokes at 22 spm) turned round 0.48 s after legs flat, which is 0.54 s at
+# the 18 spm of those rows.
 FLAG_BYTE = 3
 FLAG_BIT = 0x10
 
@@ -141,6 +147,7 @@ class SmartRowDecoder:
         self._flag_on = False
         self._curve_parts: list[list[int]] = []
         self._pending_curve: list[int] | None = None
+        self._finish_t: float | None = None  # when the 'x' came, from a pulley without the drive flag
 
     def feed(self, packet: bytes, time: float) -> list[Sample | StrokeEvent]:
         if b"KEYLOCK" in packet:
@@ -177,6 +184,7 @@ class SmartRowDecoder:
                             StrokePhase.STROKE_COMPLETE,
                             force_curve_n=tuple(curve),
                             work_j=_atoi(p[6:11]) / 10.0,
+                            finish_t=self._finish_t,
                         )
                     )
         elif kind == "c":
@@ -195,6 +203,7 @@ class SmartRowDecoder:
             self.stopped = p[11:12] == b"!"
         elif kind == "x":
             self._curve_parts = [decode_force(p[6:14])]  # a repeated 'x' starts over
+            self._finish_t = time if flag is None else None
         elif kind in "yz" and len(self._curve_parts) == "xyz".index(kind):
             self._curve_parts.append(decode_force(p[6:14]))
             if kind == "z":

@@ -199,6 +199,7 @@ class SessionManager:
             stroke_complete=event.phase is StrokePhase.STROKE_COMPLETE,
             force_curve_n=event.force_curve_n,
             work_j=event.work_j,
+            finish_t=event.finish_t,
         )
 
     def on_heart_rate(self, bpm: int, time: float, source: str) -> Metrics:
@@ -303,6 +304,7 @@ class SessionManager:
         stroke_complete: bool = False,
         force_curve_n: tuple[int, ...] = (),
         work_j: float | None = None,
+        finish_t: float | None = None,
     ) -> Metrics:
         caps = self.capabilities
         distance = self.counters[Counter.DISTANCE_M].total
@@ -349,4 +351,5 @@ class SessionManager:
             stroke_complete=stroke_complete,
             force_curve_n=force_curve_n,
             work_j=work_j,
+            finish_t=finish_t,
         )

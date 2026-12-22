@@ -68,6 +68,9 @@ class StrokeEvent:
     phase: StrokePhase
     force_curve_n: tuple[int, ...] = ()  # only with STROKE_COMPLETE, when the source measures it
     work_j: float | None = None
+    # With STROKE_COMPLETE: when this stroke's drive ended, from a source that knows that but not
+    # when it began (a SmartRow without the drive flag). For the coach only: apps get no phases.
+    finish_t: float | None = None
 
 
 @dataclass(frozen=True)
@@ -121,6 +124,7 @@ class Metrics:
     stroke_complete: bool = False
     force_curve_n: tuple[int, ...] = ()
     work_j: float | None = None  # the stroke's work, with STROKE_COMPLETE, when the source measures it
+    finish_t: float | None = None  # the end of its drive, with STROKE_COMPLETE (StrokeEvent.finish_t)
 
     @property
     def moving(self) -> bool:

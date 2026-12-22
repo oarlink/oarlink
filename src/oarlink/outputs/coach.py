@@ -183,7 +183,8 @@ class CoachOutput:
                     flag_drive_s=off - on if timed else 0.0,
                     flag_recovery_s=on - self._prev_off if timed and 0 < on - self._prev_off < 10 else 0.0,
                     flag_on_t=on if timed else 0.0,
-                    flag_off_t=off if timed else 0.0,
+                    # without the flag, the end of the drive alone: enough with the seat sensor
+                    flag_off_t=off if timed else m.finish_t or 0.0,
                 )
             )
         except Exception:  # the coach must never hold up the other outputs

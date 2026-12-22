@@ -16,7 +16,7 @@ The coach is on by default and works from the force curve: a SmartRow pulley, a 
 
 ## With a seat sensor
 
-The coach times each part of the stroke (legs, body, arms, the recovery) and grades five technique measures per stroke against targets for your stroke rate, at a level you choose: rhythm, legs rhythm, legs stopped, style and legs speed.
+The coach times each part of the stroke (legs, body, arms, the recovery) and grades five technique measures per stroke against targets for your stroke rate, at a level you choose: rhythm, legs rhythm, legs stopped, style and legs speed. The end of the drive comes from the rower, the rest from the seat. A SmartRow gives it with every stroke, also a pulley that sends no drive flag; then only the moment the handle takes load is left out.
 
 ## After the row
 

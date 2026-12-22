@@ -411,3 +411,8 @@ body.away header #note { margin-left: auto; }
   header { flex-wrap: wrap; } header .site { flex: 1 0 100%; margin: 0; }
 }
 @media (max-width: 600px) and (orientation: portrait) { header .site { margin: 0; } body.away header { min-height: 0; } }
+/* A tablet with the browser's bars in view: rhythm and technique need the height (22 Dec 2026); the zone
+   you are in is named in the WATTS tile already */
+@media (min-width: 900px) and (max-height: 740px) {
+  .znames { display: none; } .bandbar { margin: 4px 6px; } #rowing.coached .grid4 .value { font-size: clamp(28px, 8vmin, 90px); }
+}
