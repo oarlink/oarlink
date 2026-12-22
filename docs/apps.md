@@ -10,8 +10,8 @@ Turn the rower on or start rowing, then look for the device below in your app.
 
 | App or device | Pick | Notes |
 |---|---|---|
-| Zwift, Kinomap, EXR and other rowing apps | **Oarlink** (FTMS rower) | Oarlink takes an app's targets (distance, time, energy, stroke rate, power, heart rate, pace) and shows them on the live page. It never changes your rower's resistance. |
-| ErgData, ErgZone and other Concept2 apps | **PM5 \<serial\>** | Just Row and the workouts these apps set: distance, time, calories, intervals with rests, splits. A strap the app passes on reaches Oarlink too. |
+| ErgData, ErgZone and other apps for a Concept2 | **PM5 \<serial\>** | Just Row and the workouts these apps set: distance, time, calories, intervals with rests, splits. A strap the app passes on reaches Oarlink too. |
+| Zwift, Kinomap, EXR, CityRow and other apps for a Bluetooth rower | **Oarlink** (FTMS rower) | Oarlink takes an app's targets (distance, time, energy, stroke rate, power, heart rate, pace) and shows them on the live page. It never changes your rower's resistance. |
 | A Garmin watch with ANT+ FE-C | the rower, in the watch's sensor list | Needs the ANT+ stick. Heart rate goes over ANT+ as well. |
 | Bike apps, bike computers, watches without rowing (Garmin Venu, Vivoactive, Instinct) | **Oarlink Bike** | Off by default: turn on the bike, Cycling Power and/or Speed and Cadence in Settings. Speed comes from your pace, cadence is your stroke rate. Set the watch's wheel size to the one in Settings (2096 mm by default). |
 | The SmartRow app | the pulley's own name (Oarlink's copy) | With a SmartRow and a dongle. The app keeps working while Oarlink reads the pulley. |

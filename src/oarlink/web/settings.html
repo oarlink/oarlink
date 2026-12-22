@@ -127,8 +127,8 @@ and what to do when the PIN is gone. -->
   <fieldset id="apps" data-section="Apps and watches">
     <legend>Apps and watches</legend>
     <label>Name the apps see <input type="text" id="name" maxlength="20"></label>
-    <label class="switch"><span class="txt">Rowing apps: Zwift, Kinomap, EXR, CityRow<small class="help">Bluetooth FTMS rower</small></span><input type="checkbox" role="switch" id="ftms"></label>
-    <label class="switch"><span class="txt">Concept2 apps: ErgData, ErgZone<small class="help">Bluetooth PM5</small></span><input type="checkbox" role="switch" id="pm5"></label>
+    <label class="switch"><span class="txt">ErgData, ErgZone<small class="help">And other apps for a Concept2: they see Oarlink as a PM5</small></span><input type="checkbox" role="switch" id="pm5"></label>
+    <label class="switch"><span class="txt">Zwift, Kinomap, EXR, CityRow<small class="help">And other apps for a Bluetooth rower (FTMS): they see Oarlink by its name</small></span><input type="checkbox" role="switch" id="ftms"></label>
     <label class="switch"><span class="txt">Your heart rate for apps that take it only from a sensor, such as CityRow<small class="help">Bluetooth heart rate sensor, "<span id="hr-name">Oarlink HR</span>"</small></span><input type="checkbox" role="switch" id="heart_rate_sensor"></label>
     <label class="switch"><span class="txt">Garmin and other watches<small class="help">ANT+, needs the USB stick</small></span><input type="checkbox" role="switch" id="ant"></label>
     <label class="switch"><span class="txt">The SmartRow app beside Oarlink<small class="help">A copy of the pulley</small></span><input type="checkbox" role="switch" id="smartrow_copy"></label>
@@ -142,9 +142,9 @@ and what to do when the PIN is gone. -->
         <small class="help">Set your watch to the same size.</small></label>
     <label>Without a Bluetooth dongle, offer only
       <select id="one-radio-profile">
-        <option value="ftms">FTMS</option>
-        <option value="pm5">PM5</option>
-        <option value="bike">The bike</option>
+        <option value="pm5">ErgData, ErgZone (Concept2)</option>
+        <option value="ftms">Zwift, Kinomap, EXR, CityRow</option>
+        <option value="bike">Bike apps and watches</option>
       </select>
     </label>
   </fieldset>

@@ -20,7 +20,7 @@ A Raspberry Pi beside your rower that reads it, coaches you, and passes everythi
 
 Most rowing machines talk to one app at a time, and each app wants its own connection. Oarlink sits in between: it reads your rower, your heart-rate strap and any sensors once, and offers them to everything you use at the same time. Zwift on the tablet, your Garmin on your wrist, ErgData on your phone, and your sessions saved and uploaded to intervals.icu and Strava when you stop.
 
-- **One rower, many apps.** Your rower shows up as a Bluetooth rower (Zwift, Kinomap, EXR), as a Concept2 PM5 (ErgData, ErgZone), over ANT+ for Garmin watches, and as a bike for bike apps and watches that don't know rowing.
+- **One rower, many apps.** Your rower shows up as a Concept2 PM5 (ErgData, ErgZone), as a Bluetooth rower (Zwift, Kinomap, EXR), over ANT+ for Garmin watches, and as a bike for bike apps and watches that don't know rowing.
 - **A coach that watches your stroke.** It finds your harder efforts by itself, cues you during them, and sums up each session. With a seat sensor it also times each part of the stroke.
 - **Every session kept.** Saved on the Pi as FIT and TCX, uploaded to intervals.icu and Strava, with progress over weeks on the web page.
 - **Set up in the browser.** Open the Pi's page on your tablet: a short setup, then a live screen to row with. No app to install.
@@ -31,7 +31,7 @@ Most rowing machines talk to one app at a time, and each app wants its own conne
 | | |
 |---|---|
 | **Rowers** | WaterRower S4 monitor (USB) and ComModule · SmartRow pulley · Concept2 PM5 (Bluetooth) and PM3, PM4 or PM5 (USB) · any Bluetooth FTMS rower · Domyos, Echelon, Sportstech, Sports Plus, Merach, FitShow, Pafers, iConsole, ProForm, NordicTrack, Kettler · a rower without electronics, with a sensor at its flywheel. [Details](https://github.com/oarlink/oarlink/blob/main/docs/rowers.md) |
-| **Apps and watches** | Zwift, Kinomap, EXR and other Bluetooth rowing apps · ErgData, ErgZone · Garmin over ANT+ · bike apps and watches (FTMS bike, Cycling Power, Speed and Cadence) · the SmartRow and Quiske apps beside Oarlink · Home Assistant over MQTT. [Details](https://github.com/oarlink/oarlink/blob/main/docs/apps.md) |
+| **Apps and watches** | ErgData, ErgZone and other apps for a Concept2 · Zwift, Kinomap, EXR and other apps for a Bluetooth rower · Garmin over ANT+ · bike apps and watches (FTMS bike, Cycling Power, Speed and Cadence) · the SmartRow and Quiske apps beside Oarlink · Home Assistant over MQTT. [Details](https://github.com/oarlink/oarlink/blob/main/docs/apps.md) |
 | **Sensors** (optional) | heart rate from an ANT+ or Bluetooth strap, with HRV · room temperature · a seat sensor (lidar or Quiske pod) · a phone on the handle · a WitMotion motion sensor. [Details](https://github.com/oarlink/oarlink/blob/main/docs/sensors.md) |
 | **Services** (optional) | intervals.icu · Strava · Claude's report on each session · Peloton's row classes. [Details](https://github.com/oarlink/oarlink/blob/main/docs/sessions.md) |
 
