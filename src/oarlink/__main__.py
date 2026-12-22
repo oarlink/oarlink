@@ -900,6 +900,7 @@ class Runtime:
                 hub_for("strap"),
                 address=s.witmotion.address or None,
                 exclude=not_the_motion_sensor,
+                on_battery=lambda pct: self.batteries.report("Motion sensor", pct),
             )
             background.append(witmotion.run)
 

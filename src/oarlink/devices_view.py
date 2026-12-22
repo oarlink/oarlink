@@ -21,7 +21,8 @@ HEART_RATE_FROM = {
     "pm5_app": "via ErgData",
     "rower": "the rower",
 }
-OTHER_BATTERIES = ("Seat pod", "Temperature sensor")
+OTHER_BATTERIES = ("Seat pod", "Temperature sensor", "Motion sensor")
+MOTION_SEEN_S = 660.0  # the motion sensor is asked every 5 minutes
 SEEN_S = 300.0  # a battery read this recently: the device is there now
 KIND_NAMES = {
     "auto": "Rower",
@@ -148,6 +149,23 @@ def seat_tile(
     )
 
 
+def motion_tile(s: Settings, batteries: list[dict[str, Any]], now: float) -> dict[str, Any] | None:
+    """The WitMotion sensor, when turned on: its battery is asked every few minutes while connected."""
+    if not s.witmotion.enabled:
+        return None
+    b = _battery(batteries, "Motion sensor")
+    seen = b is not None and now - float(b.get("time") or 0) < MOTION_SEEN_S
+    low = b is not None and b.get("level") in ("low", "critical")
+    return _tile(
+        "Motion",
+        "WitMotion sensor",
+        "Connected" if seen else "Not connected: switch the sensor on",
+        "warn" if low or not seen else "ok",
+        [_battery_fact(b)],
+        ("Change", "/settings#sensors"),
+    )
+
+
 def room_tile(status: dict[str, Any], s: Settings, batteries: list[dict[str, Any]]) -> dict[str, Any] | None:
     if not s.temperature.ant:
         return None
@@ -267,6 +285,7 @@ def build(
         ),
         heart_rate_tile(status, s, batteries),
         seat_tile(s, batteries, radio_of("Seat pod"), float(status.get("time") or 0)),
+        motion_tile(s, batteries, float(status.get("time") or 0)),
         room_tile(status, s, batteries),
     ]
     # the signal each Bluetooth device had when Oarlink last connected to it (open point 13)

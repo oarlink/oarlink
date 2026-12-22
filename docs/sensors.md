@@ -35,11 +35,11 @@ A phone strapped to the handle sends its motion, which Oarlink puts on its own c
 
 ## WitMotion motion sensor
 
-A WitMotion WT9011DCL-BT50 on the handle or on your body (for example clamped under your heart-rate strap). Turn it on under **Settings, Sensors on the rower**. Oarlink connects it on the built-in radio, sets it to 50 Hz and keeps everything it sends with the session, for analysis afterwards. Nothing is shown live from it yet.
+A WitMotion WT9011DCL-BT50 on the handle or on your body (for example clamped under your heart-rate strap). Turn it on under **Settings, Sensors on the rower**. Oarlink connects it on the built-in radio, sets it to 50 Hz and keeps everything it sends with the session, for analysis afterwards. **Devices** shows whether it is connected and its battery; nothing else is shown live from it yet.
 
 ## Batteries
 
-The heart-rate strap, the seat pod and the temperature sensor report their battery. **Devices** lists them, one line per strap even when it is heard over both ANT+ and Bluetooth. A low battery (20 % or less) shows under **Alerts** before and after rowing, and while rowing only a nearly empty one (10 % or less); the session's findings name the low ones. A sensor not heard for two days gives no more warnings, and after a week it leaves the list.
+The heart-rate strap, the seat pod, the temperature sensor and the WitMotion report their battery. **Devices** lists them, one line per strap even when it is heard over both ANT+ and Bluetooth. A low battery (20 % or less) shows under **Alerts** before and after rowing, and while rowing only a nearly empty one (10 % or less); the session's findings name the low ones. A sensor not heard for two days gives no more warnings, and after a week it leaves the list.
 
 ## Raw data
 

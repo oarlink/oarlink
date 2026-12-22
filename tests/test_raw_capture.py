@@ -34,6 +34,19 @@ def test_the_witmotion_is_found_by_name_or_service_and_kept_raw():
     assert raw_capture.WITMOTION.rows[-1][2].startswith("5561")
 
 
+def test_the_witmotions_battery_is_read_from_its_answer():
+    from oarlink.sources.witmotion_ble import battery_pct
+
+    data = bytes.fromhex("556116001c07d203feff0100feffe22b86fff48e")
+
+    def answer(value):
+        return bytes([0x55, 0x71, 0x64, 0x00]) + value.to_bytes(2, "little") + bytes(14)
+
+    assert battery_pct(data) is None
+    assert battery_pct(data + answer(387) + data) == 75  # between the measurements
+    assert [battery_pct(answer(v)) for v in (414, 396, 371, 345, 300, 0)] == [100, 100, 20, 5, 0, None]
+
+
 def test_what_apps_write_to_the_pulley_is_kept(tmp_path):
     """Open point 8: each write of an app on the pulley's copy, with its handle, beside the session."""
     from oarlink import raw_capture

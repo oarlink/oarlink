@@ -106,6 +106,19 @@ def test_the_seat_and_room_show_only_when_used():
     assert tiles[3]["name"] == "15.6 °C"
 
 
+def test_the_motion_sensor_shows_its_battery_and_not_as_a_strap():
+    from oarlink import devices_view
+
+    s = Settings()
+    assert devices_view.motion_tile(s, [], 1000.0) is None
+    s.witmotion.enabled = True
+    assert "Not connected" in str(devices_view.motion_tile(s, [], 1000.0))
+    b = {"name": "Motion sensor", "percent": 75, "status": None, "time": 900.0, "level": "ok"}
+    tile = devices_view.motion_tile(s, [b], 1000.0)
+    assert "Connected" in str(tile) and "Battery 75 %" in str(tile)
+    assert "Battery" not in str(devices_view.heart_rate_tile({}, s, [b]))
+
+
 def test_only_the_apps_count_as_no_place():
     rows = [
         {

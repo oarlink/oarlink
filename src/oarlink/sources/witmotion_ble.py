@@ -34,7 +34,33 @@ NOTIFY = "0000ffe4-0000-1000-8000-00805f9a34fb"
 WRITE = "0000ffe9-0000-1000-8000-00805f9a34fb"
 UNLOCK = bytes([0xFF, 0xAA, 0x69, 0x88, 0xB5])
 RATE_50HZ = bytes([0xFF, 0xAA, 0x03, 0x08, 0x00])
+READ_BATTERY = bytes([0xFF, 0xAA, 0x27, 0x64, 0x00])  # answered with 55 71 64 00 and the value
+BATTERY_ANSWER = bytes([0x55, 0x71, 0x64, 0x00])
+BATTERY_EVERY_S = 300.0
+# Hundredths of a volt -> %, from WitMotion's protocol page. 18 and 19 Dec 2026: 414 just charged
+BATTERY_PCT = (
+    (396, 100),
+    (393, 90),
+    (387, 75),
+    (382, 60),
+    (379, 50),
+    (377, 40),
+    (373, 30),
+    (370, 20),
+    (368, 15),
+    (350, 10),
+    (340, 5),
+)
 COMMAND_GAP_S = 0.1  # WitMotion's Android SDK waits about this long between two commands
+
+
+def battery_pct(data: bytes) -> int | None:
+    """The battery (%) when a notification holds the answer to READ_BATTERY, else None."""
+    for i in range(0, len(data) - 5, 20):  # packets of 20 bytes, often several in one notification
+        if data[i : i + 4] == BATTERY_ANSWER:
+            value = int.from_bytes(data[i + 4 : i + 6], "little")
+            return next((pct for above, pct in BATTERY_PCT if value >= above), 0) if value else None
+    return None
 
 
 def is_witmotion(device: BLEDevice, adv: AdvertisementData) -> bool:
@@ -49,9 +75,12 @@ class WitMotion:
         hub: ScanHub,
         address: str | None = None,
         exclude: Callable[[], set[str]] = set,
+        on_battery: Callable[[int], None] | None = None,
     ) -> None:
         self.link = BleLink("motion sensor", adapter, hub, is_witmotion, address, exclude)
         self.packets = 0
+        self.on_battery = on_battery
+        self._asking: asyncio.Task[None] | None = None
 
     @property
     def connected(self) -> bool:
@@ -60,6 +89,17 @@ class WitMotion:
     def on_data(self, data: bytes) -> None:
         self.packets += 1
         raw_capture.WITMOTION.add(data)
+        if self.on_battery is not None and (pct := battery_pct(data)) is not None:
+            self.on_battery(pct)
+
+    async def _ask_battery(self, client: BleakClient) -> None:
+        while client.is_connected:
+            try:
+                await client.write_gatt_char(WRITE, READ_BATTERY, response=True)
+            except Exception as exc:  # the link going down: its own watch reports that
+                log.debug("Motion sensor: battery not asked (%s)", exc)
+                return
+            await asyncio.sleep(BATTERY_EVERY_S)
 
     async def run(self) -> None:
         async def start(client: BleakClient) -> None:
@@ -67,6 +107,13 @@ class WitMotion:
             for command in (UNLOCK, RATE_50HZ):
                 await client.write_gatt_char(WRITE, command, response=True)
                 await asyncio.sleep(COMMAND_GAP_S)
+            if self._asking is not None:
+                self._asking.cancel()
+            self._asking = asyncio.create_task(self._ask_battery(client))
             log.info("Motion sensor %s: 50 Hz, kept beside each session", self.link.device_name)
 
-        await self.link.run(start)
+        try:
+            await self.link.run(start)
+        finally:
+            if self._asking is not None:
+                self._asking.cancel()
