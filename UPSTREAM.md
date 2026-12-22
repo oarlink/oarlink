@@ -27,7 +27,12 @@ What to look for in new commits:
   requests there (#268, #269, #270) were taken in;
 - qdomyos-zwift's rower drivers, which Oarlink ported (`src/devices/*rower*/`,
   `src/devices/echelonconnectsport/echelonunlock.*`, `src/devices/kettlerclassicbike/kettlerclassicprotocol.*`),
-  the rower names in `src/devices/bluetooth.cpp`, and their tests in `tst/Devices/`.
+  the rower names in `src/devices/bluetooth.cpp` and `src/devices/deviceregistry.cpp`, and their tests in
+  `tst/Devices/`;
+- the DKN H2O AR TC174 in qdomyos-zwift: an opt-in there (setting `dkn_h2o_ar_tc174`), so not in Oarlink.
+  Check each week whether it became standard: `default_dkn_h2o_ar_tc174` in `src/qzsettings.h` no longer
+  `false`, or the setting gone from `src/devices/bluetooth.cpp`. If so, propose to add it
+  (`src/oarlink/rowers/iconsole.py`).
 
 Libraries Oarlink pins, and what a new release would let it drop:
 
