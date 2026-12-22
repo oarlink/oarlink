@@ -24,9 +24,11 @@ seat's position (seat.py's lidar gives it in cm). PodTrack turns the one into th
   of the next, speed and place are the same at both ends, so the acceleration averages to zero
   over that cycle and its mean is the bias; the starting speed is what brings the seat back.
   Until the next cycle is known, the positions are carried on from the last (PROVISIONAL_S);
-- the rower may also pause at the front (a drill): a movement from one end to the other is
-  worked out with the speed zero at both ends only, and the faster of two such movements is the
-  drive, which tells front from back;
+- a slide forward at an even speed reads the same as a rest, so between two rests at the back there
+  must be a drive (_really_rests). It holds for slides up to about 1.8 s; a slower one still gets lost;
+- the rower may also pause at the front for a second or more (a drill): a movement from one end to
+  the other is worked out with the speed zero at both ends only, and the faster of two such
+  movements is the drive, which tells front from back;
 - the pod's readings come a little later than the lidar's (the Bluetooth connection interval);
   how much is to be measured with both on the seat [Niet geverifieerd].
 
@@ -99,6 +101,10 @@ MARK_WINDOW_S = 1.0  # that slowing comes within this of the drive's start
 MARK_AFTER_S = 0.15  # a mark is taken once this much has come after its window
 MIN_CYCLE_S = 1.2  # strokes come at most 50 a minute
 PROVISIONAL_S = 1.0
+PAUSE_S = 1.0  # still this long without a drive since the last rest: a pause, at the front say. Shorter:
+#                it is the slide forward: at an even speed the pod reads what it reads at rest
+#                (22 Dec 2026: today's rows with the slide 1.6 times as long lost nearly every stroke)
+SHUFFLE_CMS = 8.0  # a shuffle while parked: hardly moved, and no faster than this by the reckoning
 REST_LEARN = 0.2  # how fast the rest level follows the rests
 GAP_FILL_S = 0.5  # missing samples up to this long are filled in by a straight line
 MAX_SEGMENT_S = 8.0  # longer from rest to rest: not a stroke
@@ -205,6 +211,8 @@ class PodTrack:
         # Rowing on without rests: the end of the last cycle worked out (time, cm, cm/s towards
         # the front, the acceleration's mean in g), to carry the positions on from until the next
         self._cycle: tuple[float, float, float, float] | None = None
+        self._drive_seen = False  # a drive's pull since the last rest
+        self._still_from: float | None = None  # looking still since, while not (yet) taken for a rest
         self._cycle_cm = BACK_CM  # the place at that end (_cycle's own place moves on with _provisional)
 
     def feed(self, t: float, x_g: float) -> None:
@@ -225,9 +233,20 @@ class PodTrack:
             else:
                 self.resting = False
             return
+        if self.rest_level is None:
+            self._drive_seen = True  # nothing to compare with yet
+        else:
+            pull = self.rest_level - x_g  # towards the back; which way that is may not be known yet
+            if (abs(pull) if self.forward is None else pull * self.forward) >= DRIVE_G:
+                self._drive_seen = True
+        if quiet and not self._really_rests(t):
+            quiet = False
+        elif not quiet:
+            self._still_from = None
         if quiet:
             self._movement()
             self.resting = True
+            self._drive_seen, self._still_from = False, None
             self.raw = self.raw[-QUIET_N:]
             self._rest_to(t)
             return
@@ -237,6 +256,22 @@ class PodTrack:
             self.raw = self.raw[-QUIET_N:]  # moving on and on: not strokes; wait for a rest
             self._cycle = None
             self._lose("moving too long")
+
+    def _really_rests(self, t: float) -> bool:
+        """Still, or sliding forward at an even speed? Between two rests at the back there is a drive;
+        without one it is a rest only if the seat has hardly moved, or stays still for PAUSE_S."""
+        if self._drive_seen or self._cycle is not None:
+            return True
+        if self._still_from is None:
+            self._still_from = t
+            v = x = 0.0
+            level = self.rest_level or 0.0
+            for (t0, _), (t1, g) in itertools.pairwise(self.raw):
+                v += (g - level) * G_CMS2 * (t1 - t0)
+                x += v * (t1 - t0)
+            if abs(x) < MIN_TRAVEL_CM and abs(v) < SHUFFLE_CMS:
+                return True  # a shuffle while parked
+        return t - self._still_from >= PAUSE_S
 
     def _rest_to(self, t: float) -> None:
         if self.position is None:

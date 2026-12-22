@@ -27,12 +27,15 @@ def _sine(f):
     return (1 - math.cos(math.pi * f)) / 2
 
 
-def stroke_profile(strokes=3, rest=1.0, recovery=1.6, drive=0.9, at_front=False, lead=None, ease=_ease):
+def stroke_profile(
+    strokes=3, rest=1.0, recovery=1.6, drive=0.9, at_front=False, lead=None, ease=_ease, slide=None
+):
     """(time, position cm forward of the back stop) every 0.01 s, and each stroke's catch and
     legs-flat times. The seat rests at the back (or the front), then out and back."""
     pts, events, t = [], [], 0.0
+    slide = slide or ease  # how the recovery goes, when it differs from the drive
 
-    def run(duration, frm, to):
+    def run(duration, frm, to, ease=ease):
         nonlocal t
         n = round(duration / 0.01)
         for k in range(n):
@@ -50,7 +53,7 @@ def stroke_profile(strokes=3, rest=1.0, recovery=1.6, drive=0.9, at_front=False,
         return pts, events
     run(rest if lead is None else lead, 0.0, 0.0)
     for _ in range(strokes):
-        run(recovery, 0.0, TRAVEL)
+        run(recovery, 0.0, TRAVEL, slide)
         events.append((t, t + drive))
         run(drive, TRAVEL, 0.0)
         run(rest, 0.0, 0.0)
@@ -126,8 +129,33 @@ def test_a_long_gap_loses_that_stroke_only():
     assert t.strokes == 3  # the strokes after it start from a rest: they are fine
 
 
+def even_slide(u):
+    """Off gently, then an even speed, then slowing: a calm recovery."""
+    a = 0.2
+    v = 1 / (1 - a)
+    if u < a:
+        return v * u * u / (2 * a)
+    if u > 1 - a:
+        return 1 - v * (1 - u) ** 2 / (2 * a)
+    return v * (u - a / 2)
+
+
+def test_an_even_slide_forward_is_not_a_rest():
+    """At an even speed the pod reads what it reads at rest (22 Dec 2026)."""
+    for recovery in (1.2, 1.5, 1.8):
+        pts, _ = stroke_profile(strokes=8, recovery=recovery, rest=0.8, slide=even_slide)
+        t, out = track(accelerations(pts))
+        assert (t.strokes, t.lost) == (8, 0), recovery
+        assert max(cm for _, cm in out) == pytest.approx(BACK_CM + TRAVEL, abs=4.0)
+        # the slide itself, halfway: where the seat really was
+        at = dict((round(x, 2), cm) for x, cm in out)
+        for when, cm in pts[200:]:
+            if round(when, 2) in at:
+                assert at[round(when, 2)] == pytest.approx(BACK_CM + cm, abs=8.0)
+
+
 def test_resting_at_the_front():
-    pts, _ = stroke_profile(at_front=True)
+    pts, _ = stroke_profile(at_front=True, rest=1.5)
     t, out = track(accelerations(pts))
     assert t.strokes >= 3
     cms = [cm for _, cm in out]
