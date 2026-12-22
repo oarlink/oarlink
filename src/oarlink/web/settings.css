@@ -6,6 +6,9 @@ td { padding: .25rem .4rem; border-bottom: 1px solid #eee; }
 td:first-child { color: #666; width: 45%; }
 .big { font-size: 1.6rem; font-variant-numeric: tabular-nums; }
 label { display: block; margin: .5rem 0; }
+/* room between a name and its field: the focus ring ran through the name (David's iPad, 22 Dec 2026) */
+#settings label:not(.field) > input[type=text], #settings label:not(.field) > input[type=password],
+#settings label:not(.field) > select { margin-top: .5rem; }
 input[type=text], input[type=password], select { width: 100%; padding: .35rem; box-sizing: border-box; }
 button { padding: .45rem .9rem; margin: .3rem .3rem .3rem 0; }
 /* The message banner, always in view (20 Dec 2026: "Restarting…" sat at the very bottom, unseen) */

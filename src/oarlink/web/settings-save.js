@@ -27,6 +27,10 @@
     [() => $("mqtt").checked && !$("mqtt-broker").value.trim(), ["mqtt.enabled"], "Fill in the MQTT broker to turn this on."],
     [() => $("source-kind").value === "kettler" && !$("rower-address").value.trim(), ["source.kind", "source.rower_address"],
       "Fill in the Kettler's Bluetooth address, under Oarlink and the Pi, Advanced."],
+    [() => $("handle-on").checked && $("handle-phyphox-kind").value === "address" && !$("handle-phyphox").value.trim(),
+      ["handle.phyphox"], "Fill in the address phyphox shows."],
+    [() => $("coach-on").checked && $("coach-seat-kind").value === "port" && !$("coach-seat").value.trim(),
+      ["coach.seat_sensor"], "Fill in the lidar's port."],
   ];
 
   const flat = (settings) => {

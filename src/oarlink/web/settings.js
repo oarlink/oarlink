@@ -280,7 +280,9 @@ async function fillForm() {
   $("coach-seat").value = seat.startsWith("/dev/") ? seat : "";
   $("seat-pod-address").value = settings.coach.seat_pod_address || "";
   $("handle-on").checked = settings.handle.enabled;
-  $("handle-phyphox").value = settings.handle.phyphox;
+  const phyphox = settings.handle.phyphox, known = phyphox === "off" || phyphox === "auto";
+  $("handle-phyphox-kind").value = known ? phyphox : "address";
+  $("handle-phyphox").value = known ? "" : phyphox;
   $("coach-technique").value = settings.coach.technique_level || "easy";
   $("claude-on").checked = settings.claude.enabled;
   $("claude-goal").value = settings.claude.goal || "";
@@ -457,7 +459,8 @@ function formSettings() {
     witmotion: { enabled: $("witmotion-on").checked, address: $("witmotion-address").value.trim().toUpperCase() },
     handle: {
       enabled: $("handle-on").checked,
-      phyphox: $("handle-phyphox").value.trim() || "off",
+      phyphox: $("handle-phyphox-kind").value === "address" ? ($("handle-phyphox").value.trim() || "off")
+        : $("handle-phyphox-kind").value,
     },
     coach: {
       enabled: $("coach-on").checked,

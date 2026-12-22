@@ -214,8 +214,17 @@ and what to do when the PIN is gone. -->
     </label>
     <label class="switch"><span class="txt">A WitMotion motion sensor, on the handle or the body<small class="help">Its raw data is kept with each session, for analysis; nothing shows live yet</small></span><input type="checkbox" role="switch" id="witmotion-on"></label>
     <label class="switch"><span class="txt">A phone on the handle may send its motion<small class="help">On the live page: Options, Phone on handle</small></span><input type="checkbox" role="switch" id="handle-on"></label>
-    <label data-show="handle-on">phyphox app on that phone (off; auto: look for it on the network; or its address)
-      <input type="text" id="handle-phyphox" autocomplete="off"></label>
+    <div data-show="handle-on">
+      <label>The phyphox app on that phone
+        <select id="handle-phyphox-kind">
+          <option value="off">Not used: the phone opens Oarlink's own page</option>
+          <option value="auto">Find it on the network</option>
+          <option value="address">At a fixed address</option>
+        </select>
+      </label>
+      <label data-show-value="handle-phyphox-kind=address">Address, as phyphox shows it under Remote access
+        <input type="text" id="handle-phyphox" placeholder="192.168.1.20:8080" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+    </div>
   </fieldset>
 
   <fieldset id="uploads" data-section="Sessions and uploads">

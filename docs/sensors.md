@@ -31,11 +31,11 @@ For the coach's stroke timing and technique (the coach must be on):
 
 ## Phone on the handle
 
-A phone strapped to the handle sends its motion, which Oarlink puts on its own clock and keeps with the session. Turn it on under **Settings, Sensors on the rower**. Then, on the live page, **Options, Phone on handle** shows a QR code: the phone opens a page over https (Oarlink's own certificate, accepted once) and taps Start. The free **phyphox** app works too (set the field under it to `auto`, and turn on remote access in phyphox).
+A phone strapped to the handle sends its motion, which Oarlink puts on its own clock and keeps with the session. Turn it on under **Settings, Sensors on the rower**. Then, on the live page, **Options, Phone on handle** shows a QR code: the phone opens a page over https (Oarlink's own certificate, accepted once) and taps Start. The free **phyphox** app works too (choose **Find it on the network** under it, and turn on remote access in phyphox).
 
 ## WitMotion motion sensor
 
-A WitMotion WT9011DCL-BT50 on the handle or on your body (for example clamped under your heart-rate strap). Turn it on under **Settings, Sensors on the rower**. Oarlink connects it on the built-in radio, sets it to 50 Hz and keeps everything it sends with the session, for analysis afterwards. **Devices** shows whether it is connected and its battery; nothing else is shown live from it yet.
+A WitMotion WT9011DCL-BT50 on the handle or on your body (for example taped to the outside of your heart-rate strap, so the electrodes keep their contact). Turn it on under **Settings, Sensors on the rower**. Oarlink connects it on the built-in radio, sets it to 50 Hz and keeps everything it sends with the session, for analysis afterwards. **Devices** shows whether it is connected and its battery; nothing else is shown live from it yet.
 
 ## Batteries
 

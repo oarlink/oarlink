@@ -263,7 +263,9 @@ class Settings:
         if not 1 <= self.handle.https_port <= 65535 or self.handle.https_port == self.web.port:
             raise ValueError("handle.https_port must be 1-65535 and not the web page's port")
         if not re.fullmatch(r"off|auto|[\w.:/-]{1,80}", self.handle.phyphox):
-            raise ValueError("handle.phyphox must be off, auto or the phone's address")
+            raise ValueError(
+                "handle.phyphox must be the phone's address, such as 192.168.1.20:8080 (or off, or auto)"
+            )
         if not 1 <= self.mqtt.port <= 65535:
             raise ValueError("mqtt.port must be 1-65535")
         topic = self.mqtt.topic
