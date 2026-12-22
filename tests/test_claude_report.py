@@ -253,6 +253,22 @@ def test_claude_gets_the_curves_shape_and_the_background_to_explain_it(tmp_path)
     assert "Quiske" not in system
 
 
+def test_the_averages_are_the_pages_and_the_quarters_go_in_as_a_sentence(tmp_path, monkeypatch):
+    """22 Dec 2026: two reports of one row gave 136 and 137 bpm, and neither knew how the stroke changed."""
+    from oarlink import session_views
+
+    record = save(tmp_path, "2026-12-13T090000", time.time())
+    record["totals"].update(avg_power_w=143, avg_heart_rate=136)
+    record["coach"].update(avg_power_w=144, heart_rate={"avg": 137})
+    shape = [0, 200, 350, 450, 500, 480, 400, 330, 260, 160, 60, 0]
+    rows = [{"t": 3.0 * i, "power_w": 120, "spm": 20, "force_n": shape} for i in range(120)]
+    monkeypatch.setattr(session_views, "strokes", lambda _record: rows)
+    facts = claude_report.session_facts(record)
+    assert facts["totals"]["avg_power_w"] == 144 and facts["totals"]["avg_heart_rate"] == 137
+    assert record["totals"]["avg_heart_rate"] == 136  # the record itself is left as it was
+    assert "kept its force" in facts["coach"]["quarters"]
+
+
 def test_the_plan_and_the_load_go_in_and_a_workout_comes_back(tmp_path):
     """Open point 12 (21 Dec 2026): the goal, sessions a week and the last weeks' load go to Claude;
     the next session comes back as steps that can be put ready."""

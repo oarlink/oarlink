@@ -25,11 +25,27 @@ def test_handle_drag_factor_work_and_variation():
     assert k["hdf"] == pytest.approx(140 / (1.27 / 0.9) ** 3, abs=0.1)
     assert k["work_per_stroke_j"] == 350  # 140 W x 60 / 24
     assert 1.5 < k["rate_var_pct"] < 2.5 and k["force_var_pct"] is not None
-    assert k["force_per_kg"] == pytest.approx(k["peak_force_n"] / 80, abs=0.01)
+    # Kleshnev's 3.5-5 N/kg is the average force over the drive, not the peak
+    assert k["avg_force_n"] < k["peak_force_n"]
+    assert k["force_per_kg"] == pytest.approx(k["avg_force_n"] / 80, abs=0.01)
     # the same work per stroke at 28/min: 350 x 28 / 60 W
     assert k["at_rate"]["28"]["power_w"] == round(350 * 28 / 60)
     lines = kleshnev.findings(k)
     assert any("Handle drag factor" in x for x in lines) and any("N per kg" in x for x in lines)
+
+
+def test_the_drive_timed_with_the_seat_gives_the_handle_drag_factor():
+    log = [(*r[:7], 0.0) for r in easy_log()]  # no rower sends a drive time itself
+    assert kleshnev.session_numbers(log, [])["hdf"] is None
+    k = kleshnev.session_numbers(log, [], drives={r[0]: 0.9 for r in log})
+    assert k["hdf"] == pytest.approx(140 / (1.27 / 0.9) ** 3, abs=0.1)
+
+
+def test_a_pause_does_not_count_as_variation():
+    log = easy_log()
+    even = kleshnev.session_numbers(log, [])["rate_var_pct"]
+    log[60] = row(log[60][0], log[60][1], spm=8)
+    assert kleshnev.session_numbers(log, [])["rate_var_pct"] == pytest.approx(even, abs=0.1)
 
 
 def test_the_legs_share_comes_from_the_seat_travel():

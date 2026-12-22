@@ -249,23 +249,44 @@ def _date(record: dict[str, Any]) -> str:
     return time.strftime("%Y-%m-%d %H:%M", time.localtime(float(record.get("started_at", 0))))
 
 
+def _totals(record: dict[str, Any]) -> dict[str, Any] | None:
+    """The totals with the coach's average power and heart rate, which the page shows: the two are
+    averaged differently and differed by one (22 Dec 2026: 143 W in the report, 144 W on the page)."""
+    totals = record.get("totals")
+    if not isinstance(totals, dict):
+        return totals
+    coach = record.get("coach") or {}
+    own = {
+        "avg_power_w": coach.get("avg_power_w"),
+        "avg_heart_rate": (coach.get("heart_rate") or {}).get("avg"),
+    }
+    return {**totals, **{k: v for k, v in own.items() if v and k in totals}}
+
+
 def session_facts(record: dict[str, Any]) -> dict[str, Any]:
     """The session as Claude sees it: totals and the coach's analysis, with the curve's shape
     (session_views.add_shape) for the Easy stroke and each effort."""
     coach = dict(record.get("coach") or {})
     if coach:
-        from .session_views import add_shape
+        from . import curves
+        from .session_views import add_shape, strokes
 
         coach["intervals"] = [dict(i) for i in coach.get("intervals") or []]
         try:
             add_shape(coach)
         except Exception:  # the shape is extra: never a reason for no report
             log.exception("Claude report: no curve shape")
-    keys = (*COACH_KEYS, "easy_shape")
+        try:
+            quarters = curves.for_page(strokes(record), coach["intervals"])
+            if quarters:  # the sentence of the Sessions page, not the curves
+                coach["quarters"] = quarters["text"]
+        except Exception:
+            log.exception("Claude report: no quarters")
+    keys = (*COACH_KEYS, "easy_shape", "quarters")
     return {
         "date": _date(record),
         "rower": record.get("source"),
-        "totals": record.get("totals"),
+        "totals": _totals(record),
         "coach": _trim({k: coach[k] for k in keys if k in coach}),
     }
 
@@ -277,7 +298,7 @@ def history_facts(record: dict[str, Any]) -> dict[str, Any]:
     tech = (coach.get("technique") or {}).get("measures") or {}
     out = {
         "date": _date(record),
-        "totals": record.get("totals"),
+        "totals": _totals(record),
         "efforts": len(coach.get("intervals") or []),
         "findings": coach.get("findings") or [],
     }

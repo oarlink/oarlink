@@ -1695,9 +1695,12 @@ class IntervalCoach:
         if hr:
             for d, h in zip(intervals, hr.pop("intervals")):
                 d.update(h)
-        from . import kleshnev
+        from . import kleshnev, phases
 
-        k_numbers = kleshnev.session_numbers(self.stroke_log, intervals, self.seat_travel, self.weight_kg)
+        drives = {row[0]: d["drive"] for row, d in phases.rows_durations(self.stroke_log)}
+        k_numbers = kleshnev.session_numbers(
+            self.stroke_log, intervals, self.seat_travel, self.weight_kg, drives
+        )
         return {
             "strokes": n,
             "rowing_s": round((self.last_time or 0) - (self.first_time or 0)),

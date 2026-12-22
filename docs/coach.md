@@ -24,9 +24,9 @@ Tap **Done** and the summary of your row opens; it makes way for the live page w
 
 The session's summary lists your efforts, each with its power, rate, heart rate and how its stroke held its shape, and findings on the whole row: rhythm, heart-rate drift at the same Easy power, W′ balance, ladders. A few figures after Valery Kleshnev, *The Biomechanics of Rowing* (2nd edition, 2020), each given beside his values from rowing on the water:
 
-- the **handle drag factor**: how heavy the handle feels, against his values for boats;
+- the **handle drag factor**, with a seat sensor to time the drive: how heavy the handle feels, against his values for boats;
 - how even your **stroke rate** and **peak force** stay;
-- **peak force per kg** of body weight (set your weight under **Settings, Coach**);
+- the **average force per kg** of body weight (set your weight under **Settings, Coach**);
 - the **legs' share** of the stroke length, with a seat sensor;
 - **work per stroke**, and what the same strokes give at other rates;
 - for a 500 m, 1, 2 or 5 km piece: the **weight-corrected time**, the rate that suits the distance, and for 2 km your 500 m splits beside the winners'.
