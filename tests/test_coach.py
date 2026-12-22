@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 
 from oarlink import coach_history, coach_report, recording
+from oarlink.coach import FINISH_CUE_STROKES, findings
 from oarlink.metrics import Capabilities, Metrics, SessionState
 from oarlink.outputs.coach import CoachOutput
 
@@ -76,11 +77,63 @@ def test_an_effort_through_metrics():
     assert out.status()["mode"] == "steady" and out.status()["intensity"] == "Easy"
     stroke = out.coach.stroke_log[-1]
     assert stroke[8] > 0 and stroke[9] > 0  # the drive flag's on and off times reached the coach
-    r.row(30, 150, skew=0.7)
-    live = out.status()
-    assert live["mode"] == "interval" and live["cue"] == "STRONGER FINISH"
+    cues = []
+    for _ in range(30):
+        r.row(1, 150, skew=0.7)
+        cues.append(out.status()["cue"])
+    assert out.status()["mode"] == "interval" and cues.count("STRONGER FINISH") == FINISH_CUE_STROKES
     r.row(20, 105)
     assert out.status()["intervals"] == 1 and out.status()["last"]["intensity"] == "Moderate"
+
+
+def test_stronger_finish_is_a_short_reminder_once_per_effort():
+    out = CoachOutput(ftp_w=185)
+    r = Rower(out)
+    out.clock = lambda: r.t
+
+    def cues(n, watts, skew=1.0):
+        seen = []
+        for _ in range(n):
+            r.row(1, watts, skew=skew)
+            state = out.coach.state(r.t)
+            seen.append((state.get("live") or state)["cue"])
+        return seen
+
+    r.row(200, 105)
+    first = cues(40, 150, skew=0.7)
+    start = first.index("finish")
+    assert first[start : start + FINISH_CUE_STROKES] == ["finish"] * FINISH_CUE_STROKES
+    later = first[start + FINISH_CUE_STROKES :]
+    assert "finish" not in later and "good" not in later  # still fading: quiet, not LOOKS GOOD
+    assert "good" in cues(20, 150)  # the finish is back
+    assert "finish" not in cues(20, 150, skew=0.7)  # and fades again: not said twice in one effort
+    cues(25, 105)
+    (effort,) = [i.as_dict() for i in out.coach.intervals]
+    assert effort["finish_low_strokes"] > 2 * FINISH_CUE_STROKES
+    assert cues(30, 150, skew=0.7).count("finish") == FINISH_CUE_STROKES  # the next effort: a new reminder
+
+
+def test_easy_rowing_gets_the_short_reminder_too():
+    out = CoachOutput(ftp_w=185)
+    r = Rower(out)
+    out.clock = lambda: r.t
+    r.row(200, 105)
+    seen = []
+    for _ in range(60):
+        r.row(1, 105, skew=0.7)
+        seen.append(out.coach.state(r.t)["cue"])
+    assert seen.count("finish") == FINISH_CUE_STROKES and seen[-1] != "good"
+
+
+def test_the_summary_tells_a_finish_that_dropped_for_a_while():
+    out = CoachOutput(ftp_w=185)
+    r = Rower(out)
+    r.row(200, 105)
+    r.row(30, 150)
+    r.row(20, 105)
+    effort = {**out.coach.intervals[0].as_dict(), "rating": "good", "finish_low_strokes": 14}
+    assert "The finish dropped for a while in I1 (14 of" in " ".join(findings([effort]))
+    assert "dropped for a while" not in " ".join(findings([{**effort, "finish_low_strokes": 2}]))
 
 
 def test_saved_with_the_session_and_read_back_next_time(tmp_path: Path):

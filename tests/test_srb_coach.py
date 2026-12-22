@@ -286,9 +286,11 @@ class CoachTest(unittest.TestCase):
         r.row(3, 155, FADED, length=112)
         self.assertIsNone(r.state()["live"]["cue"])  # too early to judge
         self.assertIsNone(r.state()["live"]["finish_pct"])
-        r.row(8, 155, FADED, length=112)
+        r.row(5, 155, FADED, length=112)
+        self.assertEqual(r.state()["live"]["cue"], "finish")
+        r.row(3, 155, FADED, length=112)
         live = r.state()["live"]
-        self.assertEqual(live["cue"], "finish")
+        self.assertEqual(live["cue"], "quiet")  # Oarlink: a short reminder (coach.FINISH_CUE_STROKES)
         self.assertLess(live["finish_pct"], -12)
         self.assertEqual(live["length_delta_cm"], -3)
         self.assertEqual(live["index"], 1)
@@ -1023,8 +1025,12 @@ class SettingsTest(unittest.TestCase):
         for sensitivity, cue in (("normal", "good"), ("high", "finish")):
             r = Rower(coach.CoachSettings(sensitivity=sensitivity))
             r.row(60, 110)
-            r.row(12, 152, mild)
-            self.assertEqual(r.state()["live"]["cue"], cue, sensitivity)
+            cues = []
+            for _ in range(12):
+                r.row(1, 152, mild)
+                cues.append((r.state().get("live") or {}).get("cue"))
+            self.assertIn(cue, cues, sensitivity)
+            self.assertEqual("finish" in cues, cue == "finish", sensitivity)
 
     def test_session_history_in_state(self):
         r = Rower()

@@ -33,7 +33,8 @@ if (!CanvasRenderingContext2D.prototype.roundRect) {  // Safari before 16.4, old
   };
 }
 const CUES = { finish: ["STRONGER FINISH", C.amber], legs: ["EARLIER PUSH", C.amber],
-               length: ["LONGER STROKES", C.amber], transition: ["BETTER TRANSITION", C.amber], good: ["LOOKS GOOD", C.green] };
+               length: ["LONGER STROKES", C.amber], transition: ["BETTER TRANSITION", C.amber], good: ["LOOKS GOOD", C.green],
+               quiet: ["…", null] };  // STRONGER FINISH had its turn; the finish still fades, so not LOOKS GOOD
 const RATING = { good: C.green, ok: C.amber, short: C.red };
 
 const $ = (id) => document.getElementById(id);
@@ -2750,14 +2751,14 @@ function drawPipView() {
     const [, curveColour] = CUES[live.cue] || ["", C.fg];
     const top = TOP_H + 4, cueY = H - (hr ? HR_H : 8) - CUE_H - 4;
     box(top, cueY - top - 6, C.tile);
-    plotCurve(g, 10, top, W - 20, cueY - top - 6, live.stroke_curve || live.curve, live.steady_curve, curveColour, "both", false, 1, live.stall, forceScale(st));
+    plotCurve(g, 10, top, W - 20, cueY - top - 6, live.stroke_curve || live.curve, live.steady_curve, curveColour || C.fg, "both", false, 1, live.stall, forceScale(st));
     const hasLen = live.balance !== null && live.balance !== undefined && live.length_delta_cm !== null && live.length_delta_cm !== undefined;
     // With a workout the step takes the right of the heading, so no length note (no room for both).
     curveHead(hasLen && !wk ? `length ${signed(live.length_delta_cm, " cm")}` : "", C.dim, top, false);
-    const [label, cueColour] = CUES[live.cue] || ["…", C.tile];
-    box(cueY, CUE_H, cueColour, 10);
+    const [label, cueColour] = CUES[live.cue] || CUES.quiet;
+    box(cueY, CUE_H, cueColour || C.tile, 10);
     const size = Math.min(26, Math.floor((W - 40) / (label.length * 0.62)));
-    text(label, W / 2, cueY + CUE_H / 2, size, live.cue ? C.bg : C.dim, "center");
+    text(label, W / 2, cueY + CUE_H / 2, size, cueColour ? C.bg : C.dim, "center");
   } else if (last && ((coach.show_summary && closedIndex !== last.index) || Date.now() / 1000 < recallUntil)) {
     // As the screen's summary (display/screens.py summary_screen): the effort's average curve over
     // Easy, then SHAPE (or FINISH), LENGTH and PEAK, and a note when something needs one.

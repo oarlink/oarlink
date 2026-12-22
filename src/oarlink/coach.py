@@ -218,6 +218,10 @@ SPLIT_MIN_STROKES = 15  # an effort that steps up (or down) an intensity for thi
 
 CUE_WINDOW = 8  # strokes in the live cue
 CUE_MIN = 6  # strokes into an effort before the first cue
+# STRONGER FINISH is a short reminder: this many strokes, once per effort (and per stretch of Easy
+# rowing). A finish that keeps fading is often strength or tiredness, which no cue mends in the row;
+# the summary tells it (22 Dec 2026; Jaap van Ekris, openrowingmonitor #272).
+FINISH_CUE_STROKES = 5
 DRIVE_END_FRACTION = 0.05  # the drive ends at the last sample above this share of the stroke's peak
 GOOD_FINISH, OK_FINISH = 0.95, 0.88  # summary colours (fixed, so screens agree across settings)
 PEAK_SPREAD_RATIO, PEAK_SPREAD_MIN = (
@@ -771,6 +775,7 @@ class IntervalSummary:
         False  # no Easy rowing before it (a row that starts hard): nothing to judge it against
     )
     reference: str = "local"  # what it was judged against: local (the Easy rowing just before), fresh, steady
+    finish_low_strokes: int = 0  # strokes on which the live coach found the finish fading, cue shown or not
     over: dict | None = None  # over_effort: its last third against its first (None: too short to split)
 
     @property
@@ -877,6 +882,7 @@ class IntervalSummary:
             "length_delta_cm": round(self.length_delta_cm, 1),
             "peak_n": round(self.peak_n),
             "finish_pct": self.finish_pct,
+            "finish_low_strokes": self.finish_low_strokes,
             "expected_finish": round(self.expected_finish, 3),
             "easy_finish_ratio": round(self.easy_finish_ratio, 3),
             "rating": self.rating,
@@ -963,9 +969,20 @@ class IntervalSummary:
 
 
 @dataclass
+class _Finish:
+    """The fading finish within one effort or one stretch of Easy rowing."""
+
+    low: bool = False  # fading now, shown or not
+    shown: int = 0  # strokes STRONGER FINISH has shown
+    over: bool = False  # it has had its turn
+    low_at: list[float] = field(default_factory=list)  # the times of the strokes it was fading on
+
+
+@dataclass
 class _Effort:
     strokes: list[StrokeCurve] = field(default_factory=list)
     cue: str | None = None
+    finish: _Finish = field(default_factory=_Finish)
 
 
 class IntervalCoach:
@@ -1083,6 +1100,7 @@ class IntervalCoach:
         self.length_note: dict | None = None
         self.easy_window: deque[StrokeCurve] = deque(maxlen=CUE_WINDOW)
         self.easy_cue: str | None = None
+        self.easy_finish = _Finish()
         self.easy_log: list[
             tuple[float, float, float, bool]
         ] = []  # (back-half share, length cm, time, cut off) per Easy stroke
@@ -1328,7 +1346,7 @@ class IntervalCoach:
                 self.below_end = 0
                 self._drop_from_steady(self.effort.strokes)
                 self.easy_window.clear()
-                self.easy_cue = None
+                self.easy_cue, self.easy_finish = None, _Finish()
                 log.debug("Effort started (%.0f W vs %.0f W steady)", smoothed, base)
             else:
                 self._learn(s, base)
@@ -1470,6 +1488,7 @@ class IntervalCoach:
         for k, part in enumerate(parts):
             end = now if k == len(parts) - 1 else parts[k + 1][0].time
             summary = self._summarise(part, end)
+            summary.finish_low_strokes = sum(part[0].time <= t <= part[-1].time for t in effort.finish.low_at)
             self.intervals.append(summary)
             log.info(summary.log_line())
         return summary
@@ -1592,26 +1611,38 @@ class IntervalCoach:
         return ratio, drive_lateness(curve, ref["curve"]), short_by_pct
 
     def _judge(
-        self, previous: str | None, ratio: float, late: float, short_by_pct: float, stalls: int = 0
+        self,
+        previous: str | None,
+        finish: _Finish,
+        ratio: float,
+        late: float,
+        short_by_pct: float,
+        stalls: int = 0,
     ) -> str:
-        """The cue for a window of strokes against a reference (with a little hysteresis)."""
+        """The cue for a window of strokes against a reference (with a little hysteresis). Called once
+        per stroke. "quiet": the finish still fades, but its cue has had its turn; nothing to show."""
         t = self.settings.cues
-        if ratio < t.finish_cue or (previous == "finish" and ratio < t.finish_clear):
-            return "finish"
+        finish.low = ratio < t.finish_cue or (finish.low and ratio < t.finish_clear)
+        if finish.low:
+            finish.low_at.append(self.last_time or 0.0)
+            if not finish.over and finish.shown < FINISH_CUE_STROKES:
+                finish.shown += 1
+                return "finish"
+        finish.over = finish.over or finish.shown > 0
         if late > t.legs_cue or (previous == "legs" and late > t.legs_clear):
             return "legs"
         if short_by_pct > t.length_cue_pct or (previous == "length" and short_by_pct > t.length_clear_pct):
             return "length"
         if stalls >= t.transition_cue or (previous == "transition" and stalls > t.transition_clear):
             return "transition"
-        return "good"
+        return "quiet" if finish.low else "good"
 
     def _update_cue(self) -> None:
         e = self.effort
         if len(e.strokes) < CUE_MIN:
             e.cue = None
             return
-        e.cue = self._judge(e.cue, *self._window_measures(), stalls=_stalls(self._window()))
+        e.cue = self._judge(e.cue, e.finish, *self._window_measures(), stalls=_stalls(self._window()))
 
     def _easy_measures(self) -> tuple[float, float, float]:
         """The last few Easy strokes against the early Easy ones: finish ratio, lateness, % shorter."""
@@ -1636,7 +1667,7 @@ class IntervalCoach:
             self.easy_cue = None
             return
         self.easy_cue = self._judge(
-            self.easy_cue, *self._easy_measures()
+            self.easy_cue, self.easy_finish, *self._easy_measures()
         )  # no BETTER TRANSITION (see stall_at)
 
     # ------------------------------------------------------------ session summary
@@ -1797,6 +1828,7 @@ class IntervalCoach:
             "cues": {
                 "window": CUE_WINDOW,
                 "min": CUE_MIN,
+                "finish_strokes": FINISH_CUE_STROKES,
                 "sensitivity": self.settings.sensitivity,
                 "finish": [c.finish_cue, c.finish_clear],
                 "legs": [c.legs_cue, c.legs_clear],
@@ -2161,6 +2193,12 @@ def findings(intervals: list[dict]) -> list[str]:
             f"{len(good)} of {judged} efforts kept their {kept}"
             + (f" ({_names(good)})." if len(good) <= 4 else ".")
         )
+    for i in intervals:  # the cue came on, but over the whole effort the finish held
+        if i["rating"] == "good" and i.get("finish_low_strokes", 0) >= FINISH_CUE_STROKES:
+            out.append(
+                f"The finish dropped for a while in I{i['index']} ({i['finish_low_strokes']} of "
+                f"{i['strokes']} strokes), though over the whole effort it held."
+            )
     if faded:
         lo, hi = min(i["finish_pct"] for i in faded), max(i["finish_pct"] for i in faded)
         span = _pct(lo) if lo == hi else f"{_pct(hi)} to {_pct(lo)}"
