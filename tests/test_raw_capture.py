@@ -66,3 +66,34 @@ def test_what_apps_write_to_the_pulley_is_kept(tmp_path):
     assert w.update(("2026-12-21T180000", 100.0)) == 1
     lines = (tmp_path / "2026-12-21T180000.pulleywrites.csv").read_text().splitlines()
     assert lines == ["t,handle,hex", "1.000,19,24"]
+
+
+def test_raw_data_is_off_unless_asked_for(tmp_path):
+    """22 Dec 2026 (David): an ordinary installation keeps no raw data; it is for development."""
+    from oarlink import raw_capture
+    from oarlink.outputs.coach import CoachOutput
+    from oarlink.settings import Settings, from_dict
+
+    assert not Settings().sessions.raw_data
+    # the WitMotion and the phone on the handle give nothing else, so they are off with it
+    off = from_dict({"witmotion": {"enabled": True}, "handle": {"enabled": True}})
+    assert not off.witmotion.enabled and not off.handle.enabled
+    on = from_dict(
+        {"sessions": {"raw_data": True}, "witmotion": {"enabled": True}, "handle": {"enabled": True}}
+    )
+    assert on.witmotion.enabled and on.handle.enabled
+    assert not from_dict({"sessions": {"save": False, "raw_data": True}}).sessions.raw_data
+
+    try:
+        raw_capture.use(False)
+        seq = raw_capture.POD.seq
+        raw_capture.POD.add(b"\x01")
+        raw_capture.PULLEY_WRITES.add_write(3, b"\x01")
+        assert raw_capture.POD.seq == seq
+    finally:
+        raw_capture.use(True)
+
+    for raw in (False, True):
+        coach = CoachOutput(sessions_dir=tmp_path, seat_sensor="pod", raw_data=raw)
+        assert coach.seat is not None  # the seat is timed either way
+        assert (coach.seat_writer is not None) == (coach.pod_writer is not None) == raw

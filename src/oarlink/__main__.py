@@ -36,7 +36,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from . import __version__, radio, status
+from . import __version__, radio, raw_capture, status
 from . import settings as settings_mod
 from .app import App
 from .live_settings import LiveSettings, ReporterSlot
@@ -997,6 +997,7 @@ class Runtime:
                     self.own_addresses,
                 ),
                 technique_level=s.coach.technique_level,
+                raw_data=s.sessions.raw_data,
                 intervals=intervals,
                 current_session=lambda: recorder.current() if recorder is not None else None,
                 battery_notes=self.batteries.notes,
@@ -1042,7 +1043,9 @@ class Runtime:
             )
             outputs.append(recorder)
 
-        if recorder is not None:
+        keep_raw = recorder is not None and s.sessions.raw_data
+        raw_capture.use(keep_raw)
+        if recorder is not None and keep_raw:
             # the raw messages of the pulley and the pod beside each session (raw_capture.py)
             from .raw_capture import SUFFIXES, RawWriter
 

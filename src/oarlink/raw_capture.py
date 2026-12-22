@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The raw messages of a source, kept beside each session for analysis afterwards.
+"""The raw messages of a source, kept beside each session for analysis afterwards; only with
+sessions.raw_data on (off by default: it is for developing and testing Oarlink).
 
 21 Dec 2026 (David: keep all raw data, together with the pod's and the SmartRow's): every
 notification the SmartRow pulley sends is kept as it came, with its arrival time, in
@@ -23,12 +24,16 @@ KEEP = 30  # newest files kept per kind
 class RawLog:
     """Messages as they came: (seq, monotonic arrival time, hex)."""
 
+    on = True  # off: nothing is kept in memory either (use())
+
     def __init__(self) -> None:
         self.rows: deque[tuple[int, float, str]] = deque(maxlen=BUFFER)
         self.seq = 0
         self._lock = threading.Lock()
 
     def add(self, data: bytes, t: float | None = None) -> None:
+        if not self.on:
+            return
         with self._lock:
             self.seq += 1
             self.rows.append((self.seq, time.monotonic() if t is None else t, data.hex()))
@@ -48,6 +53,8 @@ class WriteLog(RawLog):
     """What apps write to the pulley through its copy: (seq, arrival time, "handle,hex")."""
 
     def add_write(self, handle: int, data: bytes, t: float | None = None) -> None:
+        if not self.on:
+            return
         with self._lock:
             self.seq += 1
             self.rows.append((self.seq, time.monotonic() if t is None else t, f"{handle},{data.hex()}"))
@@ -66,6 +73,12 @@ SUFFIXES = {
     ".pulleywrites.csv": PULLEY_WRITES,
 }
 HEADERS = {".pulleywrites.csv": "t,handle,hex\n"}
+
+
+def use(on: bool) -> None:
+    """Keep the raw messages, or not (the setting sessions.raw_data)."""
+    for log in SUFFIXES.values():
+        log.on = on
 
 
 class RawWriter(SeatWriter):

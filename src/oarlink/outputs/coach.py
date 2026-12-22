@@ -56,6 +56,7 @@ class CoachOutput:
         seat_sensor: str = "auto",
         seat_pod: tuple[Any, ...] = (None, None, ""),  # radio, scan hub, address, own addresses: "pod"
         technique_level: str = "easy",
+        raw_data: bool = False,  # keep the seat readings beside each session (sessions.raw_data)
         intervals: Any = None,  # uploads.IntervalsIcu, for FTP, W' and zones; None: not used
         current_session: Callable[[], tuple[str, float] | None] | None = None,
         battery_notes: Callable[[], list[str]] | None = None,  # low batteries, for the findings
@@ -116,10 +117,12 @@ class CoachOutput:
                 from ..seat_pod import PodSamplesWriter, PodSeatSensor
 
                 self.seat = PodSeatSensor(*seat_pod)
-                self.pod_writer = PodSamplesWriter(str(sessions_dir), self.seat.samples)
+                if raw_data:
+                    self.pod_writer = PodSamplesWriter(str(sessions_dir), self.seat.samples)
             else:
                 self.seat = SeatSensor(seat_sensor)
-            self.seat_writer = SeatWriter(str(sessions_dir), self.seat)
+            if raw_data:
+                self.seat_writer = SeatWriter(str(sessions_dir), self.seat)
             self.coach.seat_window = self._seat_window
         self.strokes_seen = 0
         self._flag_on = 0.0  # drive flag edges (the source's DRIVE_START / RECOVERY_START)

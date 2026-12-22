@@ -31,11 +31,11 @@ For the coach's stroke timing and technique (the coach must be on):
 
 ## Phone on the handle
 
-A phone strapped to the handle sends its motion, which Oarlink puts on its own clock and keeps with the session. Turn it on under **Settings, Sensors on the rower**. Then, on the live page, **Options, Phone on handle** shows a QR code: the phone opens a page over https (Oarlink's own certificate, accepted once) and taps Start. The free **phyphox** app works too (choose **Find it on the network** under it, and turn on remote access in phyphox).
+A phone strapped to the handle sends its motion, which Oarlink puts on its own clock and keeps with the session. This is for development: nothing is worked out from it yet. Turn it on under **Settings, Sensors on the rower**, below [the raw data](#raw-data). Then, on the live page, **Options, Phone on handle** shows a QR code: the phone opens a page over https (Oarlink's own certificate, accepted once) and taps Start. The free **phyphox** app works too (choose **Find it on the network** under it, and turn on remote access in phyphox).
 
 ## WitMotion motion sensor
 
-A WitMotion WT9011DCL-BT50 on the handle or on your body (for example taped to the outside of your heart-rate strap, so the electrodes keep their contact). Turn it on under **Settings, Sensors on the rower**. Oarlink connects it on the built-in radio, sets it to 50 Hz and keeps everything it sends with the session, for analysis afterwards. **Devices** shows whether it is connected and its battery; nothing else is shown live from it yet.
+A WitMotion WT9011DCL-BT50 on the handle or on your body (for example taped to the outside of your heart-rate strap, so the electrodes keep their contact). This is for development: nothing is worked out from it yet. Turn it on under **Settings, Sensors on the rower**, below [the raw data](#raw-data). Oarlink connects it on the built-in radio, sets it to 50 Hz and keeps everything it sends with the session. **Devices** shows whether it is connected and its battery.
 
 ## Batteries
 
@@ -43,7 +43,7 @@ The heart-rate strap, the seat pod, the temperature sensor and the WitMotion rep
 
 ## Raw data
 
-Every session keeps the raw data of its sensors beside it, all with the same time (seconds from the first stroke), for analysis afterwards:
+Off by default: it is for developing and testing Oarlink, and nothing you see while rowing or afterwards needs it. Turn on **Keep the sensors' raw data with each session** under **Settings, Sensors on the rower**, and restart. Each session then has these files beside it, all with the same time (seconds from the first stroke):
 
 | File | What |
 |---|---|
@@ -54,4 +54,4 @@ Every session keeps the raw data of its sensors beside it, all with the same tim
 | `<id>.witmotion.csv` | the WitMotion |
 | `<id>.pulleywrites.csv` | what apps on the pulley's copy wrote to the pulley (handle and bytes) |
 
-The newest 30 of each kind are kept, in `/var/lib/oarlink/sessions`.
+The newest 30 of each kind are kept, in `/var/lib/oarlink/sessions`. Turning it off leaves the files that are there.

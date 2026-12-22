@@ -37,12 +37,13 @@
     ["ant-strap-number", () => on("ant-strap")],
     ["temperature-number", () => on("temperature-ant")],
     ["ant-device-number", () => on("ant")],
-    ["witmotion-address", () => on("witmotion-on")],
+    ["witmotion-address", () => on("raw-data") && on("witmotion-on")],
   ];
   // [the input, when it can be chosen, why not]: greyed with the reason otherwise
   const ENABLE = [
     // 21 Dec 2026 (David): choose first, link after; the linking shows under the tick
     ["claude-on", () => on("save-sessions"), () => "Needs Save sessions (Sessions and uploads)."],
+    ["raw-data", () => on("save-sessions"), () => "Needs Save sessions (Sessions and uploads)."],
   ];
 
   const holder = (id) => { const el = $(id); return el ? el.closest("label") || el : null; };

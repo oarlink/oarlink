@@ -101,7 +101,8 @@ sudo systemctl restart oarlink
 
 | Rower | State | What helps most |
 |---|---|---|
-| SmartRow, WaterRower S4, ComModule | rowed every day | |
+| SmartRow, WaterRower S4, ComModule | rowed on a real WaterRower | |
+| Any other Bluetooth FTMS rower, also those known by name | built on the FTMS standard, which the ComModule follows; the names come from qdomyos-zwift | a report with the make and model, and whether Oarlink found it by itself |
 | WaterRower S5 | built on WaterRower's protocol, tried with an imitated S5 | whether distance, pace and power match the monitor, and the log with its firmware |
 | WaterRower A1 | tried with pulses made from a WaterRower S4's recording | the voltage on the sensor's cable, and whether distance and strokes match the A1's own; with a recording of the pulses (`[flywheel] capture`) |
 | Concept2 PM5 over Bluetooth | built on Concept2's definition, tried against Oarlink's own PM5 | a report with the PM5's firmware version (Oarlink logs it), and a recording: open [pm5-dump](https://ergarcade.github.io/pm5-dump) in Chrome, connect it to your PM5, select all messages, row a few minutes with some harder strokes, and attach the JSON file |

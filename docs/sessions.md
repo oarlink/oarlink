@@ -17,7 +17,7 @@ sudo -u oarlink /opt/oarlink/venv/bin/python -m oarlink --fit ID OUT
 sudo -u oarlink /opt/oarlink/venv/bin/python -m oarlink --tcx ID OUT
 ```
 
-The raw data of the sensors is kept beside each session: see [Sensors](sensors.md#raw-data).
+For developing and testing, Oarlink can also keep the raw data of the sensors: see [Sensors](sensors.md#raw-data).
 
 ## intervals.icu
 

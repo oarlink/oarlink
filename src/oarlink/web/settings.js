@@ -267,6 +267,7 @@ async function fillForm() {
   $("ble-strap").checked = settings.heart_rate.ble_strap;
   $("ble-beside-ant").checked = settings.heart_rate.ble_beside_ant;
   $("save-sessions").checked = settings.sessions.save;
+  $("raw-data").checked = settings.sessions.raw_data;
   $("coach-on").checked = settings.coach.enabled;
   $("coach-ftp").value = settings.coach.ftp_w;
   $("coach-sensitivity").value = settings.coach.sensitivity;
@@ -455,7 +456,7 @@ function formSettings() {
       strap_address: $("strap-address").value.trim().toUpperCase(),
       ant_strap_number: parseInt($("ant-strap-number").value, 10) || 0,
     },
-    sessions: { save: $("save-sessions").checked },
+    sessions: { save: $("save-sessions").checked, raw_data: $("raw-data").checked },
     witmotion: { enabled: $("witmotion-on").checked, address: $("witmotion-address").value.trim().toUpperCase() },
     handle: {
       enabled: $("handle-on").checked,

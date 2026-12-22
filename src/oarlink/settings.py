@@ -119,7 +119,8 @@ class WebSettings:
 
 @dataclass
 class HandleSettings:
-    enabled: bool = True  # a phone on the handle may send its motion (the page /handle, over https)
+    # a phone on the handle may send its motion (the page /handle, over https); needs sessions.raw_data
+    enabled: bool = False
     https_port: int = 8443  # the handle page's secure address (browsers give it the motion sensors)
     phyphox: str = "off"  # off | auto (look for the phyphox app's remote access) | the phone's address
 
@@ -127,7 +128,7 @@ class HandleSettings:
 @dataclass
 class WitMotionSettings:
     # A WitMotion motion sensor (WT9011DCL-BT50) on the handle or the body: its raw data is kept
-    # beside each session (<id>.witmotion.csv), for analysis afterwards (open point 5)
+    # beside each session (<id>.witmotion.csv), for analysis afterwards; needs sessions.raw_data
     enabled: bool = False
     address: str = ""  # only this one (its MAC); empty: the first one heard
 
@@ -136,6 +137,9 @@ class WitMotionSettings:
 class SessionSettings:
     save: bool = True  # save each session (for FIT files and uploads)
     directory: str = "/var/lib/oarlink/sessions"
+    # The sensors' raw data beside each session (raw_capture.py), for developing and testing Oarlink:
+    # nothing in Oarlink reads it (22 Dec 2026, David: not in an ordinary installation)
+    raw_data: bool = False
 
 
 INTERVALS_MODES = ("activity", "note")
@@ -376,6 +380,9 @@ def tidy(s: Settings) -> Settings:
     if not s.sessions.save:  # uploads and Claude's report work on saved sessions
         s.uploads.intervals = s.uploads.strava = False
         s.claude.enabled = False
+        s.sessions.raw_data = False
+    if not s.sessions.raw_data:  # these two give raw data and nothing else yet
+        s.witmotion.enabled = s.handle.enabled = False
     return s
 
 

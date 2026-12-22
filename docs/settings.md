@@ -19,9 +19,9 @@ The settings live in `/etc/oarlink/settings.toml`; Oarlink reads them at the sta
 | `outputs` | FTMS, PM5, ANT+, the bike (FTMS bike, CPS, CSC) and its wheel size, the heart rate sensor, the copies for the SmartRow and Quiske apps, the name apps see |
 | `radio` | which radio reads, which serves the apps, the second dongle (`auto` by default); a radio of its own for the rower, the strap or the seat pod |
 | `web` | the page's port and the PIN, as a hash |
-| `handle` | the phone on the handle, its https port, phyphox |
-| `witmotion` | a WitMotion motion sensor, on or off; one specific sensor |
-| `sessions` | saving sessions, and where |
+| `handle` | the phone on the handle, its https port, phyphox; needs the raw data on |
+| `witmotion` | a WitMotion motion sensor, on or off; one specific sensor; needs the raw data on |
+| `sessions` | saving sessions, and where; keeping the sensors' raw data (off by default) |
 | `uploads` | intervals.icu (as an activity or a note) and Strava |
 | `coach` | on or off, FTP, W′, maximum heart rate and zones, body weight, cue sensitivity, the workouts folder, the seat sensor, the technique level |
 | `mqtt` | broker, port, TLS, user, topic |
