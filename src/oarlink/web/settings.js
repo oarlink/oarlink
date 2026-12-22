@@ -8,7 +8,7 @@ const say = (text, ok = false) => { show("message", text || ""); $("message").cl
 // After a restart the banner follows Oarlink until it answers again (20 Dec 2026: it said
 // "Restarting…" once, at the bottom, and never whether Oarlink came back)
 let restartWatch = null;
-function watchRestart(text) { restartWatch = { since: Date.now(), down: false }; say(text || "Saved. Oarlink restarts…"); }
+function watchRestart(text) { restartWatch = { since: Date.now(), down: false }; say(text || "Oarlink restarts…"); }
 
 function clock(seconds) {
   if (seconds == null) return "–";
@@ -59,7 +59,7 @@ function numbersText(c) {
   if (!c) return "";
   const from = (where) => (where ? ` (${where})` : "");
   const parts = [
-    c.ftp_w ? `FTP ${c.ftp_w} W${from(c.ftp_from)}` : "no FTP",
+    (c.ftp_w ? `FTP ${c.ftp_w} W${from(c.ftp_from)}` : "no FTP") + (c.ftp_next_w ? `, from the next session ${c.ftp_next_w} W` : ""),
     c.w_prime_j ? `W' ${(c.w_prime_j / 1000).toFixed(1)} kJ${from(c.w_prime_from)}` : "no W'",
     c.max_hr ? `max heart rate ${c.max_hr}` : "no maximum heart rate",
     c.hr_zone_tops ? `zones ${c.hr_zone_tops.join("/")} bpm${from(c.hr_zones_from)}` : "no heart-rate zones",
@@ -72,6 +72,7 @@ async function api(path, body) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    keepalive: true,  // a change made just before leaving the page still arrives
   };
   const response = await fetch(path, options);
   const data = await response.json().catch(() => ({}));
@@ -140,6 +141,7 @@ async function refresh() {
     if (restartWatch && (restartWatch.down || Date.now() - restartWatch.since > 25000)) {
       restartWatch = null;
       say("Oarlink runs again.", true);
+      formFilled = false;  // filled afresh: nothing waits for a restart now
       setTimeout(() => { if (!restartWatch && $("message").className === "ok") say(""); }, 6000);
     }
     if (!s.logged_in && pinSet === null) {
@@ -212,7 +214,6 @@ async function install(version, question) {
   }
 }
 
-let sessionRunning = false;
 function drawLinks(links) {
   const l = links || {};
   // Linked: who as, and Unlink. Not linked: the form to link, at once (no fold to open first)
@@ -223,9 +224,9 @@ function drawLinks(links) {
     $(form).hidden = ok;
   };
   const as = (x) => (x && x.name ? ` as ${x.name}` : "");
-  put("ln-intervals", "lf-intervals", l.intervals, `Linked${as(l.intervals)}.`, "Not linked yet: link it here, then save.");
-  put("ln-strava", "lf-strava", l.strava, `Linked${as(l.strava)}.`, "Not linked yet: link it here, then save.");
-  put("ln-claude", "lf-claude", l.claude, "Key saved.", "No key yet: enter it here, then save.");
+  put("ln-intervals", "lf-intervals", l.intervals, `Linked${as(l.intervals)}.`, "Not linked yet: link it here.");
+  put("ln-strava", "lf-strava", l.strava, `Linked${as(l.strava)}.`, "Not linked yet: link it here.");
+  put("ln-claude", "lf-claude", l.claude, "Key saved.", "No key yet: enter it here.");
   put("ln-mqtt", "lf-mqtt", l.mqtt, "saved.", "none saved.", true);
   put("ln-peloton", "lf-peloton", l.peloton, `Signed in${as(l.peloton)}.`, "Not signed in yet: follow the steps here.");
   for (const b of document.querySelectorAll("button.forget")) b.hidden = !(l[b.dataset.service] && l[b.dataset.service].linked);
@@ -236,13 +237,13 @@ function drawLinks(links) {
 function settingsProblem(text) {
   $("settings-problem").hidden = !text;
   $("settings-problem").textContent = text ? `The settings file was damaged (${text}). It is kept as settings.toml.bad; ` +
-    "what could still be read is used below. Check the settings and Save to repair the file." : "";
+    "what could still be read is used below. Check the settings; the next change you make repairs the file." : "";
 }
 
 async function fillForm() {
-  const { settings, claude_key_set: claudeKey, links, session_running: running, settings_problem: problem } = await api("/api/settings");
+  const answer = await api("/api/settings");
+  const { settings, links, settings_problem: problem } = answer;
   settingsProblem(problem);
-  sessionRunning = running;
   drawLinks(links);
   $("source-kind").value = settings.source.kind;
   $("rower-address").value = settings.source.rower_address;
@@ -314,6 +315,7 @@ async function fillForm() {
   showDependents();
   formFilled = true;
   refreshRadios();
+  return answer;
 }
 
 async function act(path, body, question) {
@@ -327,15 +329,16 @@ async function act(path, body, question) {
   }
 }
 
-// Linking a service: the key is checked with it, saved on the Pi, its use switched on, and Oarlink restarts.
+// Linking a service: the key is checked with it, saved on the Pi, and its use switched on.
 async function link(button, path, body, field) {
   button.disabled = true;
   say("Checking…");
   try {
     const r = await api(path, body);
     if (field) $(field).value = "";
-    watchRestart(`Linked${r.name ? ` as ${r.name}` : ""}. Oarlink restarts…`);
+    say(`Linked${r.name ? ` as ${r.name}` : ""}.`, true);
     formFilled = false;
+    refresh();
   } catch (e) {
     say(e.message);
   } finally {
@@ -347,10 +350,11 @@ $("b-claude").addEventListener("click", () => link($("b-claude"), "/api/link/cla
 $("b-peloton").addEventListener("click", () => link($("b-peloton"), "/api/link/peloton", { pasted: $("k-peloton").value }, "k-peloton"));
 $("b-mqtt").addEventListener("click", async () => {
   try {
-    await api("/api/link/mqtt", { password: $("k-mqtt").value });
+    const r = await api("/api/link/mqtt", { password: $("k-mqtt").value });
     $("k-mqtt").value = "";
     drawLinks(await api("/api/links"));
-    say("Password saved. It is used after Save and restart.", true);
+    window.restartWaits(r.needs_restart);
+    say("Password saved.", true);
   } catch (e) { say(e.message); }
 });
 $("peloton-copy").addEventListener("click", () => {  // plain http: no clipboard API, the older way
@@ -375,7 +379,7 @@ for (const b of document.querySelectorAll("button.forget")) {
 }
 {  // back from Strava (connections.py): say how it went
   const outcome = new URLSearchParams(location.search).get("strava");
-  const text = { linked: "Strava is linked. Oarlink restarts to use it.",
+  const text = { linked: "Strava is linked. Sessions you row from now on go there.",
     refused: "Strava was not allowed: tick the permissions and try again.",
     expired: "That Strava link was too old or unknown: start it again.",
     failed: "Strava did not accept it: check the Client ID, the Secret and the callback domain." }[outcome];
@@ -423,16 +427,7 @@ $("pin-show").addEventListener("click", () => {
   $("pin").focus();
 });
 
-$("settings").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const questions = [];
-  if (sessionRunning) questions.push("A session is being rowed. Saving restarts Oarlink: the session is saved as it is, and rowing on starts a new one.");
-  const over = await refreshRadios();
-  if (over.length) questions.push(`No place on the Bluetooth radios for: ${over.join(", ")}. Oarlink starts without them.`);
-  act("/api/settings", formSettings(), questions.length ? `${questions.join(" ")} Save now?` : null);
-});
-
-// Every setting as the form has it now: saved by Save, and shown on the radios before that.
+// Every setting as the form has it now (settings-save.js saves what changed).
 function formSettings() {
   return {
     source: { kind: $("source-kind").value, rower_address: $("rower-address").value.trim() },
@@ -597,7 +592,7 @@ async function mcpState() {
   try {
     const r = await api("/api/mcp");
     const when = (t) => new Date(t * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
-    $("mcp-state").textContent = !r.key_set ? "No key yet: make one, then turn this on and save."
+    $("mcp-state").textContent = !r.key_set ? "No key yet: make one."
       : `A key is set, made ${r.created_at ? when(r.created_at) : "before dates were kept"}; ` +
         (r.last_used_at ? `last used ${when(r.last_used_at)} (to within 10 minutes).` : "not used yet.") +
         " A new key stops the old one.";

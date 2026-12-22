@@ -127,16 +127,16 @@ and what to do when the PIN is gone. -->
   <fieldset id="apps" data-section="Apps and watches">
     <legend>Apps and watches</legend>
     <label>Name the apps see <input type="text" id="name" maxlength="20"></label>
-    <label><input type="checkbox" id="ftms"> Rowing apps: Zwift, Kinomap, EXR, CityRow <span class="muted">(Bluetooth FTMS rower)</span></label>
-    <label><input type="checkbox" id="pm5"> Concept2 apps: ErgData, ErgZone <span class="muted">(Bluetooth PM5)</span></label>
-    <label><input type="checkbox" id="heart_rate_sensor"> Your heart rate for apps that take it only from a sensor, such as CityRow <span class="muted">(Bluetooth heart rate sensor, "<span id="hr-name">Oarlink HR</span>")</span></label>
-    <label><input type="checkbox" id="ant"> Garmin and other watches <span class="muted">(ANT+, needs the USB stick)</span></label>
-    <label><input type="checkbox" id="smartrow_copy"> The SmartRow app beside Oarlink <span class="muted">(a copy of the pulley)</span></label>
-    <label><input type="checkbox" id="seat_pod_copy"> The Quiske app beside Oarlink <span class="muted">(a copy of the seat pod, when the coach uses the pod; pick "Quiske Oarlink" in the app)</span></label>
+    <label class="switch"><span class="txt">Rowing apps: Zwift, Kinomap, EXR, CityRow<small class="help">Bluetooth FTMS rower</small></span><input type="checkbox" role="switch" id="ftms"></label>
+    <label class="switch"><span class="txt">Concept2 apps: ErgData, ErgZone<small class="help">Bluetooth PM5</small></span><input type="checkbox" role="switch" id="pm5"></label>
+    <label class="switch"><span class="txt">Your heart rate for apps that take it only from a sensor, such as CityRow<small class="help">Bluetooth heart rate sensor, "<span id="hr-name">Oarlink HR</span>"</small></span><input type="checkbox" role="switch" id="heart_rate_sensor"></label>
+    <label class="switch"><span class="txt">Garmin and other watches<small class="help">ANT+, needs the USB stick</small></span><input type="checkbox" role="switch" id="ant"></label>
+    <label class="switch"><span class="txt">The SmartRow app beside Oarlink<small class="help">A copy of the pulley</small></span><input type="checkbox" role="switch" id="smartrow_copy"></label>
+    <label class="switch"><span class="txt">The Quiske app beside Oarlink<small class="help">A copy of the seat pod, when the coach uses the pod; pick "Quiske Oarlink" in the app</small></span><input type="checkbox" role="switch" id="seat_pod_copy"></label>
     <p class="muted">Your rowing as a bike: one device, "<span id="bike-name">Oarlink Bike</span>", that offers what you turn on here.</p>
-    <label><input type="checkbox" id="ftms-bike"> Bike apps, such as Zwift as a cyclist <span class="muted">(Bluetooth FTMS bike)</span></label>
-    <label><input type="checkbox" id="cps"> Watches without rowing: power as a bike <span class="muted">(Bluetooth cycling power, CPS)</span></label>
-    <label><input type="checkbox" id="csc"> Watches without rowing: cadence and speed <span class="muted">(Bluetooth CSC)</span></label>
+    <label class="switch"><span class="txt">Bike apps, such as Zwift as a cyclist<small class="help">Bluetooth FTMS bike</small></span><input type="checkbox" role="switch" id="ftms-bike"></label>
+    <label class="switch"><span class="txt">Watches without rowing: power as a bike<small class="help">Bluetooth cycling power, CPS</small></span><input type="checkbox" role="switch" id="cps"></label>
+    <label class="switch"><span class="txt">Watches without rowing: cadence and speed<small class="help">Bluetooth CSC</small></span><input type="checkbox" role="switch" id="csc"></label>
     <label class="field" data-show="cps csc"><span class="name">Wheel size for CPS and CSC</span>
         <span class="unit-input"><input type="number" id="wheel-mm" min="500" max="3000" inputmode="numeric"><span class="unit">mm</span></span>
         <small class="help">Set your watch to the same size.</small></label>
@@ -151,22 +151,22 @@ and what to do when the PIN is gone. -->
 
   <fieldset id="heart-rate" data-section="Heart rate and room">
     <legend>Heart rate and room</legend>
-    <label><input type="checkbox" id="ant-strap"> Heart rate from an ANT+ strap</label>
-    <label><input type="checkbox" id="ble-strap"> Heart rate from a Bluetooth strap (with beat-to-beat intervals for HRV)</label>
-    <label><input type="checkbox" id="ble-beside-ant"> Keep the Bluetooth strap connected while the ANT+ strap gives the heart rate <span class="muted">(for HRV; it takes a connection on the Pi's own radio, which the rower and the seat pod use too)</span></label>
-    <label><input type="checkbox" id="temperature-ant"> Room temperature from an ANT+ sensor beside the rower (such as a Garmin Tempe)</label>
+    <label class="switch"><span class="txt">Heart rate from an ANT+ strap</span><input type="checkbox" role="switch" id="ant-strap"></label>
+    <label class="switch"><span class="txt">Heart rate from a Bluetooth strap<small class="help">With beat-to-beat intervals for HRV</small></span><input type="checkbox" role="switch" id="ble-strap"></label>
+    <label class="switch"><span class="txt">Keep the Bluetooth strap connected while the ANT+ strap gives the heart rate<small class="help">For HRV; it takes a connection on the Pi's own radio, which the rower and the seat pod use too</small></span><input type="checkbox" role="switch" id="ble-beside-ant"></label>
+    <label class="switch"><span class="txt">Room temperature from an ANT+ sensor beside the rower<small class="help">Such as a Garmin Tempe</small></span><input type="checkbox" role="switch" id="temperature-ant"></label>
   </fieldset>
 
   <fieldset id="radios" data-section="Bluetooth radios">
     <legend>Bluetooth radios</legend>
-    <p class="muted">What goes on which radio with the choices on this page, before you save. Each dongle offers up to 3 devices to apps; the Pi's own radio, without a dongle, offers 1.</p>
+    <p class="muted">What goes on which radio with the choices on this page. A change here takes effect after a restart. Each dongle offers up to 3 devices to apps; the Pi's own radio, without a dongle, offers 1.</p>
     <ul id="radio-plan"></ul>
     <p class="warn" id="radio-hint" hidden>Turn off what you don't use, or add a dongle. Under Advanced, a source can move to another radio.</p>
   </fieldset>
 
   <fieldset id="coach" data-section="Coach">
     <legend>Coach</legend>
-    <label><input type="checkbox" id="coach-on"> Interval coach (needs a rower that measures the force curve: SmartRow, Concept2 or a flywheel sensor)</label>
+    <label class="switch"><span class="txt">Interval coach<small class="help">Needs a rower that measures the force curve: SmartRow, Concept2 or a flywheel sensor</small></span><input type="checkbox" role="switch" id="coach-on"></label>
     <div data-show="coach-on">
       <label>Coach cues
         <select id="coach-sensitivity">
@@ -212,8 +212,8 @@ and what to do when the PIN is gone. -->
         <option value="challenging">Challenging</option>
       </select>
     </label>
-    <label><input type="checkbox" id="witmotion-on"> A WitMotion motion sensor, on the handle or the body <span class="muted">(its raw data is kept with each session, for analysis; nothing shows live yet)</span></label>
-    <label><input type="checkbox" id="handle-on"> A phone on the handle may send its motion (on the live page: Options, Phone on handle)</label>
+    <label class="switch"><span class="txt">A WitMotion motion sensor, on the handle or the body<small class="help">Its raw data is kept with each session, for analysis; nothing shows live yet</small></span><input type="checkbox" role="switch" id="witmotion-on"></label>
+    <label class="switch"><span class="txt">A phone on the handle may send its motion<small class="help">On the live page: Options, Phone on handle</small></span><input type="checkbox" role="switch" id="handle-on"></label>
     <label data-show="handle-on">phyphox app on that phone (off; auto: look for it on the network; or its address)
       <input type="text" id="handle-phyphox" autocomplete="off"></label>
   </fieldset>
@@ -222,11 +222,11 @@ and what to do when the PIN is gone. -->
     <legend>Sessions and uploads</legend>
     <!-- 21 Dec 2026 (David): first what you want, then what it takes; the linking only once the
          service is chosen, and the intervals.icu choice asked as the question it is -->
-    <label><input type="checkbox" id="save-sessions"> Save sessions on the Pi</label>
+    <label class="switch"><span class="txt">Save sessions on the Pi</span><input type="checkbox" role="switch" id="save-sessions"></label>
     <p class="hint">For Progress, the coach's comparisons with earlier rows, Claude's report and the uploads below. Off: nothing is kept after a row.</p>
     <div data-show="save-sessions">
       <div class="service">
-        <label><input type="checkbox" id="intervals"> Send each session to intervals.icu</label>
+        <label class="switch"><span class="txt">Send each session to intervals.icu</span><input type="checkbox" role="switch" id="intervals"></label>
         <div data-show="intervals" class="service-body">
           <p class="link-state"><span id="ln-intervals">–</span> <button type="button" class="forget" data-service="intervals" hidden>Unlink</button></p>
           <div class="linkform" id="lf-intervals">
@@ -242,7 +242,7 @@ and what to do when the PIN is gone. -->
         </div>
       </div>
       <div class="service">
-        <label><input type="checkbox" id="strava"> Send each session to Strava</label>
+        <label class="switch"><span class="txt">Send each session to Strava</span><input type="checkbox" role="switch" id="strava"></label>
         <div data-show="strava" class="service-body">
           <p class="link-state"><span id="ln-strava">–</span> <button type="button" class="forget" data-service="strava" hidden>Unlink</button></p>
           <div class="linkform" id="lf-strava">
@@ -259,8 +259,7 @@ and what to do when the PIN is gone. -->
 
   <fieldset id="claude" data-section="Claude's report">
     <legend>Claude's report</legend>
-    <label><input type="checkbox" id="claude-on"> Claude's report on each session (AI; sends the session's
-      totals and the coach's analysis, heart rate included, to Anthropic) <span class="hint" id="claude-key"></span></label>
+    <label class="switch"><span class="txt">Claude's report on each session<small class="help">AI: sends the session's totals and the coach's analysis, heart rate included, to Anthropic</small> <span class="hint" id="claude-key"></span></span><input type="checkbox" role="switch" id="claude-on"></label>
     <p class="warn" id="claude-problem" hidden></p>
     <div data-show="claude-on" class="service-body">
       <p class="link-state"><span id="ln-claude">–</span> <button type="button" class="forget" data-service="claude" hidden>Remove the key</button></p>
@@ -296,12 +295,12 @@ and what to do when the PIN is gone. -->
 
   <fieldset id="home-assistant" data-section="Home Assistant">
     <legend>Home Assistant</legend>
-    <label><input type="checkbox" id="mqtt"> Publish to an MQTT broker</label>
+    <label class="switch"><span class="txt">Publish to an MQTT broker</span><input type="checkbox" role="switch" id="mqtt"></label>
     <div data-show="mqtt">
       <label>MQTT broker <input type="text" id="mqtt-broker"></label>
       <label class="field"><span class="name">Port</span>
         <span class="unit-input"><input type="number" id="mqtt-port" min="1" max="65535" inputmode="numeric"></span></label>
-      <label><input type="checkbox" id="mqtt-tls"> With TLS</label>
+      <label class="switch"><span class="txt">With TLS</span><input type="checkbox" role="switch" id="mqtt-tls"></label>
       <label>User name <input type="text" id="mqtt-username" autocomplete="off"></label>
       <p class="link-state">Password: <span id="ln-mqtt">–</span> <button type="button" class="forget" data-service="mqtt" hidden>Remove</button></p>
       <div class="linkform" id="lf-mqtt">
@@ -315,7 +314,7 @@ and what to do when the PIN is gone. -->
 
   <fieldset id="peloton-part" data-section="Peloton">
     <legend>Peloton</legend>
-    <label><input type="checkbox" id="peloton"> Peloton's row classes on the coach page</label>
+    <label class="switch"><span class="txt">Peloton's row classes on the coach page</span><input type="checkbox" role="switch" id="peloton"></label>
     <div data-show="peloton" class="service-body">
       <p class="link-state"><span id="ln-peloton">–</span> <button type="button" class="forget" data-service="peloton" hidden>Sign out here</button></p>
       <div class="linkform" id="lf-peloton">
@@ -334,13 +333,13 @@ and what to do when the PIN is gone. -->
       </div>
     </div>
     <div data-show="peloton">
-      <label><input type="checkbox" id="peloton-calendar"> Their skylines on planned rows in the intervals.icu calendar</label>
+      <label class="switch"><span class="txt">Their skylines on planned rows in the intervals.icu calendar</span><input type="checkbox" role="switch" id="peloton-calendar"></label>
     </div>
   </fieldset>
 
   <fieldset id="ai" data-section="AI assistants">
     <legend>AI assistants</legend>
-    <label><input type="checkbox" id="mcp-on"> Let an AI assistant such as Claude read my saved sessions (read only, only in this home network)</label>
+    <label class="switch"><span class="txt">Let an AI assistant such as Claude read my saved sessions<small class="help">Read only, and only in this home network</small></span><input type="checkbox" role="switch" id="mcp-on"></label>
     <p class="hint">It can search your sessions, read one with the coach's analysis, follow the force at one place in the stroke, and see your weeks. It can change nothing.</p>
     <div data-show="mcp-on">
       <p id="mcp-state" class="hint" aria-live="polite"></p>
@@ -381,13 +380,13 @@ and what to do when the PIN is gone. -->
 
   <div class="actions">
     <span id="changes" class="muted" aria-live="polite"></span>
-    <button type="button" id="undo" hidden>Undo</button>
-    <button type="submit" class="primary">Save and restart</button>
+    <button type="button" id="save-again" hidden>Try again</button>
+    <button type="button" id="restart-now" class="primary" hidden>Restart now</button>
     <button type="button" id="logout">Log out</button>
     <a class="btn" href="/setup">Step by step</a>
   </div>
 </form>
-<!-- Away from "Save and restart" (20 Dec 2026: the two buttons sat close together) -->
+<!-- Away from the bar's buttons (20 Dec 2026: the two buttons sat close together) -->
 <section id="pi-actions" data-section="Oarlink and the Pi" hidden>
   <h2>Oarlink and the Pi</h2>
   <h3>Updates</h3>
@@ -413,5 +412,6 @@ and what to do when the PIN is gone. -->
 <script src="/settings-rules.js"></script>
 <script src="/settings-fields.js"></script>
 <script src="/settings-nav.js"></script>
+<script src="/settings-save.js"></script>
 </body>
 </html>

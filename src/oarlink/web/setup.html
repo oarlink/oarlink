@@ -56,18 +56,18 @@ has just installed Oarlink. Everything here can be changed later on the Settings
 
   <section class="step" id="s-apps" data-title="Apps">
     <h2>What do you want to use while rowing?</h2>
-    <p class="muted">Tick everything you use; Oarlink offers each of them at the same time.</p>
+    <p class="muted">Turn on everything you use; Oarlink offers each of them at the same time.</p>
     <fieldset class="choices">
       <legend class="sr">Apps and watches</legend>
-      <label class="choice"><input type="checkbox" id="w-ftms"> <b>Rowing apps</b>
+      <label class="choice"><input type="checkbox" role="switch" id="w-ftms"> <b>Rowing apps</b>
         <span>Zwift, Kinomap, EXR, CityRow and other apps that know a Bluetooth rower.</span></label>
-      <label class="choice"><input type="checkbox" id="w-pm5"> <b>Concept2 apps</b>
+      <label class="choice"><input type="checkbox" role="switch" id="w-pm5"> <b>Concept2 apps</b>
         <span>ErgData, ErgZone and others that only know a Concept2 PM5.</span></label>
-      <label class="choice"><input type="checkbox" id="w-ant"> <b>A Garmin or other ANT+ watch</b>
+      <label class="choice"><input type="checkbox" role="switch" id="w-ant"> <b>A Garmin or other ANT+ watch</b>
         <span>Needs an ANT+ USB stick on the Pi.</span></label>
-      <label class="choice" id="w-copy-row"><input type="checkbox" id="w-copy"> <b>The SmartRow app</b>
+      <label class="choice" id="w-copy-row"><input type="checkbox" role="switch" id="w-copy"> <b>The SmartRow app</b>
         <span>Keep using the SmartRow app beside Oarlink.</span></label>
-      <label class="choice"><input type="checkbox" id="w-bike"> <b>Bike apps and watches without rowing</b>
+      <label class="choice"><input type="checkbox" role="switch" id="w-bike"> <b>Bike apps and watches without rowing</b>
         <span>Your rowing as a bike: Zwift as a cyclist, or a watch that only knows bike sensors.</span></label>
     </fieldset>
   </section>
@@ -84,13 +84,13 @@ has just installed Oarlink. Everything here can be changed later on the Settings
         <span>Needs the ANT+ USB stick.</span></label>
       <label class="choice"><input type="radio" name="strap" value="none"> <b>No strap</b></label>
     </fieldset>
-    <label class="choice"><input type="checkbox" id="w-temp"> <b>Room temperature</b>
+    <label class="choice"><input type="checkbox" role="switch" id="w-temp"> <b>Room temperature</b>
       <span>From an ANT+ temperature sensor beside the rower, such as a Garmin Tempe.</span></label>
   </section>
 
   <section class="step" id="s-coach" data-title="Coach">
     <h2>The coach</h2>
-    <label class="choice"><input type="checkbox" id="w-coach"> <b>Coach my intervals</b>
+    <label class="choice"><input type="checkbox" role="switch" id="w-coach"> <b>Coach my intervals</b>
       <span>Finds your hard efforts, cues during them and sums them up. Needs a rower that measures the force curve: a SmartRow, a Concept2 or a flywheel sensor.</span></label>
     <div id="coach-numbers">
       <label>Your rowing FTP in watts <span class="muted">(empty: from intervals.icu once linked)</span>
@@ -102,7 +102,7 @@ has just installed Oarlink. Everything here can be changed later on the Settings
 
   <section class="step" id="s-links" data-title="Uploads">
     <h2>Where should your sessions go?</h2>
-    <p class="muted">Each one is optional. Your settings are saved first; Oarlink restarts after each link.</p>
+    <p class="muted">Each one is optional, and can also be linked later under Settings.</p>
     <div class="link" id="l-intervals">
       <h3>intervals.icu <span class="state" id="st-intervals"></span></h3>
       <p class="muted">intervals.icu: Settings, Developer settings, API key.</p>

@@ -1,4 +1,4 @@
-body { font-family: system-ui, sans-serif; max-width: 42rem; margin: 1rem auto; padding: 0 1rem; color: #222; }
+body { background: #fff; font-family: system-ui, sans-serif; max-width: 42rem; margin: 1rem auto; padding: 0 1rem; color: #222; }
 h1 { font-size: 1.4rem; margin-bottom: .2rem; }
 h2 { font-size: 1.1rem; margin-top: 1.6rem; }
 table { border-collapse: collapse; width: 100%; }
@@ -14,7 +14,7 @@ button { padding: .45rem .9rem; margin: .3rem .3rem .3rem 0; }
 #message:empty { display: none; }
 #message.ok { background: #e6f4ea; color: #1e4620; }
 .muted { color: #666; font-size: .9rem; }
-[hidden] { display: none; }
+[hidden] { display: none !important; }  /* whatever else gives the element a display (22 Dec 2026) */
 /* Settings most people never need, folded away */
 details.advanced { margin: 0.8em 0; }
 details.advanced summary { cursor: pointer; font-weight: 600; margin-bottom: 0.4em; }
@@ -202,8 +202,8 @@ label:has(> input[type=checkbox]) > input, label:has(> input[type=radio]) > inpu
 @media (max-width: 900px) { #side a { justify-content: flex-start; align-items: center; } #side a small { margin-left: auto; } #side a::after { content: "\203A"; color: #888; font-size: 1.3rem; margin-left: .2rem; } }
 #side[hidden], #panes button.back[hidden] { display: none; }
 @media (max-width: 900px) { #side a small.warn { margin-left: auto; } }
-/* A phone (21 Dec 2026): the save bar stays in view only while there is something to save; with no
-   changes it sits at the end of the section, so the fields get the screen */
+/* A phone (21 Dec 2026): the bar stays in view only while it has something to ask; otherwise
+   it sits at the end of the section, so the fields get the screen */
 @media (max-width: 900px) {
   .actions:not(.dirty) { position: static; }
   .actions.dirty #logout, .actions.dirty a.btn { display: none; }
@@ -224,3 +224,35 @@ fieldset.question legend { font-weight: 600; padding: 0; margin-bottom: .2rem; }
 body.has-site { max-width: none; margin: 0; padding: 0; }
 .page { max-width: 72rem; margin: 0 auto; padding: 0 1rem 1rem; }
 @media (max-width: 600px) and (orientation: portrait) { .actions { bottom: calc(57px + env(safe-area-inset-bottom)); } }
+
+/* Switches (22 Dec 2026): on or off, and working at once. The name with its explanation first, the
+   switch at the end of the line, all of it to tap. On and off differ by the knob's place and a tick,
+   not by colour alone (WCAG 1.4.1); the track is 3:1 or more against the page (1.4.11). */
+label.switch { justify-content: space-between; gap: 1rem; max-width: 44rem; margin: 0; padding: .55rem 0;
+  border-bottom: 1px solid #ddd; }
+label.switch .txt { flex: 1; min-width: 0; }
+label.switch .help { display: block; color: #666; font-size: .88rem; margin-top: .1rem; }
+input[role=switch] { appearance: none; -webkit-appearance: none; flex: none; position: relative; margin: 0; cursor: pointer;
+  width: 3.25rem; height: 2rem; border: 2px solid #757575; border-radius: 1rem; background: #fff; vertical-align: middle;
+  transition: background .15s, border-color .15s; }
+input[role=switch]::before { content: ""; position: absolute; top: 50%; left: .3rem; width: 1.1rem; height: 1.1rem;
+  border-radius: 50%; background: #757575; transform: translateY(-50%); transition: left .15s, background .15s; }
+input[role=switch]:checked { background: #2e7d32; border-color: #2e7d32; }
+input[role=switch]:checked::before { content: "\2713"; left: 1.45rem; width: 1.35rem; height: 1.35rem; background: #fff;
+  color: #1b5e20; font: 700 .95rem/1.35rem system-ui, sans-serif; text-align: center; }
+input[role=switch]:disabled { opacity: .5; cursor: not-allowed; }
+label.choice:has(> input[role=switch][type=checkbox]) { display: grid; grid-template-columns: 1fr auto; column-gap: 1rem; }
+label.choice > input[role=switch] { grid-column: 2; grid-row: 1 / span 2; align-self: center; width: 3.25rem; height: 2rem; margin: 0; }
+label.choice > input[role=switch] ~ b, label.choice > input[role=switch] ~ span { grid-column: 1; }
+@media (prefers-reduced-motion: reduce) { input[role=switch], input[role=switch]::before { transition: none; } }
+@media (forced-colors: active) { input[role=switch]::before { background: ButtonText; }
+  input[role=switch]:checked { background: Highlight; } }
+.actions #changes.warn { margin: 0; }
+#side a, .actions a.btn { box-sizing: border-box; }
+/* dark theme */
+:where([data-theme="dark"]) label.switch { border-bottom-color: #333; }
+:where([data-theme="dark"]) label.switch .help { color: #a0a0a0; }
+:where([data-theme="dark"]) input[role=switch] { background: #1a1a1a; border: 2px solid #9a9a9a; }
+:where([data-theme="dark"]) input[role=switch]::before { background: #bdbdbd; }
+:where([data-theme="dark"]) input[role=switch]:checked { background: #43a047; border-color: #43a047; }
+:where([data-theme="dark"]) input[role=switch]:checked::before { background: #fff; }

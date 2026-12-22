@@ -1,0 +1,171 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Each change is saved as it is made (22 Dec 2026, after David's remarks: tick boxes that did nothing
+// until "Save and restart", and a restart for a body weight). A switch works at once; what Oarlink
+// can only use after a restart is counted in the bar at the bottom, which offers one. Only what
+// changed is sent, so two pages open beside each other don't undo each other.
+"use strict";
+
+(() => {
+  let saved = null;        // the form as last saved, per "section.key", as JSON
+  let onPi = {};           // the settings as the Pi gave them
+  let waiting = [];        // what a restart is needed for
+  let rowing = false;
+  let failed = "";         // why the last change is not saved
+  let busy = null;         // the save under way
+  let again = false;
+  let unsent = null;       // a change made while logged out: saved after logging in
+  let justSaved = null;    // "Saved." for a moment after each change
+  const refused = new Map();  // a value that was turned down: not sent again until it changes
+
+  // What the Pi switches off while it can't apply (settings.py tidy). The page remembers these, so
+  // turning Save sessions off and on again brings Strava back.
+  const FOLLOWS = new Set(["heart_rate.ble_beside_ant", "outputs.heart_rate_sensor", "outputs.smartrow_copy",
+    "outputs.seat_pod_copy", "uploads.intervals", "uploads.strava", "claude.enabled"]);
+
+  // A choice that needs one more answer before it can be used: kept on the page until then
+  const NEEDS = [
+    [() => $("mqtt").checked && !$("mqtt-broker").value.trim(), ["mqtt.enabled"], "Fill in the MQTT broker to turn this on."],
+    [() => $("source-kind").value === "kettler" && !$("rower-address").value.trim(), ["source.kind", "source.rower_address"],
+      "Fill in the Kettler's Bluetooth address, under Oarlink and the Pi, Advanced."],
+  ];
+
+  const flat = (settings) => {
+    const out = {};
+    for (const [section, values] of Object.entries(settings)) {
+      for (const [key, value] of Object.entries(values)) out[`${section}.${key}`] = JSON.stringify(value);
+    }
+    return out;
+  };
+  const form = () => flat(formSettings());
+  const missing = () => NEEDS.filter(([needs]) => needs());
+
+  function changes(now) {
+    const held = new Set(missing().flatMap(([, keys]) => keys));
+    return Object.keys(now).filter((k) => now[k] !== saved[k] && refused.get(k) !== now[k] && !held.has(k));
+  }
+
+  function draw() {
+    const n = waiting.length, need = missing();
+    const text = failed ? `Not saved: ${failed}`
+      : need.length ? need[0][2]
+      : n ? `Saved. ${n} change${n > 1 ? "s need" : " needs"} a restart.`
+      : justSaved ? "Saved." : "Changes are saved as you make them.";
+    if ($("changes").textContent !== text) $("changes").textContent = text;
+    $("changes").className = failed ? "warn" : n || need.length ? "" : "muted";
+    $("save-again").hidden = !failed;
+    $("restart-now").hidden = !n;
+    $("changes").closest(".actions").classList.toggle("dirty", Boolean(n || failed || need.length));
+  }
+
+  async function send(target) {
+    const now = form();
+    const keys = changes(now);
+    if (!keys.some((k) => !FOLLOWS.has(k)) && !(target && keys.length)) return;
+    const body = {};
+    for (const k of keys) {
+      const [section, key] = k.split(".");
+      (body[section] = body[section] || {})[key] = JSON.parse(now[k]);
+    }
+    try {
+      const r = await api("/api/settings", body);
+      const before = onPi;
+      onPi = flat(r.settings);
+      for (const k of keys) saved[k] = now[k];
+      for (const k of FOLLOWS) saved[k] = onPi[k];
+      waiting = r.needs_restart || [];
+      rowing = r.session_running;
+      failed = "";
+      clearTimeout(justSaved);
+      justSaved = setTimeout(() => { justSaved = null; draw(); }, 4000);
+      settingsProblem(null);
+      if (target && window.settingsFields) window.settingsFields.errorAt(target, "");
+      // changed elsewhere (another tablet) since this page was filled: show it here too
+      const other = Object.keys(now).some((k) => !keys.includes(k) && !FOLLOWS.has(k) && onPi[k] !== before[k]);
+      if (other) await fillForm();
+    } catch (e) {
+      if (e.status === 400) {  // this value can't be: say so where it was typed, and keep the rest going
+        const why = e.message.replace(/^\w+\.\w+:? /, "");
+        for (const k of keys) if (!FOLLOWS.has(k)) refused.set(k, now[k]);
+        if (target && window.settingsFields) window.settingsFields.errorAt(target, `Not saved: ${why}.`);
+        else failed = why;
+        if (target && target.type === "checkbox") { target.checked = !target.checked; if (window.applyRules) window.applyRules(); }
+      } else if (e.status === 401) {
+        unsent = body;
+        await refresh();  // shows the login
+        say("You were logged out. Log in, and your last change is saved.");
+      } else {
+        failed = e.status ? e.message : "Oarlink does not answer.";
+      }
+    }
+  }
+
+  // One save at a time; changes made meanwhile go with the next
+  function save(target) {
+    if (!saved) return Promise.resolve();
+    if (busy) { again = target || true; return busy; }
+    busy = (async () => {
+      let t = target;
+      do {
+        again = false;
+        await send(t);
+        t = again === true ? null : again;
+      } while (again);
+      busy = null;
+      draw();
+    })();
+    return busy;
+  }
+
+  function changedAt(target) {
+    if (!saved || !target.id && !target.name) return;
+    if (target.type === "password" || target.readOnly) return;  // a key has its own button
+    if (target.type === "number" && window.settingsFields) {
+      const problem = window.settingsFields.check(target);
+      window.settingsFields.errorAt(target, problem);
+      if (problem) {  // not sent, also not along with the next change
+        const now = form();
+        for (const k of changes(now)) if (!FOLLOWS.has(k)) refused.set(k, now[k]);
+        draw();
+        return;
+      }
+    }
+    draw();
+    save(target);
+  }
+  // after settings-rules.js and showDependents have seen the change
+  $("settings").addEventListener("change", (e) => { const t = e.target; setTimeout(() => changedAt(t), 0); });
+  $("settings").addEventListener("submit", (e) => e.preventDefault());
+  $("save-again").addEventListener("click", () => save($("save-again")));
+
+  $("restart-now").addEventListener("click", async () => {
+    await save();  // a field left by this tap
+    if (failed) return;
+    const questions = [];
+    try { rowing = (await api("/api/settings")).session_running; } catch (e) { /* the restart says so itself */ }
+    if (rowing) questions.push("A session is being rowed. The session is saved as it is, and rowing on starts a new one.");
+    const over = await refreshRadios();
+    if (over.length) questions.push(`No place on the Bluetooth radios for: ${over.join(", ")}. Oarlink starts without them.`);
+    act("/api/restart", {}, questions.length ? `${questions.join(" ")} Restart now?` : null);
+  });
+
+  // The settings and what waits for a restart, each time the form is filled
+  const original = window.fillForm;
+  window.fillForm = async function (...args) {
+    let lost = "";
+    if (unsent) {
+      const body = unsent;
+      unsent = null;
+      try { await api("/api/settings", body); } catch (e) { lost = `${e.message}. Make your last change again.`; }
+    }
+    const answer = await original.apply(this, args);
+    saved = form();
+    onPi = flat(answer.settings);
+    waiting = answer.needs_restart || [];
+    rowing = answer.session_running;
+    failed = lost;
+    refused.clear();
+    draw();
+    return answer;
+  };
+  window.restartWaits = (keys) => { waiting = keys || waiting; draw(); };  // a password with its own button
+})();

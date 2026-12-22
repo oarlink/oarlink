@@ -42,8 +42,8 @@ With your own Peloton membership, the live page gets **Classes**: Peloton's row 
 
 To set it up:
 
-1. In **Settings, Peloton**, tick the box and follow the steps shown under it: you sign in at members.onepeloton.com in a private browser window, paste one line into the browser's console, and paste the two values it copies into the page. Oarlink checks them with Peloton and keeps them in `/etc/oarlink`, readable only by Oarlink. Your password never reaches Oarlink. (In a terminal: `sudo -u oarlink /opt/oarlink/venv/bin/python -m oarlink --setup-peloton`.)
-2. Turn on **Peloton** under Settings.
+1. In **Settings, Peloton**, turn on the switch and follow the steps shown under it: you sign in at members.onepeloton.com in a private browser window, paste one line into the browser's console, and paste the two values it copies into the page. Oarlink checks them with Peloton and keeps them in `/etc/oarlink`, readable only by Oarlink. Your password never reaches Oarlink. (In a terminal: `sudo -u oarlink /opt/oarlink/venv/bin/python -m oarlink --setup-peloton`.)
+2. Press **Restart now** in the bar at the bottom.
 3. Fetch the classes once: `... --peloton update` (one request a second, so this takes a while). After that Oarlink keeps them current.
 
 Oarlink uses Peloton's unofficial members API, gently and only with your own sign-in. Keep the classes and their plans for yourself: they are Peloton's. When Peloton no longer accepts the sign-in, Classes says so: run step 1 again. `--peloton forget` deletes the saved sign-in.
@@ -52,7 +52,7 @@ Oarlink uses Peloton's unofficial members API, gently and only with your own sig
 
 Oarlink can let an AI assistant such as Claude read your saved sessions, over the Model Context Protocol (MCP). It is read only and off by default.
 
-1. In **Settings, AI assistants**, tick the box, then **Make a key**, then **Save and restart**.
+1. In **Settings, AI assistants**, turn on the switch, then **Make a key**.
 2. The page shows the key once, in a line for Claude Code:
    ```
    claude mcp add --transport http oarlink http://<the Pi's address>/mcp --header "Authorization: Bearer <the key>"

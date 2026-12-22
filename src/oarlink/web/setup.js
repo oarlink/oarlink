@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Oarlink's first-time setup: one question per screen, then the settings are saved (Oarlink restarts)
+// Oarlink's first-time setup: one question per screen, then the settings are saved (Oarlink restarts when it must)
 // and the uploads can be linked. Everything from the server goes in with textContent.
 "use strict";
 
@@ -110,7 +110,8 @@ async function link(button, path, body, done) {
   try {
     const r = await api(path, body);
     if (done) done(r);
-    if (r.restarting && await backUp()) drawLinks();
+    info = await api("/api/settings");
+    drawLinks();
     say(r.name ? `Linked as ${r.name}.` : "Linked.");
   } catch (e) {
     say(e.status === 401 ? "Log in first (step 1)." : e.message, true);
@@ -191,8 +192,11 @@ async function next() {
       steps = ORDER.filter((s) => s !== "s-pin");  // logged in now: no way back to the PIN
       return go(0);
     } else if (id === "s-coach") {
-      await api("/api/settings", changes());
-      if (!(await backUp())) return;
+      const saved = await api("/api/settings", changes());
+      if (saved.needs_restart.length) {
+        await api("/api/restart", {});
+        if (!(await backUp())) return;
+      }
       drawLinks();
     } else if (id === "s-done") {
       location.href = "/";

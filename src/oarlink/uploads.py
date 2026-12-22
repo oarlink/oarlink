@@ -460,6 +460,16 @@ class Uploader:
     def saved(self, _session_id: str) -> None:
         self._wake.set()
 
+    def use(self, destinations: list[Destination]) -> None:
+        """Changed settings, or a new link (live_settings.py): what waits is sent to them now."""
+        self.destinations = destinations
+        self._held_until.clear()
+        self._wake.set()
+
+    def sends(self) -> bool:
+        """Whether a saved session goes anywhere."""
+        return any(d.configured() for d in self.destinations)
+
     def status(self) -> dict[str, Any]:
         return {
             d.title: {"set_up": d.configured(), "last": self.state.get(d.key, "")} for d in self.destinations

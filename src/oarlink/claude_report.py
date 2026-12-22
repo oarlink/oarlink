@@ -389,6 +389,7 @@ class ClaudeReporter:
         self.effort = effort
         self.language = language
         self._client = client
+        self._used_key: str | None = None  # the key the client was made with
         self._lock = asyncio.Lock()
         self._failed: dict[str, float] = {}  # session -> when it last failed (no retry for an hour)
         # Sessions whose report failed for want of a connection (or Anthropic busy) -> since when.
@@ -422,12 +423,24 @@ class ClaudeReporter:
     async def run(self) -> None:
         """Beside the app: the reports that failed for want of a connection, tried again."""
         while True:
-            for session_id, since in list(self.waiting.items()):
-                if time.time() - since > WAIT_KEEP_S or not self.due(session_id):
-                    self._wait_for(session_id, False)
-                    continue
-                await self.ensure(session_id)
+            await self.check_waiting()
             await asyncio.sleep(WAIT_CHECK_S)
+
+    async def check_waiting(self) -> None:
+        for session_id, since in list(self.waiting.items()):
+            if time.time() - since > WAIT_KEEP_S or not self.due(session_id):
+                self._wait_for(session_id, False)
+                continue
+            await self.ensure(session_id)
+
+    def adopt(self, other: ClaudeReporter) -> None:
+        """Changed settings, or a new key, for the next report (live_settings.py)."""
+        self.model, self.effort, self.language = other.model, other.effort, other.language
+        self.plan, self.intervals = other.plan, other.intervals
+        if other._key() != self._used_key:
+            self._client = None  # made again, with the new key, at the next report
+            self._failed.clear()
+            self.problem = None
 
     def configured(self) -> bool:
         return self._client is not None or bool(self._key())
@@ -443,8 +456,9 @@ class ClaudeReporter:
         if self._client is None:
             import anthropic
 
+            self._used_key = self._key()
             self._client = anthropic.AsyncAnthropic(
-                api_key=self._key(),
+                api_key=self._used_key,
                 timeout=anthropic.Timeout(TIMEOUT_S, connect=CONNECT_TIMEOUT_S),
                 max_retries=MAX_RETRIES,
             )

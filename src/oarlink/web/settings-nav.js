@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Settings in two columns (UX review U2, 21 Dec 2026): the sections on the left with their state,
 // one section at a time on the right, instead of one page of about four screens. The form stays
-// one form, so saving is unchanged; the save bar says how many changes there are and can undo them.
+// one form; settings-save.js saves each change as it is made.
 // Also U8: the rower is chosen by its kind first, then the model when there is one.
 "use strict";
 
@@ -162,32 +162,10 @@
     };
   };
 
-  // ---------------------------------------------------------------- changes and Undo
-  let baseline = null;
-  const snapshot = () => JSON.stringify(formSettings());
-  function countChanges() {
-    if (baseline === null) return 0;
-    const a = JSON.parse(baseline), b = JSON.parse(snapshot());
-    let n = 0;
-    for (const part of Object.keys(b)) {
-      for (const key of Object.keys(b[part] || {})) {
-        if (JSON.stringify((a[part] || {})[key]) !== JSON.stringify(b[part][key])) n++;
-      }
-    }
-    return n;
-  }
-  function drawChanges() {
-    const n = countChanges();
-    $("changes").textContent = n ? `${n} change${n > 1 ? "s" : ""} · saving restarts Oarlink (about 10 s)` : "No changes";
-    $("undo").hidden = !n;
-    $("changes").closest(".actions").classList.toggle("dirty", n > 0);
-    drawNav();
-  }
-  wrapFn("fillForm", () => { syncRowerFromKind(); baseline = snapshot(); drawChanges(); apply(); });
+  wrapFn("fillForm", () => { syncRowerFromKind(); drawNav(); apply(); });
   wrapFn("loggedIn", apply);
-  $("settings").addEventListener("input", drawChanges);
-  $("settings").addEventListener("change", drawChanges);
-  $("undo").addEventListener("click", () => { fillForm(); say("Changes undone.", true); });
+  $("settings").addEventListener("input", drawNav);
+  $("settings").addEventListener("change", drawNav);
 
   // ---------------------------------------------------------------- U8: the rower by its kind
   const TYPES = {

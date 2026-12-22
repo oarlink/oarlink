@@ -43,6 +43,7 @@ def run(scenario, tmp_path, **kw):
     list_radios = kw.pop("list_radios", None)
     known = kw.pop("known", None)
     sessions_dir = kw.pop("sessions_dir", None)
+    apply_live = kw.pop("apply_live", None)
     if "tweak" in kw:
         kw.pop("tweak")(s)
     server = WebServer(
@@ -60,6 +61,7 @@ def run(scenario, tmp_path, **kw):
         list_radios=list_radios,
         known=known,
         sessions_dir=sessions_dir,
+        apply_live=apply_live,
         **({"clock": clock} if clock else {}),
     )
 
@@ -149,7 +151,7 @@ def test_login_change_settings_and_shutdown(tmp_path):
     assert saved.source.kind == "smartrow" and saved.outputs.name == "Pi"
     assert saved.web.pin_hash == HASH  # untouched
     assert saved.sessions.directory == "/var/lib/oarlink/sessions" and not saved.uploads.strava
-    assert events["restarts"] == 2  # two changes saved, each with a restart
+    assert events["restarts"] == 0  # saving restarts nothing by itself (22 Dec 2026)
     assert events["commands"] == [("systemctl", "poweroff")]
 
 
@@ -447,6 +449,7 @@ def test_settings_page_ids_are_unique_and_its_scripts_are_served(tmp_path):
         assert (await client.get("/pinpad.js")).status == 200
         assert (await client.get("/settings-rules.js")).status == 200
         assert (await client.get("/settings-fields.js")).status == 200
+        assert (await client.get("/settings-save.js")).status == 200
         assert (await client.get("/logo.svg")).status == (await client.get("/logo-mark.svg")).status == 200
 
     run(scenario, tmp_path)

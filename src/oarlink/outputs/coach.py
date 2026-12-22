@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import dataclasses
 import logging
 import time
 from collections.abc import Callable
@@ -124,7 +125,11 @@ class CoachOutput:
         self._flag_on = 0.0  # drive flag edges (the source's DRIVE_START / RECOVERY_START)
         self._flag_off = 0.0
         self._prev_off = 0.0
-        self._pending_ftp: float | None = None  # from intervals.icu while rowing: used from the next session
+        # a changed FTP and where it came from, while rowing: used from the next session
+        self._pending_ftp: tuple[float | None, str | None] | None = None
+        self._found: dict[str, Any] = {}  # what intervals.icu had, for when the settings leave it open again
+        self._workouts_dir = workouts_dir
+        self._reading: asyncio.Task[None] | None = None
         self._tasks: list[asyncio.Task[None]] = []
 
     async def start(self) -> None:
@@ -132,8 +137,15 @@ class CoachOutput:
         if self.seat is not None:
             self.seat.start()
         self._tasks.append(asyncio.create_task(self._housekeeping()))
-        if self.intervals is not None and not (self.fixed_ftp and self.fixed_w_prime):
-            self._tasks.append(asyncio.create_task(self._read_settings()))
+        self._read_if_needed()
+
+    def _read_if_needed(self) -> None:
+        """Ask intervals.icu once, when the settings leave something open."""
+        if self.intervals is None or self._found or (self.fixed_ftp and self.fixed_w_prime):
+            return
+        if self._reading is None or self._reading.done():
+            self._reading = asyncio.create_task(self._read_settings())
+            self._tasks.append(self._reading)
 
     async def stop(self) -> None:
         for task in self._tasks:
@@ -159,10 +171,10 @@ class CoachOutput:
         if not (m.stroke_complete and m.force_curve_n):
             return
         c = self.coach
-        if self._pending_ftp and (
+        if self._pending_ftp is not None and (
             not c.strokes_total or c.last_time is None or m.time - c.last_time > NEW_SESSION_S
         ):
-            self._use_ftp(self._pending_ftp)  # this stroke starts a new session: now it can change
+            self._use_ftp(*self._pending_ftp)  # this stroke starts a new session: now it can change
         self.strokes_seen += 1
         force = list(m.force_curve_n)[:FORCE_SAMPLES]
         force += [0] * (FORCE_SAMPLES - len(force))
@@ -194,8 +206,8 @@ class CoachOutput:
         """The session was finished or discarded on the web page: rowing on is a new one."""
         if self.coach.strokes_total:
             self.coach.reset()
-        if self._pending_ftp:
-            self._use_ftp(self._pending_ftp)
+        if self._pending_ftp is not None:
+            self._use_ftp(*self._pending_ftp)
 
     # ------------------------------------------------------------------ the session's summary
 
@@ -311,6 +323,7 @@ class CoachOutput:
 
     def apply_intervals(self, found: dict[str, Any]) -> None:
         """What intervals.icu has, where the settings leave it open: the settings come first."""
+        self._found = dict(found)
         if found.get("w_prime") and not self.fixed_w_prime:
             self.coach.w_prime = found["w_prime"]
             self.w_prime_from = "intervals.icu"
@@ -325,19 +338,66 @@ class CoachOutput:
         elif self.coach.hr_zones is not None:
             self.coach.hr_zones["max_hr"] = self.max_hr
         if found.get("ftp") and not self.fixed_ftp:
-            if self.coach.strokes_total:
-                # Mid-row (intervals.icu reached late): the zones and what counts as an effort would
-                # move under the rower (code review, 14 Dec 2026). From the next session on.
-                self._pending_ftp = found["ftp"]
-                log.info("Rowing FTP from intervals.icu: %.0f W, used from the next session", found["ftp"])
-            else:
-                self._use_ftp(found["ftp"])
+            self._want_ftp(found["ftp"], "intervals.icu")
 
-    def _use_ftp(self, ftp: float) -> None:
-        self.coach.ftp = ftp
-        self.ftp_from = "intervals.icu"
+    def _want_ftp(self, ftp: float | None, source: str | None) -> None:
         self._pending_ftp = None
-        log.info("Rowing FTP from intervals.icu: %.0f W", ftp)
+        if ftp == self.coach.ftp:
+            self.ftp_from = source
+        elif self.coach.strokes_total:
+            # Mid-row (intervals.icu reached late, or a setting changed): the zones and what counts as
+            # an effort would move under the rower (code review, 14 Dec 2026). From the next session on.
+            self._pending_ftp = (ftp, source)
+            log.info("Rowing FTP from %s: %s W, used from the next session", source or "nowhere", ftp)
+        else:
+            self._use_ftp(ftp, source)
+
+    def _use_ftp(self, ftp: float | None, source: str | None) -> None:
+        self.coach.ftp = ftp
+        self.ftp_from = source
+        self._pending_ftp = None
+        log.info("Rowing FTP from %s: %s W", source or "nowhere", ftp)
+
+    def use_settings(
+        self,
+        ftp_w: int,
+        sensitivity: str,
+        w_prime_j: int,
+        max_hr: int,
+        weight_kg: float,
+        hr_zones: str,
+        technique_level: str,
+        workouts_dir: str,
+    ) -> None:
+        """Changed settings while Oarlink runs (live_settings.py), with the same order as at the start:
+        the settings first, then intervals.icu, then what follows from the maximum heart rate."""
+        c = self.coach
+        c.settings = dataclasses.replace(c.settings, sensitivity=sensitivity, technique_level=technique_level)
+        c.weight_kg = float(weight_kg)
+        self.fixed_ftp, self.fixed_w_prime = bool(ftp_w), bool(w_prime_j)
+        c.w_prime = float(w_prime_j) if w_prime_j else None
+        self.w_prime_from = "settings" if w_prime_j else None
+        self.max_hr = max_hr or None
+        tops = zone_tops(hr_zones) if hr_zones.strip() else None
+        self.fixed_zones = tops is not None
+        c.hr_zones, self.zones_from = None, None
+        if tops is not None:
+            self._use_zones(tops, None, "settings")
+        elif max_hr:
+            self._use_zones(zones_from_max(max_hr), None, "max heart rate")
+        if ftp_w:
+            self._want_ftp(ftp_w, "settings")
+        elif not self._found.get("ftp"):
+            self._want_ftp(None, None)
+        if self._found:
+            self.apply_intervals(self._found)
+        else:
+            self._read_if_needed()
+        if workouts_dir != self._workouts_dir:
+            from ..workout import Folder
+
+            self._workouts_dir = workouts_dir
+            self.workouts = Folder(workouts_dir) if workouts_dir else None
 
     def _use_zones(self, tops: list[int], names: list[str] | None, source: str) -> None:
         names = list(names or [])[: len(tops)]
@@ -393,6 +453,7 @@ class CoachOutput:
         return {
             "ftp_w": round(self.coach.ftp) if self.coach.ftp else None,
             "ftp_from": self.ftp_from,
+            "ftp_next_w": round(self._pending_ftp[0]) if self._pending_ftp and self._pending_ftp[0] else None,
             "w_prime_j": round(self.coach.w_prime) if self.coach.w_prime else None,
             "w_prime_from": self.w_prime_from,
             "max_hr": self.max_hr,

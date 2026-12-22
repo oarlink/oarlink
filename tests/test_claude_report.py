@@ -215,7 +215,7 @@ def test_the_session_page_tries_again_and_shows_the_report_once_written(tmp_path
         settings_path=tmp_path / "s.toml",
         restart=lambda: None,
         sessions_dir=tmp_path,
-        claude=rep,
+        claude=lambda: rep,
     )
     messages.fail = None  # topped up
     rep._failed["2026-12-13T100000"] -= claude_report.RETRY_ASKED_S + 1

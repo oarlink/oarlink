@@ -29,6 +29,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import contextlib
+import copy
 import hashlib
 import hmac
 import ipaddress
@@ -45,6 +46,7 @@ from typing import Any
 
 from aiohttp import web
 
+from .. import live_settings
 from .. import settings as settings_mod
 from ..devices_view import plain_name
 from ..metrics import SessionState
@@ -240,7 +242,8 @@ class WebServer:
         sessions_dir: Path | None = None,
         session_control: Any = None,  # session_control.SessionControl; None without saved sessions
         handle: Any = None,  # handle.HandleSensor: a phone on the handle; None: off
-        claude: Any = None,  # claude_report.ClaudeReporter, when Claude's reports are on
+        claude: Callable[[], Any] = lambda: None,  # claude_report.ClaudeReporter, while the reports are on
+        apply_live: Callable[[settings_mod.Settings], None] | None = None,  # live_settings.LiveSettings
         wall_clock: Callable[[], float] = time.time,
         names: set[str] | None = None,
         settings_problem: str | None = None,
@@ -262,7 +265,13 @@ class WebServer:
         self.settings_problem = settings_problem  # the settings file was unusable at start
         self.problems = problems  # other problems to show until solved (a radio, the ANT+ stick)
         self.batteries = batteries  # the sensors' batteries (battery.Batteries.all)
-        self.claude = claude
+        self._claude = claude
+        self.apply_live = apply_live
+        self._in_use = asdict(
+            _tidied(settings)
+        )  # what this run works with; the saved settings can be ahead of it
+        self._also_waiting: set[str] = set()  # other things a restart is needed for (MQTT's password)
+        self._saving = asyncio.Lock()
         self.wall_clock = wall_clock
         self.names = own_names() if names is None else names
         self.secrets_dir = settings_path.parent
@@ -334,6 +343,7 @@ class WebServer:
         app.router.add_get("/settings-nav.js", self._file("settings-nav.js", "text/javascript"))
         app.router.add_get("/pinpad.js", self._file("pinpad.js", "text/javascript"))
         app.router.add_get("/settings-rules.js", self._file("settings-rules.js", "text/javascript"))
+        app.router.add_get("/settings-save.js", self._file("settings-save.js", "text/javascript"))
         app.router.add_get("/settings-fields.js", self._file("settings-fields.js", "text/javascript"))
         app.router.add_get("/settings.css", self._file("settings.css", "text/css"))
         app.router.add_get("/api/status", self._get_status)
@@ -537,7 +547,7 @@ class WebServer:
         status = self.status()
         try:
             adapters = await asyncio.to_thread(self.list_radios)
-            rows = radio_layout.capacity(self.settings, adapters)
+            rows = radio_layout.capacity(settings_mod.from_dict(self._in_use), adapters)
         except Exception as exc:  # a radio named in the settings that isn't there: the rest still shows
             log.warning("Radio places for the Devices page: %s", exc)
             rows = []
@@ -546,8 +556,9 @@ class WebServer:
         except Exception:
             log.exception("Reading the signals failed")
             signals = {}
+        running = settings_mod.from_dict(self._in_use)  # not what still waits for a restart
         view = devices_view.build(
-            status, self.settings, self._battery_list(), rows, self._problems(status, control), signals
+            status, running, self._battery_list(), rows, self._problems(status, control), signals
         )
         view["known"] = devices_view.known_list(self.known, self.settings) if self.known else []
         view["logged_in"] = self._authorised(_request)
@@ -719,10 +730,42 @@ class WebServer:
                 "claude_key_set": claude_key,
                 "links": linked(self.secrets_dir),
                 "session_running": self._session_running(),
+                "needs_restart": self.needs_restart(),
                 "logged_in": self._authorised(request),
                 **({"settings_problem": self.settings_problem} if self.settings_problem else {}),
             }
         )
+
+    @property
+    def claude(self) -> Any:
+        return self._claude()
+
+    def needs_restart(self) -> list[str]:
+        """The saved settings ("section.key") that this run doesn't use yet."""
+        waiting = live_settings.changed(self._in_use, asdict(_tidied(self.settings))) | self._also_waiting
+        return sorted(waiting - {"web.pin_hash"})  # the PIN is read at each login
+
+    async def _use(self, new: settings_mod.Settings) -> None:
+        """Save the settings, and use at once what can be (live_settings.LIVE); the rest waits for a
+        restart, which the page offers. OSError or ValueError: not saved, nothing changed."""
+        await asyncio.to_thread(settings_mod.save, new, self.settings_path)
+        self.settings = new
+        self.settings_problem = None  # a damaged file is whole again
+        if not self._apply():
+            return
+        now = asdict(new)
+        for name in live_settings.LIVE:
+            section, key = name.split(".")
+            self._in_use[section][key] = now[section][key]
+
+    def _apply(self) -> bool:
+        if self.apply_live is not None:
+            try:
+                self.apply_live(self.settings)
+            except Exception:  # then a restart it is
+                log.exception("Using the changed settings at once failed; they work after a restart")
+                return False
+        return True
 
     def _session_running(self) -> bool:
         control = self.session_control.status() if self.session_control is not None else None
@@ -880,22 +923,34 @@ class WebServer:
     async def _post_settings(self, request: web.Request) -> web.Response:
         if (refused := self._need_login(request)) is not None:
             return refused
-        new = self._merged(await self._body(request))
-        if isinstance(new, web.Response):
-            return new
-        try:
-            await asyncio.to_thread(settings_mod.save, new, self.settings_path)
-        except ValueError as exc:
-            return self._json({"error": str(exc)}, 400)
-        except OSError as exc:
-            log.warning("Could not save the settings: %s", exc)
-            return self._json(
-                {"error": f"could not save the settings on the Pi ({exc.strerror or exc})"}, 500
-            )
-        self.settings = new
-        log.info("Settings changed through the web page; restarting")
-        self._later(self.restart)
-        return self._json({"ok": True, "restarting": True})
+        changes = await self._body(request)
+        async with self._saving:  # one after the other: each change builds on the one before
+            new = self._merged(changes)
+            if isinstance(new, web.Response):
+                return new
+            try:
+                await self._use(new)
+            except ValueError as exc:
+                return self._json({"error": str(exc)}, 400)
+            except OSError as exc:
+                log.warning("Could not save the settings: %s", exc)
+                return self._json(
+                    {"error": f"could not save the settings on the Pi ({exc.strerror or exc})"}, 500
+                )
+        waiting = self.needs_restart()
+        log.info(
+            "Settings changed through the web page%s", f"; {len(waiting)} after a restart" if waiting else ""
+        )
+        saved = asdict(self.settings)
+        saved["web"].pop("pin_hash")
+        return self._json(
+            {
+                "ok": True,
+                "settings": saved,
+                "needs_restart": waiting,
+                "session_running": self._session_running(),
+            }
+        )
 
     async def _forget_rower(self, request: web.Request) -> web.Response:
         """Let go of the rower that was chosen: look for one afresh."""
@@ -1014,14 +1069,11 @@ class WebServer:
         return self._json({**linked(self.secrets_dir), "logged_in": self._authorised(request)})
 
     async def _turn_on(self, section: str, key: str) -> None:
-        """A link just made: switch its use on in the settings, and restart to use it."""
-        current = asdict(self.settings)
-        if current[section][key] is not True:
+        """A link just made: switch its use on in the settings, and use it."""
+        async with self._saving:
+            current = asdict(self.settings)
             current[section][key] = True
-            new = settings_mod.from_dict(current)
-            await asyncio.to_thread(settings_mod.save, new, self.settings_path)
-            self.settings = new
-        self._later(self.restart)
+            await self._use(settings_mod.from_dict(current))
 
     async def _link(
         self,
@@ -1042,7 +1094,7 @@ class WebServer:
             return self._json({"error": str(exc)}, 400)
         except (OSError, ValueError) as exc:
             return self._json({"error": f"could not save it on the Pi ({exc})"}, 500)
-        return self._json({"ok": True, "name": name, "restarting": True})
+        return self._json({"ok": True, "name": name, "needs_restart": self.needs_restart()})
 
     async def _link_intervals(self, request: web.Request) -> web.Response:
         from ..connections import link_intervals
@@ -1116,8 +1168,7 @@ class WebServer:
         )
 
     async def _link_mqtt(self, request: web.Request) -> web.Response:
-        """The broker's password: saved, then used at the next Save and restart (the broker and user
-        name are on the form, not saved yet)."""
+        """The broker's password: saved, then used after a restart, as the broker itself."""
         if (refused := self._need_login(request)) is not None:
             return refused
         from ..connections import LinkError, save_mqtt_password
@@ -1128,7 +1179,9 @@ class WebServer:
             )
         except LinkError as exc:
             return self._json({"error": str(exc)}, 400)
-        return self._json({"ok": True})
+        if self.settings.mqtt.enabled:
+            self._also_waiting.add("mqtt.password")
+        return self._json({"ok": True, "needs_restart": self.needs_restart()})
 
     async def _link_forget(self, request: web.Request) -> web.Response:
         if (refused := self._need_login(request)) is not None:
@@ -1140,6 +1193,7 @@ class WebServer:
             forget(self.secrets_dir, service)
         except LinkError as exc:
             return self._json({"error": str(exc)}, 400)
+        self._apply()  # no key: no report, no upload
         return self._json({"ok": True})
 
     @staticmethod
@@ -1151,6 +1205,11 @@ class WebServer:
 async def _run(command: tuple[str, ...]) -> int:
     proc = await asyncio.create_subprocess_exec(*command)
     return await proc.wait()
+
+
+def _tidied(s: settings_mod.Settings) -> settings_mod.Settings:
+    """As the settings are once saved: the defaults of a new Pi have choices that can't apply yet."""
+    return settings_mod.tidy(copy.deepcopy(s))
 
 
 def _radio_names(adapters: list[Any]) -> list[dict[str, Any]]:

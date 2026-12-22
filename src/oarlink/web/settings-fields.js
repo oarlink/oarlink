@@ -34,6 +34,7 @@
 
   function check(input) {
     const raw = input.value.trim();
+    if (input.validity.badInput) return "A number, please.";
     if (raw === "" || input.closest("[hidden]")) return "";
     const v = Number(raw.replace(",", "."));
     const lo = input.min !== "" ? Number(input.min) : null, hi = input.max !== "" ? Number(input.max) : null;
@@ -46,24 +47,9 @@
     return "";
   }
 
-  // before settings.js sends the form: stop at the first wrong field and show it
-  $("settings").addEventListener("submit", (event) => {
-    let first = null;
-    for (const input of numbers()) {
-      const problem = check(input);
-      errorAt(input, problem);
-      if (problem && !first) first = input;
-    }
-    if (first) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      const section = first.closest("[data-section]");
-      if (section && section.hidden) location.hash = section.id;  // settings-nav.js opens it
-      setTimeout(() => first.focus(), 50);
-    }
-  }, true);
+  window.settingsFields = { check, errorAt };  // settings-save.js: before a change is sent
   $("settings").addEventListener("input", (e) => {
-    if (e.target.matches('input[type="number"]')) errorAt(e.target, "");
+    if (e.target.getAttribute("aria-invalid") === "true") errorAt(e.target, "");
   });
 
   const original = window.fillForm;

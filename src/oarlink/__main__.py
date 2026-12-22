@@ -39,6 +39,7 @@ from typing import Any
 from . import __version__, radio, status
 from . import settings as settings_mod
 from .app import App
+from .live_settings import LiveSettings, ReporterSlot
 from .outputs import Output, pod_copy, pulley_copy
 from .outputs.bike_ble import BikePersona
 from .outputs.ble import BleOutput, Persona
@@ -861,7 +862,6 @@ class Runtime:
         known = KnownDevices(Path(s.sessions.directory).parent / KNOWN_FILE if s.sessions.save else None)
         known_devices.ACTIVE = known  # searches for a rower or seat pod prefer what it knows
         recorder = None  # (set below with sessions.save; the strap hands it the RR intervals)
-        reporter = None  # Claude's reports, when on
         strap_radio = plan.source("strap")
         ble_strap: Any = None  # the Bluetooth strap, for its signal on the Devices page
         if s.heart_rate.ble_strap and strap_radio is not None and hub_for("strap") is not None:
@@ -955,6 +955,8 @@ class Runtime:
             mqtt = mqtt_output(args, s)
             mqtt.batteries = self.batteries.all
             outputs.append(mqtt)
+        uploader = None
+        reporter = ReporterSlot(lambda new: claude_reporter(args, new))
         coach = None
         if s.coach.enabled:
             from .outputs.coach import CoachOutput
@@ -996,27 +998,25 @@ class Runtime:
         if s.sessions.save:
             from .recording import Recorder
 
-            uploader = None
             # A recording played back is no rowing: no Claude report (it costs), no uploads
             # (uploads.py skips such sessions too, also after a switch back to the rower)
             replay = (args.source or s.source.kind) == "replay"
-            reporter = None if replay else claude_reporter(args, s)
-            targets = [] if replay else destinations(args, s)
-            if targets:
+            if not replay:
                 from .uploads import Uploader
 
+                # both always there, also with nothing to do yet: Settings can turn them on (live_settings.py)
+                reporter.use(s)
+                background.append(reporter.run)
                 uploader = Uploader(
-                    Path(s.sessions.directory), targets, prepare=reporter.ensure if reporter else None
+                    Path(s.sessions.directory), destinations(args, s), prepare=reporter.ensure
                 )
                 background.append(uploader.run)
-            if reporter is not None:
-                background.append(reporter.run)  # reports that failed for want of a connection
             report_tasks: set[asyncio.Task[Any]] = set()
 
             def on_saved(session_id: str) -> None:
-                if uploader is not None:
+                if uploader is not None and uploader.sends():
                     uploader.saved(session_id)  # the uploads write the report first
-                elif reporter is not None:  # no uploads: the report for the session page
+                elif reporter.current is not None:  # no uploads: the report for the session page
                     task = asyncio.get_running_loop().create_task(reporter.ensure(session_id))
                     report_tasks.add(task)
                     task.add_done_callback(report_tasks.discard)
@@ -1097,10 +1097,19 @@ class Runtime:
                 from .session_control import SessionControl
 
                 control = SessionControl(recorder, coach.new_session if coach is not None else None)
+            live = LiveSettings(
+                coach,
+                uploader,
+                lambda new: destinations(args, new),
+                reporter if uploader is not None else None,
+            )
+
+            def page_status() -> dict[str, Any]:
+                claude = reporter.current
+                return {**app.status_dict(), **({"claude": claude.status()} if claude is not None else {})}
+
             web_server = WebServer(
-                (lambda: {**app.status_dict(), "claude": reporter.status()})
-                if reporter is not None
-                else app.status_dict,
+                page_status,
                 s,
                 args.config,
                 self.restart,
@@ -1108,7 +1117,8 @@ class Runtime:
                 sessions_dir=Path(s.sessions.directory) if s.sessions.save else None,
                 session_control=control,
                 handle=handle,
-                claude=reporter,
+                claude=lambda: reporter.current,
+                apply_live=live,
                 settings_problem=self.settings_problem,
                 batteries=self.batteries.all,
                 updater=updater,

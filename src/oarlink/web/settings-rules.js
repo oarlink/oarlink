@@ -3,7 +3,8 @@
 // a Bluetooth strap connected beside ANT+ while no Bluetooth strap was on). A choice that cannot
 // apply is hidden (it depends on another choice on this page) or shown greyed with the reason (it
 // waits for something done elsewhere: a link, a key). settings.py's tidy() does the same on save,
-// so a setting that cannot apply is never kept.
+// so a setting that cannot apply is never kept on the Pi; the page remembers it, and it comes back
+// when it can apply again.
 "use strict";
 
 (() => {
@@ -58,11 +59,12 @@
       const input = $(id), h = holder(id);
       if (!input || !h) continue;
       const ok = can();
+      if (!ok && !input.disabled) { input.dataset.was = input.checked ? "1" : ""; input.checked = false; }
+      if (ok && input.disabled) input.checked = input.dataset.was === "1";
       input.disabled = !ok;
-      if (!ok) input.checked = false;  // what cannot apply is not kept
       h.classList.toggle("cannot", !ok);
       let note = h.querySelector(".why");
-      if (!note) { note = document.createElement("span"); note.className = "why"; h.append(note); }
+      if (!note) { note = document.createElement("span"); note.className = "why"; (h.querySelector(".txt") || h).append(note); }
       note.textContent = ok ? "" : ` ${why()}`;
     }
     // the coach without a force curve stays quiet: say so where it is turned on
