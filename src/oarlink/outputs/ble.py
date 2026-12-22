@@ -38,6 +38,7 @@ from bumble.pairing import PairingConfig, PairingDelegate
 from bumble.transport import open_transport
 
 from ..metrics import Metrics
+from ..waiting import within
 from . import gatt_views
 
 log = logging.getLogger(__name__)
@@ -148,7 +149,7 @@ class BleOutput:
             # 21 Dec 2026: the Pi's built-in radio (on its UART) gave no answer to the reset that
             # starts it, and Bumble waits for that without end: the radio and all of Oarlink hung
             # for 10 minutes, until someone stopped it. Now it fails, and the page says so.
-            await asyncio.wait_for(self.device.power_on(), POWER_ON_S)
+            await within(self.device.power_on(), POWER_ON_S)
         except TimeoutError:
             if self._transport is not None:
                 with contextlib.suppress(Exception):

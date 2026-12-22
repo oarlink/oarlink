@@ -113,13 +113,13 @@ def test_a_held_link_is_not_looked_for_and_lets_go(monkeypatch, caplog):
         if len(sleeps) > 3:
             raise asyncio.CancelledError
 
-    async def wait_for(aw, timeout):
+    async def within(aw, timeout):
         aw.close()
         held[0] = True  # the ANT+ strap took over while connected
         raise TimeoutError
 
     monkeypatch.setattr(ble_link.asyncio, "sleep", sleep)
-    monkeypatch.setattr(ble_link.asyncio, "wait_for", wait_for)
+    monkeypatch.setattr(ble_link, "within", within)
     link = BleLink(
         "heart rate strap",
         "hci0",

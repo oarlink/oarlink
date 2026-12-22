@@ -18,6 +18,7 @@ from bleak.backends.device import BLEDevice
 from bleak.backends.scanner import AdvertisementData
 
 from .. import known_devices
+from ..waiting import within
 from . import ble_backend
 from .scan import ScanHub
 
@@ -100,7 +101,7 @@ class BleLink:
             await self._run(on_connected)
         finally:
             with contextlib.suppress(Exception):
-                await asyncio.wait_for(self.drop(), DROP_TIMEOUT_S)
+                await within(self.drop(), DROP_TIMEOUT_S)
 
     async def _run(self, on_connected: Callable[[BleakClient], Awaitable[None]]) -> None:
         while True:
@@ -172,7 +173,7 @@ class BleLink:
             released = False
             while True:
                 try:
-                    await asyncio.wait_for(disconnected.wait(), HOLD_CHECK_S)
+                    await within(disconnected.wait(), HOLD_CHECK_S)
                 except TimeoutError:
                     if self.hold():
                         log.info("%s: not needed now; letting it go", self.label)

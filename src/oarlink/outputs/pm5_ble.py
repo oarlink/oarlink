@@ -34,6 +34,7 @@ from bumble.profiles.gap import GenericAccessService
 from ..metrics import Metrics
 from ..protocols import advertising, pm5, pm5_workout
 from ..protocols.pm5 import Char, Message
+from ..waiting import within
 
 if TYPE_CHECKING:
     from .ble import BleOutput
@@ -278,7 +279,7 @@ class Pm5Persona:
         next_status = time.monotonic() + self.rate_s
         while True:
             try:
-                item = await asyncio.wait_for(self._queue.get(), max(next_status - time.monotonic(), 0))
+                item = await within(self._queue.get(), max(next_status - time.monotonic(), 0))
             except TimeoutError:
                 for message in self.tracker.status():
                     await self._send(message)

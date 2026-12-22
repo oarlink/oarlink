@@ -26,6 +26,7 @@ from typing import Any
 
 from ..metrics import Metrics, SessionState
 from ..protocols import mqtt
+from ..waiting import within
 
 log = logging.getLogger(__name__)
 
@@ -130,7 +131,7 @@ class MqttOutput:
 
     async def _session(self) -> None:
         context = ssl.create_default_context() if self.tls else None
-        reader, writer = await asyncio.wait_for(
+        reader, writer = await within(
             asyncio.open_connection(self.broker, self.port, ssl=context), CONNECT_TIMEOUT_S
         )
         try:
@@ -145,7 +146,7 @@ class MqttOutput:
                 )
             )
             await writer.drain()
-            mqtt.check_connack(await asyncio.wait_for(reader.readexactly(4), CONNECT_TIMEOUT_S))
+            mqtt.check_connack(await within(reader.readexactly(4), CONNECT_TIMEOUT_S))
             self.connected = True
             self.last_error = ""
             self.failures = 0
@@ -165,7 +166,7 @@ class MqttOutput:
                         await job
                 with contextlib.suppress(Exception):
                     writer.write(mqtt.publish(status, b"offline", retain=True) + mqtt.disconnect())
-                    await asyncio.wait_for(writer.drain(), 2)
+                    await within(writer.drain(), 2)
         finally:
             writer.close()
             with contextlib.suppress(Exception):
@@ -184,7 +185,7 @@ class MqttOutput:
         while True:
             wait = min(self.idle_publish_s, KEEPALIVE_S / 2)
             with contextlib.suppress(asyncio.TimeoutError):
-                await asyncio.wait_for(self._wake.wait(), wait)
+                await within(self._wake.wait(), wait)
             self._wake.clear()
             batteries = self.batteries() if self.batteries is not None else None
             if batteries and batteries != self._batteries_sent:  # retained: a dashboard sees it at once
@@ -201,4 +202,4 @@ class MqttOutput:
             elif loop.time() - last_packet >= KEEPALIVE_S / 2:
                 writer.write(mqtt.pingreq())
                 last_packet = loop.time()
-            await asyncio.wait_for(writer.drain(), SEND_TIMEOUT_S)
+            await within(writer.drain(), SEND_TIMEOUT_S)

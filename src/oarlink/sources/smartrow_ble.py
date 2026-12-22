@@ -35,6 +35,7 @@ from .. import known_devices, raw_capture
 from ..metrics import Capabilities
 from ..protocols import smartrow as proto
 from ..pulley import CharSpec, PulleyBridge, PulleySnapshot, ServiceSpec
+from ..waiting import within
 from . import Emit, ble_backend
 from .scan import ScanHub
 
@@ -258,7 +259,7 @@ class SmartRowSource:
                     write = client.write_gatt_char(item.handle, item.data, response=item.response)
                 else:
                     write = client.write_gatt_char(proto.WRITE_CHAR_UUID, item, response=False)
-                await asyncio.wait_for(write, WRITE_TIMEOUT_S)
+                await within(write, WRITE_TIMEOUT_S)
             except Exception as exc:
                 log.warning("Write to the pulley failed: %s", _describe(exc))
             if isinstance(item, bytes) or len(item.data) == 1:
@@ -326,9 +327,7 @@ class SmartRowSource:
         silence_checked = False
         while True:
             try:
-                await asyncio.wait_for(
-                    self._disconnected.wait(), REST_CHECK_S if silence_checked else SILENCE_INIT_S
-                )
+                await within(self._disconnected.wait(), REST_CHECK_S if silence_checked else SILENCE_INIT_S)
             except TimeoutError:
                 if not silence_checked:
                     silence_checked = True

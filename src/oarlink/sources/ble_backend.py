@@ -28,6 +28,8 @@ from bleak.backends.device import BLEDevice
 from bleak.backends.scanner import AdvertisementData
 from bleak.backends.service import BleakGATTService, BleakGATTServiceCollection
 
+from ..waiting import within
+
 log = logging.getLogger(__name__)
 
 _shared: dict[str, Any] = {}  # radio name -> the BleOutput whose Bumble device reads its sources
@@ -215,7 +217,7 @@ class BumbleClient:
             if isinstance(self.device, BLEDevice) and isinstance(self.device.details, dict)
             else None
         ) or hci.Address(self.address, hci.Address.RANDOM_DEVICE_ADDRESS)
-        connection = await asyncio.wait_for(bumble.connect(target, timeout=self.timeout), self.timeout + 5)
+        connection = await within(bumble.connect(target, timeout=self.timeout), self.timeout + 5)
         self._connection = connection
         connection.on("disconnection", self._on_disconnection)
         try:

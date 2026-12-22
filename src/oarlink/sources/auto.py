@@ -27,6 +27,7 @@ from bleak.backends.scanner import AdvertisementData
 from .. import known_devices
 from ..metrics import Capabilities
 from ..protocols import smartrow
+from ..waiting import within
 from . import Emit, Source
 from .brand_ble import is_brand_rower
 from .ftms_ble import is_ftms_rower
@@ -94,7 +95,7 @@ class AutoSource:
         if self.hub is None:
             return None
         try:
-            device, _ = await asyncio.wait_for(self.hub.find(self._wanted(is_smartrow)), self.grace_s)
+            device, _ = await within(self.hub.find(self._wanted(is_smartrow)), self.grace_s)
         except TimeoutError:
             return None
         return "smartrow", device.address

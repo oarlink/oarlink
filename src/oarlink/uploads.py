@@ -38,6 +38,7 @@ from typing import Any, Protocol
 import aiohttp
 
 from . import coach_report, fit, recording
+from .waiting import within
 
 log = logging.getLogger(__name__)
 
@@ -562,5 +563,5 @@ class Uploader:
                 except Exception:
                     log.exception("Uploads check failed")
                 with contextlib.suppress(TimeoutError):
-                    await asyncio.wait_for(self._wake.wait(), self.check_every_s)
+                    await within(self._wake.wait(), self.check_every_s)
                 self._wake.clear()

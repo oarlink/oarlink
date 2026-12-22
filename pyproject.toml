@@ -38,6 +38,7 @@ packages = ["src/oarlink"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+faulthandler_timeout = 120  # a test that hangs shows where, in the log
 
 [tool.ruff]
 line-length = 110

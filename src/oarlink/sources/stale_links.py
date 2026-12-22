@@ -10,10 +10,11 @@ kill. Only devices Oarlink itself has used are let go, so another program's link
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import sys
 from typing import Any
+
+from ..waiting import within
 
 log = logging.getLogger(__name__)
 
@@ -42,7 +43,7 @@ async def release(addresses: set[str]) -> int:
     if not addresses or sys.platform != "linux":
         return 0
     try:
-        return await asyncio.wait_for(_release(addresses), TIMEOUT_S)
+        return await within(_release(addresses), TIMEOUT_S)
     except Exception as exc:
         log.warning("Could not check for Bluetooth links left behind: %s", exc or type(exc).__name__)
         return 0

@@ -70,6 +70,7 @@ from typing import Any
 
 from . import known_devices, raw_capture
 from .seat import SeatWriter
+from .waiting import within
 
 log = logging.getLogger(__name__)
 
@@ -752,7 +753,7 @@ class PodSeatSensor:
     async def _look(self) -> None:
         """Listen for the pod's advertising, without connecting: is it there?"""
         try:
-            device, _adv = await asyncio.wait_for(self.hub.find(self._is_pod), self.look_s)
+            device, _adv = await within(self.hub.find(self._is_pod), self.look_s)
         except TimeoutError:
             log.warning(
                 "Seat pod: not heard in %.0f s. Is it charged and on, and is no app connected "
