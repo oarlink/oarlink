@@ -3,8 +3,8 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const show = (id, text) => { $(id).textContent = text; };
-const say = (text, ok = false) => { show("message", text || ""); $("message").className = ok ? "ok" : ""; };
+const show = (id, text) => put($(id), text);
+const say = (text, ok = false) => { show("message", text || ""); putClass($("message"), ok ? "ok" : ""); };
 // After a restart the banner follows Oarlink until it answers again (20 Dec 2026: it said
 // "Restarting…" once, at the bottom, and never whether Oarlink came back)
 let restartWatch = null;
@@ -143,15 +143,15 @@ async function refresh() {
     show("now-session", !rec ? "not saved" :
       rec.current ? `${rec.current}: ${rec.strokes} strokes` : rec.last_saved ? `last saved: ${rec.last_saved}` : "–");
     show("now-coach", coachText((s.outputs || {}).coach));
-    $("coach-numbers").textContent = numbersText((s.outputs || {}).coach);
+    put($("coach-numbers"), numbersText((s.outputs || {}).coach));
     const ups = Object.entries((rec && rec.uploads) || {})
       .map(([name, u]) => `${name}: ${u.set_up ? (u.last || "set up") : "not set up"}`);
     show("now-uploads", ups.join("; ") || "–");
     const cl = s.claude;  // only when Claude's reports are on
     show("now-claude", !cl ? "off" : cl.problem ? `not written: ${cl.problem}` : cl.last || "no session yet");
     show("now-pi", piText(s.pi));
-    $("claude-problem").hidden = !(cl && cl.problem);
-    $("claude-problem").textContent = cl && cl.problem ? `The last report was not written: ${cl.problem}.` : "";
+    hide($("claude-problem"), !(cl && cl.problem));
+    put($("claude-problem"), cl && cl.problem ? `The last report was not written: ${cl.problem}.` : "");
     showSettings();  // (also redraws the sections' states)
     if (!formFilled) { fillForm(); loadUpdate(); }
     if (updateWatch) {
@@ -173,6 +173,7 @@ async function refresh() {
 
 let formFilled = false;
 function showSettings() {
+  if (!$("settings").hidden) return;  // once: settings-nav.js then says which part shows
   $("settings").hidden = false;
   $("pi-actions").hidden = false;
 }
@@ -190,28 +191,23 @@ function drawUpdate(u) {
     : !u.latest ? `Running Oarlink ${u.current}. Not checked yet.`
     : u.newer ? `Oarlink ${u.latest} is available. Running ${u.current}${checked}.`
     : `Oarlink ${u.current} is the newest${checked}.`);
-  $("upd-notes").hidden = !u.notes;
-  $("upd-notes").textContent = u.notes || "";
-  $("upd-link").hidden = !u.newer;
+  hide($("upd-notes"), !u.notes);
+  put($("upd-notes"), u.notes || "");
+  hide($("upd-link"), !u.newer);
   if (u.notes_url) $("upd-link").href = u.notes_url;
-  $("upd-install").hidden = !u.newer || u.pending;
-  $("upd-install").textContent = `Install ${u.latest}`;
-  $("upd-back").hidden = !u.back || u.pending;
-  $("upd-back").textContent = `Back to ${u.back}`;
+  hide($("upd-install"), !u.newer || u.pending);
+  put($("upd-install"), `Install ${u.latest}`);
+  hide($("upd-back"), !u.back || u.pending);
+  put($("upd-back"), `Back to ${u.back}`);
   const r = u.result;
-  $("upd-result").hidden = !r;
+  hide($("upd-result"), !r);
   if (r) {
-    $("upd-result").className = r.ok ? "" : "bad";
-    $("upd-result").textContent = r.ok ? `Last update: Oarlink ${r.version} installed, ${ago(r.time)}.`
-      : `The update to ${r.version || "a new version"} failed: ${r.message}. ${r.put_back ? `Oarlink ${r.put_back} was put back` : "Oarlink was left as it was"}.`;
+    putClass($("upd-result"), r.ok ? "" : "bad");
+    put($("upd-result"), r.ok ? `Last update: Oarlink ${r.version} installed, ${ago(r.time)}.`
+      : `The update to ${r.version || "a new version"} failed: ${r.message}. ${r.put_back ? `Oarlink ${r.put_back} was put back` : "Oarlink was left as it was"}.`);
   }
-  $("upd-system").hidden = !(u.system_files || []).length;
-  $("upd-files").replaceChildren(...(u.system_files || []).map((name) => {
-    const li = document.createElement("li"), code = document.createElement("code");
-    code.textContent = name;
-    li.append(code);
-    return li;
-  }));
+  hide($("upd-system"), !(u.system_files || []).length);
+  putRows($("upd-files"), (u.system_files || []).map((name) => `<li><code>${escHtml(name)}</code></li>`));
   $("upd-command").value = u.system_command || "";
   if (updateWatch) watchUpdate(u, r);
 }

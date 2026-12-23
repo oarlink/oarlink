@@ -573,7 +573,7 @@ def test_every_page_has_the_same_bar(tmp_path):
         assert re.findall(r'data-view="(\w+)"', html) == [
             "live", "sessions", "progress", "classes", "devices", "settings"
         ]  # fmt: skip
-        for f in ("/nav.css", "/nav.js"):
+        for f in ("/nav.css", "/nav.js", "/draw.js"):
             assert (await client.get(f)).status == 200
 
     run(scenario, tmp_path, logged_in=True)

@@ -48,7 +48,11 @@ header > button { flex: none; }
 header .dot { width: .8em; height: .8em; border-radius: 50%; background: var(--faint); flex: none; }
 header .dot.ok { background: var(--green); } header .dot.warn { background: var(--amber); }
 header .dot.bad { background: var(--red); }
-header #where { flex: 1 1 0; min-width: 6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* a box of its own: with display: contents a link can't be reached with the keyboard (23 Dec 2026) */
+header #status { display: flex; align-items: center; align-self: stretch; gap: 10px; flex: 1 1 0; min-width: 7.5em;
+  color: inherit; text-decoration: none; }
+header #status:focus-visible { outline: 3px solid #1e88e5; outline-offset: -3px; border-radius: 6px; }
+header #where { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Full screen, offered in sight until you row (22 Dec 2026: the page is made for it, the menu hid it);
    a phone has it in the menu only, its header has no room */
 @media (max-width: 700px) { #fullHint { display: none; } }
@@ -409,7 +413,7 @@ header button, header a.btn { min-height: 44px; }
 }
 /* WCAG 1.4.10 reflow (21 Dec 2026): the header fits 320 px; the place name shrinks to nothing first */
 /* A phone, 23 Dec 2026: while rowing, with Alerts there too, four buttons share the line; Options fell off it */
-@media (max-width: 480px) { header #where { min-width: 0; } header button { padding: 6px 7px; } }
+@media (max-width: 480px) { header #status { min-width: .8em; } header button { padding: 6px 7px; } }
 @media (max-width: 360px) { header { gap: 4px; } header button { padding: 6px 5px; } }
 /* The light theme (21 Dec 2026, chosen per device: Menu, Theme). Text and marks at 4.5:1 or more
    on the tiles; the countdown stays black, a full-screen signal. */

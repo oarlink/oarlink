@@ -159,8 +159,15 @@ function seatParts(coach, going, now = performance.now()) {
 
 // WCAG 1.1.1 (21 Dec 2026): each chart says in words what it shows, for a screen reader. Only the
 // label changes, no live region: it is read when the rower moves to it, not at every stroke.
+// A canvas emptied for a new drawing: its size is set only when it changes, as that alters the page.
+function cleared(canvas, w, h) {
+  const g = canvas.getContext("2d");
+  if (g.reset && canvas.width === Math.floor(w) && canvas.height === Math.floor(h)) g.reset();
+  else { canvas.width = w; canvas.height = h; }
+  return g;
+}
 function describe(canvas, text) {
-  canvas.setAttribute("role", "img");
+  if (canvas.getAttribute("role") !== "img") canvas.setAttribute("role", "img");
   if (canvas.getAttribute("aria-label") !== text) canvas.setAttribute("aria-label", text);
 }
 function peakAt(curve) {
@@ -179,8 +186,7 @@ function drawNoRhythm(canvas) {
   describe(canvas, "Rhythm: not measured now");
   const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
-  canvas.width = w * dpr; canvas.height = h * dpr;
-  const g = canvas.getContext("2d");
+  const g = cleared(canvas, w * dpr, h * dpr);
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.fillStyle = C.tile; g.beginPath(); g.roundRect(0, 2, w, h - 4, Math.min(6, h / 2 - 2)); g.fill();
   g.font = `${Math.round((h - 4) * 0.55)}px system-ui, sans-serif`; g.fillStyle = C.dim; g.textBaseline = "middle";
@@ -191,8 +197,7 @@ function drawRhythm(canvas, rhythm) {
     `ratio 1 to ${rhythm.ratio.toFixed(1)}, aim 1 to ${(rhythm.aim ?? 2).toFixed(1)}`);
   const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
-  canvas.width = w * dpr; canvas.height = h * dpr;
-  const g = canvas.getContext("2d");
+  const g = cleared(canvas, w * dpr, h * dpr);
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, w, h);
   plotRhythm(g, 0, 2, w, h - 4, rhythm);
@@ -202,8 +207,7 @@ function drawCurve(canvas, curve, steady, colour, gapHalf = "back", labels = tru
   describe(canvas, curveWords(curve, steady));
   const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
-  canvas.width = w * dpr; canvas.height = h * dpr;
-  const g = canvas.getContext("2d");
+  const g = cleared(canvas, w * dpr, h * dpr);
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, w, h);
   plotCurve(g, 0, 0, w, h, curve, steady, colour, gapHalf, labels, 1, stall, grid);
@@ -214,8 +218,7 @@ function drawCurve(canvas, curve, steady, colour, gapHalf = "back", labels = tru
 function drawWaiting(canvas, steady, rowing, waiting) {
   const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
-  canvas.width = w * dpr; canvas.height = h * dpr;
-  const g = canvas.getContext("2d");
+  const g = cleared(canvas, w * dpr, h * dpr);
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, w, h);
   const has = steady && steady.length;
@@ -364,11 +367,8 @@ const sessionText = (m) => [m.elapsed_s ? `⏱ ${fmtTime(m.elapsed_s)}` : "",
                             m.distance_m ? `${Math.round(m.distance_m).toLocaleString("en-US")} m` : ""].filter(Boolean).join("  ·  ");
 
 function curveHead(id, m, rest) {
-  const el = $(id);
-  el.textContent = "";
   const lead = sessionText(m);
-  if (lead) { const t = document.createElement("span"); t.className = "t"; t.textContent = lead; el.append(t); }
-  if (rest) el.append(rest);
+  putHtml($(id), (lead ? `<span class="t">${esc(lead)}</span>` : "") + esc(rest || ""));
 }
 
 function renderSummary(last) {
@@ -377,24 +377,24 @@ function renderSummary(last) {
   const bal = last.balance;
   const hasBal = bal !== null && bal !== undefined;  // sessions saved before the shape bar: the finish figure
   const colour = shapeColour(last);
-  $("sTitle").textContent = (last.intensity ? `${last.intensity.toUpperCase()} · ` : "") + `INTERVAL ${last.index}`;
-  $("sHead").textContent = `${fmtTime(last.duration_s)} · ${last.power_w} W`;
-  $("sFinishLabel").textContent = hasBal ? "SHAPE" : "FINISH";
-  $("sFinish").textContent = hasBal ? (bal >= 1 ? "LATE" : bal <= -1 ? "FADED" : "GOOD") : signed(last.finish_pct, "%");
+  put($("sTitle"), (last.intensity ? `${last.intensity.toUpperCase()} · ` : "") + `INTERVAL ${last.index}`);
+  put($("sHead"), `${fmtTime(last.duration_s)} · ${last.power_w} W`);
+  put($("sFinishLabel"), hasBal ? "SHAPE" : "FINISH");
+  put($("sFinish"), hasBal ? (bal >= 1 ? "LATE" : bal <= -1 ? "FADED" : "GOOD") : signed(last.finish_pct, "%"));
   $("sFinish").style.color = colour;
-  $("sMini").className = hasBal ? "mini trio" : "mini";
+  putClass($("sMini"), hasBal ? "mini trio" : "mini");
   $("sMini").style.height = hasBal ? "14px" : "";
   if (hasBal) {  // a small version of the force and steady blocks
     const g = trioGeometry(bal);
-    $("sMini").innerHTML = `<div class="row" style="top:0;height:45%"><div class="blk" style="left:${g.force[0]}%;width:${g.force[1]}%;background:${colour}"></div></div>` +
-      `<div class="row" style="top:55%;height:45%"><div class="blk" style="left:${g.steady[0]}%;width:${g.steady[1]}%;background:var(--faint)"></div></div>`;
-  } else $("sMini").innerHTML = "";
-  $("sLength").textContent = `${Math.round(last.length_cm)} cm`;
-  $("sPeak").textContent = `${last.peak_n} N`;
+    putHtml($("sMini"), `<div class="row" style="top:0;height:45%"><div class="blk" style="left:${g.force[0]}%;width:${g.force[1]}%;background:${colour}"></div></div>` +
+      `<div class="row" style="top:55%;height:45%"><div class="blk" style="left:${g.steady[0]}%;width:${g.steady[1]}%;background:var(--faint)"></div></div>`);
+  } else putHtml($("sMini"), "");
+  put($("sLength"), `${Math.round(last.length_cm)} cm`);
+  put($("sPeak"), `${last.peak_n} N`);
   const note = $("sNote");
-  note.textContent = legs ? `LATE PUSH · peak ${last.peak_at_pct ?? "–"}%, Easy ${last.steady_peak_at_pct ?? "–"}%`
-    : hasBal && bal <= -1 ? `FINISH ${signed(last.finish_pct, "%")} vs Easy` : `${signed(Math.round(last.length_delta_cm), " cm")} vs Easy · ${last.strokes} strokes · ${last.stroke_rate_spm} spm`;
-  note.className = legs || (hasBal && bal <= -1) ? "note warn" : "note";
+  put(note, legs ? `LATE PUSH · peak ${last.peak_at_pct ?? "–"}%, Easy ${last.steady_peak_at_pct ?? "–"}%`
+    : hasBal && bal <= -1 ? `FINISH ${signed(last.finish_pct, "%")} vs Easy` : `${signed(Math.round(last.length_delta_cm), " cm")} vs Easy · ${last.strokes} strokes · ${last.stroke_rate_spm} spm`);
+  putClass(note, legs || (hasBal && bal <= -1) ? "note warn" : "note");
   drawCurve($("sCurve"), last.curve, last.steady_curve, colour, "both");
 }
 
@@ -423,7 +423,7 @@ function effortName(live) {
 function renderRowing(st) {
   show("rowing");
   const m = withSession(st), rowing = !!st.rowing, live = (v) => rowing ? v : "–";
-  const set = (id, v) => { $(id).textContent = v; $(id).classList.toggle("idle", v === "–"); };
+  const set = (id, v) => { put($(id), v); $(id).classList.toggle("idle", v === "–"); };
   const coach = st.coach;
   const effort = coach && coach.live;
   const wkr = coach && coach.workout && coach.workout.state === "running" ? coach.workout : null;
@@ -434,8 +434,8 @@ function renderRowing(st) {
 
   // The banner: what you are rowing now (a workout's step has its own bar above instead).
   const banner = $("rBanner");
-  banner.hidden = (!coach && !ready) || !!wkr;
-  $("rLast").hidden = !ready || !freshSession();
+  hide(banner, (!coach && !ready) || !!wkr);
+  hide($("rLast"), !ready || !freshSession());
   if ((coach || ready) && !wkr) {
     let text, sub = "", colour;
     if (ready) {
@@ -454,9 +454,9 @@ function renderRowing(st) {
       text = "EASY"; colour = ZONE_COLOURS.Easy;
       sub = coach.intervals ? `${coach.intervals} interval${coach.intervals === 1 ? "" : "s"} so far` : "row harder for an interval";
     }
-    $("rState").textContent = text;
+    put($("rState"), text);
     $("rState").style.color = colour;
-    $("rStateSub").textContent = sub;
+    put($("rStateSub"), sub);
     banner.style.borderLeftColor = colour;
   }
 
@@ -473,26 +473,26 @@ function renderRowing(st) {
     wattsSub = rowing ? (off ? `${signed(off)} W off target` : "on target") : "";  // the target is in the bar above
   }
   $("rWatts").style.color = wattsColour;
-  $("rWattsSub").textContent = wattsSub;
+  put($("rWattsSub"), wattsSub);
 
-  if (rowing) { $("rSpm").innerHTML = rateHtml(rateValue(st)); $("rSpm").classList.remove("idle"); }
+  if (rowing) { putHtml($("rSpm"), rateHtml(rateValue(st))); $("rSpm").classList.toggle("idle", false); }
   else set("rSpm", "–");
   const aim = wkr && wkRate(wkr);
-  $("rSpmSub").textContent = aim ? `aim ${aim}` : "";
+  put($("rSpmSub"), aim ? `aim ${aim}` : "");
   $("rSpmSub").style.color = rowing && wkr && wkr.spm_on && wkr.spm_on !== "on" ? C.amber : "";
 
   set("rPace", live(fmtPace(m.pace_s_per_500m ?? 0)));
-  $("rPaceSub").textContent = "";
+  put($("rPaceSub"), "");
 
   // Time: the step's time left, the effort's time, or the session's; the session underneath.
   const session = `${fmtTime(m.elapsed_s)} · ${(m.distance_m ?? 0).toLocaleString("en-US")} m`;
   if (wkr) {
-    $("rTimeLabel").textContent = "LEFT IN STEP"; set("rTime", wkLeft(wkr)); $("rDist").textContent = session;
+    put($("rTimeLabel"), "LEFT IN STEP"); set("rTime", wkLeft(wkr)); put($("rDist"), session);
   } else if (effort) {
-    $("rTimeLabel").textContent = "INTERVAL TIME"; set("rTime", fmtTime(effort.elapsed_s)); $("rDist").textContent = session;
+    put($("rTimeLabel"), "INTERVAL TIME"); set("rTime", fmtTime(effort.elapsed_s)); put($("rDist"), session);
   } else {
-    $("rTimeLabel").textContent = "TIME"; set("rTime", fmtTime(m.elapsed_s));
-    $("rDist").textContent = `${(m.distance_m ?? 0).toLocaleString("en-US")} m`;
+    put($("rTimeLabel"), "TIME"); set("rTime", fmtTime(m.elapsed_s));
+    put($("rDist"), `${(m.distance_m ?? 0).toLocaleString("en-US")} m`);
   }
 
   // The zone bars keep their places too while a row goes on: dimmed when you stop a moment
@@ -503,44 +503,43 @@ function renderRowing(st) {
 
   // The curve and the cue: the effort's, or Easy's (with its rhythm and technique), or Recovery's.
   $("rowing").classList.toggle("coached", !!coach);
-  $("rCurveTile").hidden = !coach;
+  hide($("rCurveTile"), !coach);
   // Under the curve only a cue or a note, not the banner's words again ("warming up", "RECOVERY")
   const repeats = ready || (coach && !effort && (recovery || (!CUES[coach.cue] && (!coach.waiting || coach.waiting === "warming up"))));
-  $("rCue").hidden = !coach || !cuesOn || ready;
+  hide($("rCue"), !coach || !cuesOn || ready);
   $("rCue").style.visibility = repeats ? "hidden" : "";  // its place stays, or the curve grows and shrinks
   const seat = seatParts(coach, !ready);
-  $("rRhythm").hidden = !seat.on;
-  $("rTech").hidden = !seat.on || !seat.tech;
+  hide($("rRhythm"), !seat.on);
+  hide($("rTech"), !seat.on || !seat.tech);
   if (seat.on) {
     const quiet = recovery || !rowing;  // not judged now
     $("rRhythm").classList.toggle("held", quiet || seat.rState === "held");
     if (seat.rState === "gone") drawNoRhythm($("rRhythm")); else drawRhythm($("rRhythm"), seat.rhythm);
     if (seat.tech) {
       $("rTech").classList.toggle("held", quiet || seat.tState === "held");
-      $("rTech").innerHTML = techTiles(seat.tech, seat.tState !== "gone");
+      putHtml($("rTech"), techTiles(seat.tech, seat.tState !== "gone"));
     }
   }
   const targets = st.app_targets || [];  // targets an FTMS app set (the app follows them itself)
-  $("rAppTargets").hidden = !targets.length;
-  $("rAppTargets").textContent = targets.length ? "App target · " + targets.join(" · ") : "";
+  hide($("rAppTargets"), !targets.length);
+  put($("rAppTargets"), targets.length ? "App target · " + targets.join(" · ") : "");
   const cue = $("rCue");
-  cue.style.color = "";
+  cue.style.color = coach && !effort && recovery ? C.blue : "";
   if (coach && effort) {
     const [text, cueColour] = CUES[effort.cue] || ["…", null];
     drawCurve($("rCurve"), effort.stroke_curve || effort.curve, effort.steady_curve, cueColour || C.fg, "both", true, effort.stall, forceScale(st));
     const judged = effort.balance !== null && effort.balance !== undefined;
     curveHead("rNote", {}, judged ? `length ${signed(effort.length_delta_cm, " cm")}` : "");
-    cue.textContent = text;
-    cue.className = cueColour ? "cue" : "cue none";
+    put(cue, text);
+    putClass(cue, cueColour ? "cue" : "cue none");
     cue.style.background = cueColour || "";
     if (cueColour) say(text);
   } else if (coach && recovery) {
     if (curve) drawCurve($("rCurve"), coach.stroke_curve, coach.steady_curve, C.blue, "both", true, null, forceScale(st));
     curveHead("rNote", {}, "");
-    cue.textContent = "RECOVERY";
-    cue.className = "cue none";
+    put(cue, "RECOVERY");
+    putClass(cue, "cue none");
     cue.style.background = "";
-    cue.style.color = C.blue;
   } else if (coach) {  // Easy: each stroke over your early Easy strokes, and the cue
     const drift = coach.cue === "good" && coach.drift;  // a slow change over the Easy rowing: a note
     const [text, cueColour] = drift ? [coach.drift, null]
@@ -549,8 +548,8 @@ function renderRowing(st) {
     else drawWaiting($("rCurve"), coach.steady_curve, rowing, coach.waiting);
     curveHead("rNote", {}, coach.length_delta_cm !== null && coach.length_delta_cm !== undefined
       ? `length ${signed(coach.length_delta_cm, " cm")}` : "");
-    cue.textContent = text;
-    cue.className = cueColour ? "cue" : drift ? "cue none drift" : "cue none";
+    put(cue, text);
+    putClass(cue, cueColour ? "cue" : drift ? "cue none drift" : "cue none");
     cue.style.background = cueColour || "";
     if (cueColour) say(text);
   }
@@ -561,8 +560,8 @@ function renderRowing(st) {
   if (m.temperature_c !== null && m.temperature_c !== undefined) footer += ` · ${m.temperature_c.toFixed(1)} °C`;
   if (!rowing && !ready) footer += " · paused";
   if (coach && !effort && !ready) footer += coach.mode === "warmup" ? "" : ` · Easy ${coach.steady_power_w} W`;
-  $("rFooter").textContent = footer.replace(/^ · /, "");
-  $("rFooter").className = rowing ? "footer" : "footer idle";
+  put($("rFooter"), footer.replace(/^ · /, ""));
+  putClass($("rFooter"), rowing ? "footer" : "footer idle");
 }
 
 // The laps: each effort as a row of a table (the newest on top), with what a rower looks at after an
@@ -582,17 +581,17 @@ function renderHistory(coach) {
     `<td style="color:${now ? C.dim : shapeColour(i)}">${now ? "…" : shape(i)}</td></tr>`;
   const rows = (live ? [row({ ...live, power_w: live.avg_power_w, stroke_rate_spm: null }, true)] : [])
     .concat(items.slice().reverse().map((i) => row(i, false)));
-  $("history").innerHTML = `<div class="label" role="heading" aria-level="2">INTERVALS${items.length ? " · tap for the last one" : ""}</div>` +
+  putHtml($("history"), `<div class="label" role="heading" aria-level="2">INTERVALS${items.length ? " · tap for the last one" : ""}</div>` +
     (rows.length ? `<table class="laps"><thead><tr><th>#</th><th>time</th><th>W</th><th>/500</th><th>spm</th>` +
       (hr ? "<th>♥</th>" : "") + `<th>shape</th></tr></thead><tbody>${rows.join("")}</tbody></table>`
-      : `<p class="hint">Each hard effort shows here, as you row it.</p>`);
+      : `<p class="hint">Each hard effort shows here, as you row it.</p>`));
 }
 
 function message(title, text, dot) {
   show("message");
-  $("msgTitle").textContent = title;
-  $("msgText").textContent = text;
-  $("dot").className = `dot ${dot}`;
+  put($("msgTitle"), title);
+  put($("msgText"), text);
+  putClass($("dot"), `dot ${dot}`);
 }
 
 // ------------------------------------------------------------------ planned workout (workout.py)
@@ -684,8 +683,8 @@ function setBar(id, html, keep = false) {
   const el = $(id), kept = !html && keep && !el.hidden;
   el.classList.toggle("held", kept);
   if (kept) return;
-  el.hidden = !html;
-  if (html) el.innerHTML = html;
+  hide(el, !html);
+  if (html) putHtml(el, html);
 }
 function wkNote(w) {  // a workout waiting for its first stroke, or just done
   if (!w) return null;
@@ -696,19 +695,19 @@ function wkNote(w) {  // a workout waiting for its first stroke, or just done
 }
 function renderWorkout(st) {
   const w = st && st.coach && st.coach.workout, el = $("wk");
-  el.hidden = !w;
+  hide(el, !w);
   if (!w) return;
   const note = wkNote(w);
-  el.className = note ? "wk note-only" : "wk";
-  if (note) { el.textContent = note; return; }
+  putClass(el, note ? "wk note-only" : "wk");
+  if (note) { put(el, note); return; }
   // The step and its targets; your watts, rate and the time left are in the numbers below (as the
   // floating window), so they aren't repeated here.
   const done = w.length ? Math.min(100, Math.max(0, (1 - w.left / w.length) * 100)) : 0;
-  el.innerHTML = `<span class="dimmed">STEP ${w.step}/${w.steps}</span>` +
+  putHtml(el, `<span class="dimmed">STEP ${w.step}/${w.steps}</span>` +
     `<span>TARGET <span class="big">${esc(wkTarget(w))}</span>${w.target_w !== null && w.target_w !== undefined ? " W" : ""}</span>` +
     (wkRate(w) ? `<span>RATE <span class="big">${wkRate(w)}</span> spm</span>` : "") +
 
-    `<span class="dimmed">${esc(wkNext(w))}</span><div class="bar" style="width:${done}%"></div>`;
+    `<span class="dimmed">${esc(wkNext(w))}</span><div class="bar" style="width:${done}%"></div>`);
 }
 
 // ------------------------------------------------------------------ countdown to the next step
@@ -872,39 +871,45 @@ setInterval(() => {  // ten times a second (slower when the browser holds this p
 }, 100);
 
 function render() {
+  const drawn = draw();
+  hide($("close"), drawn !== "summary");
+  if (!drawn) hide($("wk"), true);  // else renderWorkout decides
+}
+function draw() {
   const st = state, now = Date.now() / 1000;
-  $("close").hidden = true;
-  $("wk").hidden = true;
   // The summary that Done opened makes way once you row again: 3 strokes, not the handle put back
   const again = afterDone && st && st.rowing && st.session;
   if (again && again.session && again.session !== afterDone && again.strokes >= 3) closeSessionView();
   if (reviewing) return;  // a saved session is open: leave it until "Live"
   if (!st) return;
   if (st.stage === null || st.age_s === null || st.age_s > STALE_S) {
-    $("where").textContent = "Oarlink not running";
+    put($("where"), "Oarlink not running");
     renderHistory(null);
     return message("Oarlink not running", "It restarts by itself; if this stays, look at: journalctl -u oarlink", "bad");
   }
   const connected = st.stage === "connected";
-  $("dot").className = `dot ${connected ? "ok" : "warn"}`;
+  putClass($("dot"), `dot ${connected ? "ok" : "warn"}`);
   const strap = st.heart_rate ? (st.heart_rate.connected ? ` · ♥ ${st.heart_rate.name || "strap"}` : " · ♥ looking for strap") : "";
-  $("where").textContent = connected ? `${st.pulley || "Rower"} connected` + strap +
+  put($("where"), connected ? `${st.pulley || "Rower"} connected` + strap +
     (st.coach ? "" : st.coach_note ? ` · ${st.coach_note}` : "")
-    : `Waiting for the rower${st.pulley ? ` (${st.pulley})` : ""}`;
+    : `Waiting for the rower${st.pulley ? ` (${st.pulley})` : ""}`);
   const coach = st.coach;
   renderHistory(coach);
   renderWorkout(st);
   $("layout").classList.toggle("busy", !!(coach && coach.live));
-  if (!connected && !st.rowing) return st.stage === "resting"
-    ? message("Rower resting", "Pull the handle to wake it", "warn")
-    : message("Waiting for the rower", st.wake, "warn");
-  if (coach && coach.live) { recallUntil = 0; return renderRowing(st); }  // the effort: the same screen
+  if (!connected && !st.rowing) {
+    if (st.stage === "resting") message("Rower resting", "Pull the handle to wake it", "warn");
+    else message("Waiting for the rower", st.wake, "warn");
+    return "message";
+  }
+  if (coach && coach.live) { recallUntil = 0; renderRowing(st); return "rowing"; }  // the effort: the same screen
   const last = coach && coach.last;
   if (last && ((coach.show_summary && closedIndex !== last.index) || now < recallUntil)) {
-    $("close").hidden = false;
-    return renderSummary(last);
+    renderSummary(last);
+    return "summary";
   }
   renderRowing(st);
+  return "rowing";
 }
 
 $("close").addEventListener("click", () => {
@@ -949,8 +954,8 @@ async function poll() {
     render();
   } catch (e) {
     if (++failures >= 3) {
-      $("where").textContent = "Can't reach the Pi";
-      $("dot").className = "dot bad";
+      put($("where"), "Can't reach the Pi");
+      putClass($("dot"), "dot bad");
       if (!reviewing) message("Can't reach the Pi", "Check that this device is on the same Wi-Fi as the Pi", "bad");
     }
   } finally {
@@ -1168,8 +1173,7 @@ async function loadCurves(s) {
 function chartArea(canvas, top, bottom) {  // a canvas with a newton scale at the left
   const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return null;
-  canvas.width = w * dpr; canvas.height = h * dpr;
-  const g = canvas.getContext("2d");
+  const g = cleared(canvas, w * dpr, h * dpr);
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, w, h);
   const a = { g, w, h, x0: 40, x1: w - 8, y0: 12, y1: h - 22 };
@@ -1492,8 +1496,7 @@ function drawChart(canvas, { xs, series, bars = false, band = null, zero = null,
   describe(canvas, `${title}${legend}: ${words.length ? words.join("; ") : "no data yet"}`);
   const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
-  canvas.width = w * dpr; canvas.height = h * dpr;
-  const g = canvas.getContext("2d");
+  const g = cleared(canvas, w * dpr, h * dpr);
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, w, h);
   const all = series.flatMap((s) => s.values).filter((v) => v !== null && v !== undefined);
@@ -2972,8 +2975,8 @@ const fsElement = () => document.fullscreenElement || document.webkitFullscreenE
 const fsEnabled = document.fullscreenEnabled || document.webkitFullscreenEnabled;
 const standalone = window.matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
 function showFullButton() {
-  $("full").textContent = fsElement() ? "Exit full screen" : "Full screen";
-  $("fullHint").hidden = !fsEnabled || standalone || !!fsElement() || !!(state && state.rowing) || reviewing;
+  put($("full"), fsElement() ? "Exit full screen" : "Full screen");
+  hide($("fullHint"), !fsEnabled || standalone || !!fsElement() || !!(state && state.rowing) || reviewing);
 }
 async function toggleFull() {
   try {
@@ -3021,6 +3024,7 @@ const awakeVideo = Object.assign(document.createElement("video"),
   { muted: true, loop: true, playsInline: true, src: AWAKE_MP4 });
 awakeVideo.setAttribute("playsinline", ""); awakeVideo.setAttribute("muted", "");
 awakeVideo.style.cssText = "position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:0;bottom:0";
+awakeVideo.setAttribute("aria-hidden", "true"); awakeVideo.tabIndex = -1;  // nothing to see or hear
 document.body.appendChild(awakeVideo);
 async function awakeByVideo() {
   if (wakeLock || "wakeLock" in navigator && window.isSecureContext) return;  // the real lock is there
@@ -3035,11 +3039,11 @@ document.addEventListener("visibilitychange", awakeByVideo);
 
 function sessionButtons(st) {
   const s = st && st.session;
-  $("drillBtn").hidden = !s;
-  $("discardBtn").hidden = !(s && s.session);
-  $("doneBtn").hidden = !(s && s.session);
+  hide($("drillBtn"), !s);
+  hide($("discardBtn"), !(s && s.session));
+  hide($("doneBtn"), !(s && s.session));
   if (s) {
-    $("drillBtn").textContent = `Drills: ${s.drill ? "on" : "off"}`;
+    put($("drillBtn"), `Drills: ${s.drill ? "on" : "off"}`);
     $("drillBtn").classList.toggle("on", !!s.drill);
   }
 }
@@ -3057,8 +3061,8 @@ function showAlerts(problems, batteries, rowing) {
   problems = problems || [];
   const blocking = problems.filter((t) => BLOCKING.test(t));
   const bar = $("problems"), barText = blocking.join(" ");
-  if (bar.textContent !== barText) bar.textContent = barText;
-  bar.hidden = !barText;
+  put(bar, barText);
+  hide(bar, !barText);
   const items = problems.map((t) => ({ text: t, bad: BLOCKING.test(t) }));
   for (const b of (batteries || []).filter((b) => !b.stale && (b.level === "critical" || (b.level === "low" && !rowing)))) {
     items.push({

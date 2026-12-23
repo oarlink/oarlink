@@ -22,6 +22,7 @@ like a pairing screen. Dark like the coach page, readable at arm's length on a t
   h1 { font-size: 26px; margin: 18px 20px 2px; }
   .sub { color: var(--dim); margin: 0 20px 14px; }
   #problems { margin: 0 20px 12px; padding: 12px 16px; border-radius: 10px; background: #4a3600; color: #ffe08a; }
+  .sr { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; padding: 0 20px; }
   .tile { background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--off);
     border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
@@ -71,7 +72,8 @@ like a pairing screen. Dark like the coach page, readable at arm's length on a t
 <h1>Devices</h1>
 <p class="sub">What Oarlink is connected to now.</p>
 <p id="problems" role="alert" hidden></p>
-<div class="tiles" id="tiles" aria-live="polite"></div>
+<p id="said" class="sr" role="status"></p>
+<div class="tiles" id="tiles"></div>
 <div class="cols">
   <section class="box"><h2>Apps and watches</h2><div id="apps"></div></section>
   <section class="box"><h2>Places for apps</h2><div id="radios"></div></section>
@@ -80,6 +82,7 @@ like a pairing screen. Dark like the coach page, readable at arm's length on a t
       around, choose <b>Only this one</b>; forget a device you no longer have.</p>
     <div id="known"></div></section>
 </div>
+<script src="/draw.js"></script>
 <script src="/nav.js"></script>
 <script src="/devices.js"></script>
 </body>

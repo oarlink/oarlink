@@ -55,6 +55,14 @@ function known(list) {
   }).join("");
 }
 
+// For a screen reader: a device that connects or drops out, once, not the whole page at every look
+let levels = null;
+function announce(devices) {
+  const news = levels ? devices.filter((d) => levels.get(d.role) !== d.level) : [];
+  if (news.length) put($("said"), news.map((d) => `${d.role}: ${d.name}, ${d.state}`).join(". "));
+  levels = new Map(devices.map((d) => [d.role, d.level]));
+}
+
 let lastKnown = "";
 let rowing = false;
 let restartingSince = 0;  // the message stays until Oarlink has been away
@@ -102,19 +110,20 @@ async function refresh() {
     if (r.status === 401) return toLogin();
     if (!r.ok) throw new Error(r.status);
     const v = await r.json();
-    $("tiles").innerHTML = v.devices.map(tile).join("");
-    $("apps").innerHTML = v.apps.length ? v.apps.map(app).join("") : `<p class="muted">Nothing is offered to apps (Settings, Apps and watches).</p>`;
-    $("radios").innerHTML = radios(v.radios);
+    putRows($("tiles"), v.devices.map(tile));
+    announce(v.devices);
+    putHtml($("apps"), v.apps.length ? v.apps.map(app).join("") : `<p class="muted">Nothing is offered to apps (Settings, Apps and watches).</p>`);
+    putHtml($("radios"), radios(v.radios));
     const k = JSON.stringify(v.known);  // redrawn only when it changes: keeps a press
-    if (k !== lastKnown) { lastKnown = k; $("known").innerHTML = known(v.known || []); }
+    if (k !== lastKnown) { lastKnown = k; putHtml($("known"), known(v.known || [])); }
     rowing = v.session_running;
     if (Date.now() - restartingSince > 5000) restartingSince = 0;  // it answers: back, or not gone at all
     const problems = restartingSince ? "Oarlink restarts…" : v.problems.join(" ");
-    $("problems").hidden = !problems;
-    $("problems").textContent = problems;
+    hide($("problems"), !problems);
+    put($("problems"), problems);
   } catch (e) {
-    $("problems").hidden = false;
-    $("problems").textContent = restartingSince ? "Oarlink restarts…" : "Oarlink does not answer; it may be restarting.";
+    hide($("problems"), false);
+    put($("problems"), restartingSince ? "Oarlink restarts…" : "Oarlink does not answer; it may be restarting.");
   }
 }
 

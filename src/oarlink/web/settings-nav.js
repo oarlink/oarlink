@@ -99,25 +99,25 @@
     const list = narrow.matches && listOpen;
     sections.forEach((s, i) => {
       const a = nav.children[i], state = a.querySelector("small");
-      if (s.id === current && !list) a.setAttribute("aria-current", "page");
+      if (s.id === current && !list) { if (!a.hasAttribute("aria-current")) a.setAttribute("aria-current", "page"); }
       else a.removeAttribute("aria-current");
       const text = (STATE[s.id] || (() => ""))();
-      if (state.textContent !== text) state.textContent = text;
-      state.className = text === "no place left" ? "warn" : "";
+      put(state, text);
+      putClass(state, text === "no place left" ? "warn" : "");
     });
   }
 
   function apply() {
     const filled = !$("settings").hidden;
-    wrap.hidden = !filled;
-    title.hidden = !filled;
+    hide(wrap, !filled);
+    hide(title, !filled);
     if (!filled) return;
     if (!sections.some((s) => s.id === current)) current = "rower";
     const list = narrow.matches && listOpen;
-    for (const p of parts) p.hidden = list || groupOf(p.id) !== current;
-    $("settings").hidden = false;  // the form holds most sections, and the save bar
-    nav.hidden = narrow.matches && !listOpen;
-    back.hidden = !narrow.matches || listOpen;
+    for (const p of parts) hide(p, list || groupOf(p.id) !== current);
+    hide($("settings"), false);  // the form holds most sections, and the save bar
+    hide(nav, narrow.matches && !listOpen);
+    hide(back, !narrow.matches || listOpen);
     drawNav();
     if (!list) scrollToPart();
   }

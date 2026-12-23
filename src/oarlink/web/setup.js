@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Oarlink's first-time setup: one question per screen, then the settings are saved (Oarlink restarts when it must)
-// and the uploads can be linked. Everything from the server goes in with textContent.
+// and the uploads can be linked. Everything from the server goes in with textContent or esc().
 "use strict";
 
 const $ = (id) => document.getElementById(id);
@@ -145,20 +145,10 @@ $("b-strava").addEventListener("click", async () => {
 // every two seconds while this step shows.
 let checking = null;
 
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 function checkRow(level, title, detail) {
-  const li = document.createElement("li");
-  li.className = `check-${level}`;
-  const mark = document.createElement("span");
-  mark.className = "mark";
-  mark.textContent = level === "ok" ? "\u2713" : level === "warn" ? "\u2026" : "\u2013";
-  const text = document.createElement("span");
-  const b = document.createElement("b");
-  b.textContent = title;
-  const small = document.createElement("small");
-  small.textContent = detail;
-  text.append(b, small);
-  li.append(mark, text);
-  return li;
+  const mark = level === "ok" ? "\u2713" : level === "warn" ? "\u2026" : "\u2013";
+  return `<li class="check-${esc(level)}"><span class="mark">${mark}</span><span><b>${esc(title)}</b><small>${esc(detail)}</small></span></li>`;
 }
 
 async function drawChecks() {
@@ -173,7 +163,7 @@ async function drawChecks() {
     }
     for (const a of v.apps.filter((a) => a.name === "ANT+ rower")) rows.push(checkRow(a.level, "ANT+ for watches", a.state));
     if (v.radios.missing.length) rows.push(checkRow("warn", "No place on the dongles", v.radios.missing.join(", ")));
-    $("checks").replaceChildren(...rows);
+    putRows($("checks"), rows);
   } catch (e) { /* Oarlink restarting: the next round shows it */ }
 }
 
