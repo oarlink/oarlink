@@ -53,7 +53,7 @@ from aiohttp import web
 
 from .. import live_settings
 from .. import settings as settings_mod
-from ..devices_view import plain_name
+from ..devices_view import plain_name, wake_hint
 from ..metrics import SessionState
 
 log = logging.getLogger(__name__)
@@ -203,11 +203,13 @@ def page_status(
     coach: Callable[[], dict[str, Any] | None] | None,
     now: float | None = None,
     session: dict[str, Any] | None = None,
+    kind: str = "auto",
 ) -> dict[str, Any]:
     """Oarlink's status (app.App.status_dict) laid out as SmartRowBridge's status file, which the
     coach page reads: stage, the rower's name, metrics under SmartRowBridge's names, the coach's
     state (coach.IntervalCoach.state) and the heart-rate strap; `session` is SessionControl.status()
-    (the session being rowed, and whether it is drills), None without saved sessions."""
+    (the session being rowed, and whether it is drills), None without saved sessions; `kind` is
+    the rower in the settings."""
     now = time.time() if now is None else now
     source = status.get("source") or {}
     m = status.get("metrics") or {}
@@ -225,6 +227,7 @@ def page_status(
         "age_s": round(max(0.0, now - made), 1),
         "stage": "connected" if source.get("connected") else "searching",
         "pulley": SOURCE_LABELS.get(name.lower(), name) or None,
+        "wake": wake_hint(kind),
         "rowing": m.get("state") == SessionState.ROWING.value,
         "metrics": {
             "elapsed_s": whole(m.get("elapsed_s")),
@@ -577,7 +580,7 @@ class WebServer:
     async def _page_status(self, _request: web.Request) -> web.Response:
         control = self.session_control.status() if self.session_control is not None else None
         status = self.status()
-        out = page_status(status, self.coach, session=control)
+        out = page_status(status, self.coach, session=control, kind=self.settings.source.kind)
         problems = self._problems(status, control)
         if problems:
             out["problems"] = problems

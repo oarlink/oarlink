@@ -110,6 +110,8 @@ def test_page_status():
     assert st["coach"] is None and st["coach_note"] == COACH_OFF
 
     waiting = page_status(status(None, connected=False, name="WaterRower S4"), lambda: None, now=WALL)
+    assert "handle" in waiting["wake"] and "monitor" in waiting["wake"]  # any rower
+    assert "key" in page_status(status(None, connected=False), None, now=WALL, kind="s4")["wake"]
     assert waiting["stage"] == "searching" and waiting["coach_note"] == COACH_WAITING
     assert waiting["metrics"]["stroke_count"] == 0 and waiting["heart_rate"] is None
 

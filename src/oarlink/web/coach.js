@@ -896,7 +896,7 @@ function render() {
   $("layout").classList.toggle("busy", !!(coach && coach.live));
   if (!connected && !st.rowing) return st.stage === "resting"
     ? message("Rower resting", "Pull the handle to wake it", "warn")
-    : message("Waiting for the rower", "A SmartRow wakes when you pull the handle; an S4 when you press a key", "warn");
+    : message("Waiting for the rower", st.wake, "warn");
   if (coach && coach.live) { recallUntil = 0; return renderRowing(st); }  // the effort: the same screen
   const last = coach && coach.last;
   if (last && ((coach.show_summary && closedIndex !== last.index) || now < recallUntil)) {

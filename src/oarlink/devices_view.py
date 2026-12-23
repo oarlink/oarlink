@@ -35,6 +35,20 @@ KIND_NAMES = {
     "waterrower_a1": "WaterRower A1",
 }
 
+# What gets a rower to show up, on every page that waits for one: Live, Devices and the first setup
+WAKE = {
+    "smartrow": "Pull the handle once to wake the SmartRow",
+    "s4": "Press a key on the monitor to wake it",
+    "pm5": "Press a button on the monitor, or pull the handle once",
+    "pm_usb": "Press a button on the monitor, or pull the handle once",
+}
+WAKE_ANY = "Pull the handle once, or turn on the rower's monitor"
+
+
+def wake_hint(kind: str) -> str:
+    """For the kind of rower in the settings; one that fits them all while Oarlink finds it by itself."""
+    return WAKE.get(kind, WAKE_ANY)
+
 
 def signal_word(dbm: int) -> str:
     """How a signal reads: good from -70 dBm, fair to -85, weak below (the pod worked at -92 on
@@ -90,7 +104,8 @@ def rower_tile(status: dict[str, Any], s: Settings, radio_label: str | None) -> 
     if connected:
         state, level = "Connected", "ok"
     else:
-        state, level = "Looking for it… pull the handle once to wake it", "warn"
+        hint = wake_hint(kind)
+        state, level = f"Looking for it… {hint[0].lower()}{hint[1:]}", "warn"
     return _tile("Rower", name, state, level, facts, ("Other rower", "/settings#rower"))
 
 
