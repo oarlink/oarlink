@@ -38,7 +38,6 @@ CONSTRAIN=
 case "$(uname -m)" in
     aarch64 | x86_64)
         # flywheel: gpiod for a sensor on a GPIO pin; PyPI has its wheels for 64-bit systems only.
-        # The tested package versions too: elsewhere not every one of them has a wheel.
         EXTRAS="$EXTRAS,flywheel"
         CONSTRAIN=1
         ;;
@@ -149,9 +148,9 @@ if ! cp -al "$VENV" "$HOME_DIR/venv.copying" 2>"$LOG"; then
 fi
 mv "$HOME_DIR/venv.copying" "$PREVIOUS"
 
-# The package versions this Oarlink was tested with (deploy/constraints.txt, in the wheel). An older
-# wheel has none.
-if [ -n "$CONSTRAIN" ]; then
+# The package versions this Oarlink was tested with (deploy/constraints.txt, in the wheel; an older
+# wheel has none). Only on the Python they were tested on: not all of them exist for another.
+if [ -n "$CONSTRAIN" ] && as_oarlink "$VENV/bin/python" -I -c 'import sys; sys.exit(sys.version_info[:2] != (3, 13))'; then
     as_oarlink "$VENV/bin/python" -I -c '
 import sys, zipfile
 sys.stdout.buffer.write(zipfile.ZipFile(sys.argv[1]).read("oarlink/deploy/constraints.txt"))' \

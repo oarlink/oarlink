@@ -3,9 +3,11 @@
 pip: a good update, one that pip can't install, one that doesn't run, and a power cut halfway."""
 
 import json
+import platform
 import shutil
 import subprocess
 import sys
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -36,6 +38,7 @@ esac
 # pip: takes the old version out and puts the wheel's in; new files, as the real one
 PIP = """
 echo "pip $*" >> "$ROOT/calls"
+[ "$4" != -c ] || cp "$5" "$ROOT/pins"
 [ ! -e "$ROOT/pip-fails" ] || { echo 'ERROR: No matching "distribution"' >&2; exit 1; }
 for wheel; do :; done
 v=$(basename "$wheel" | sed 's/^oarlink-\\([0-9.]*\\)-py3.*/\\1/')
@@ -117,6 +120,15 @@ def test_a_good_update(pi):
     assert done.returncode == 0, done.stderr
     assert pi.version == "0.2.0" and pi.tidy()
     assert pi.result["ok"] and pi.result["version"] == "0.2.0" and pi.result["put_back"] == ""
+
+
+def test_the_tested_package_versions_only_on_their_python(pi):
+    pi.ask()
+    with zipfile.ZipFile(pi.root / "var/lib/oarlink/update/oarlink-0.2.0-py3-none-any.whl", "w") as wheel:
+        wheel.writestr("oarlink/deploy/constraints.txt", "aiohttp==3.14.5\n")
+    assert pi.update().returncode == 0
+    tested = sys.version_info[:2] == (3, 13) and platform.machine() in ("x86_64", "aarch64")
+    assert (pi.root / "pins").read_text() == ("aiohttp==3.14.5\n" if tested else "")
 
 
 def test_what_pip_cannot_install_changes_nothing(pi):

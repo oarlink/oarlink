@@ -72,7 +72,7 @@ Everything can be changed later under **Settings**.
 
 **Settings, Oarlink and the Pi**: Oarlink looks on PyPI once a day and shows a new version with what is new. **Install** puts it in, restarts and checks for half a minute that the new version keeps running; if it doesn't, the version before comes back by itself. **Back** returns to the version before when you want to. Oarlink never installs an update by itself. From a checkout instead: `git pull && sudo sh deploy/install.sh --enable`.
 
-An update brings the versions of the packages Oarlink was tested with (`deploy/constraints.txt`).
+On Raspberry Pi OS trixie (64-bit), an update brings the versions of the packages Oarlink was tested with (`deploy/constraints.txt`).
 
 **System files**: an update can't renew the few files Oarlink has in the Pi's system (its systemd units, the update helper, the udev rules). When a version changes one of those, Settings says so and gives the one command that renews them.
 

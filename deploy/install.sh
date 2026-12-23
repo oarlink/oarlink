@@ -83,9 +83,9 @@ PINS=/dev/null
 case "$(uname -m)" in
     aarch64 | x86_64)
         # flywheel: gpiod for a sensor on a GPIO pin; PyPI has its wheels for 64-bit systems only.
-        # The tested package versions too: elsewhere not every one of them has a wheel.
         EXTRAS="$EXTRAS,flywheel"
-        PINS=$HERE/constraints.txt
+        # The tested package versions, on the Python they were tested on: not all exist for another
+        ! in_venv python -I -c 'import sys; sys.exit(sys.version_info[:2] != (3, 13))' || PINS=$HERE/constraints.txt
         ;;
 esac
 # A copy that oarlink can read: a home folder may be closed to other users
