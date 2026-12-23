@@ -183,6 +183,48 @@ def test_a_pause_at_the_front_where_the_pod_reads_differently():
     assert BACK_CM + 38 <= sum(paused) / len(paused) <= BACK_CM + 78
 
 
+def test_a_wrong_rest_level_does_not_last():
+    """23 Dec 2026: between two rows the rest level had drifted by some 0.05 g (nobody on the seat);
+    of the next row half the strokes went untimed. Wrong either way, it is right again in a few."""
+    samples = []
+    for line in DATA.read_text(encoding="ascii").splitlines():
+        if not line.startswith("#"):
+            when, g = line.split(",")
+            samples.append((float(when), float(g)))
+    right, _ = track(samples)
+    assert right.rest_level is not None
+    for wrong in (-0.12, -0.05, 0.05, 0.12):
+        t = PodTrack(lambda time, cm: None)
+        t.rest_level, t.forward = right.rest_level + wrong, right.forward
+        for when, g in samples:
+            t.feed(when, g)
+        assert t.strokes >= right.strokes, wrong
+        assert t.rest_level == pytest.approx(right.rest_level, abs=0.01), wrong
+
+
+def test_a_long_stop_does_not_teach_the_rest_level():
+    """Off the seat the pod reads a little differently, for minutes on end."""
+    pts, _ = stroke_profile(strokes=4)
+    samples = accelerations(pts)
+    end = samples[-1][0]
+    away = [(end + 0.01 * i, TILT_G + 0.025 * min(1.0, i / 500)) for i in range(1, 6000)]
+    t, _ = track(samples + away)
+    assert t.rest_level == pytest.approx(TILT_G, abs=0.01)
+
+
+def test_connected_again_starts_afresh():
+    t, _ = track(accelerations(stroke_profile()[0]))
+    forward = t.forward
+    assert t.rest_level is not None and forward is not None
+    t.restart()
+    fresh = vars(PodTrack(t.emit))
+    kept = {"forward", "strokes", "lost", "why"}  # the way it is mounted; the counts are for the log
+    assert t.forward == forward
+    assert {k: v for k, v in vars(t).items() if k not in kept} == {
+        k: v for k, v in fresh.items() if k not in kept
+    }
+
+
 def test_resting_at_the_front():
     pts, _ = stroke_profile(at_front=True, rest=1.5)
     t, out = track(accelerations(pts))

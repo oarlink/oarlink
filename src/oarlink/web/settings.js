@@ -370,7 +370,7 @@ $("peloton-copy").addEventListener("click", () => {  // plain http: no clipboard
 $("b-strava").addEventListener("click", async () => {
   try {
     const r = await api("/api/link/strava", { client_id: $("k-strava-id").value, client_secret: $("k-strava-secret").value });
-    location.href = r.url;  // to Strava, which sends the browser back here
+    window.top.location.href = r.url;  // to Strava, which sends the browser back here
   } catch (e) { say(e.message); }
 });
 for (const b of document.querySelectorAll("button.forget")) {

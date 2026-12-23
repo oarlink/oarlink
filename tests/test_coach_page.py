@@ -4,6 +4,7 @@ reads them (web.page_status, session_views.py), and the routes that serve them."
 import asyncio
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from test_coach import Rower
@@ -118,6 +119,10 @@ def test_page_status_with_the_coach_rowing():
     st = page_status(status(), out.page_state, now=WALL)
     json.dumps(st)  # what the page gets
     assert st["coach"]["power_bands"] and st["coach_note"] is None
+    assert st["coach"]["seat_sensor"] is False  # the page shows the pulley's rhythm bar
+    for port, there in ((None, False), ("pod not found", False), ("pod AA, resting until you row", True)):
+        out.seat = SimpleNamespace(port=port)
+        assert out.page_state()["seat_sensor"] is there
 
 
 def test_routes(tmp_path):

@@ -1954,8 +1954,9 @@ class IntervalCoach:
             )
             if self.baseline and self.easy_window
             else None,
-            # The Easy screen's rhythm bar (drive against recovery, last few strokes, low rates only).
-            "rhythm": _live_rhythm(self.stroke_log, now) if self.effort is None else None,
+            # The rhythm bar (drive against recovery, last few strokes, low rates only). In an effort
+            # too: its aim moves with the rate, and a bar that comes and goes makes the screen jump.
+            "rhythm": _live_rhythm(self.stroke_log, now),
             "technique": _live_technique(self.stroke_log, now, self.settings.technique_level),
             "workout": self._workout_state(now),
             "hr_zones": self.hr_zones,  # for the live heart-rate zone bar (screen, page, floating window)

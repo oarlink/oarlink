@@ -107,26 +107,53 @@ function plotRhythm(g, x, y, w, h, rhythm) {
       at += w * share;
     }
     g.restore();
-  } else { g.fillStyle = C.blue; g.beginPath(); g.roundRect(x, y, w * drive / (drive + recovery), h, r); g.fill(); }
+  } else {  // timed by the pulley alone: two parts, named too
+    const dw = w * drive / (drive + recovery);
+    g.fillStyle = C.blue; g.beginPath(); g.roundRect(x, y, dw, h, r); g.fill();
+    g.font = `${Math.round(h * 0.55)}px system-ui, sans-serif`; g.textAlign = "left"; g.textBaseline = "middle";
+    if (g.measureText("drive").width + 10 < dw) { g.fillStyle = "#000"; g.fillText("drive", x + 5, y + h / 2 + 1); }
+    if (dw + g.measureText("recovery").width * 2.6 < w) { g.fillStyle = C.fg; g.fillText("recovery", x + dw + 5, y + h / 2 + 1); }
+  }
   const aim = x + w / (1 + (rhythm.aim ?? 2));
   g.strokeStyle = C.fg; g.lineWidth = 2; g.beginPath(); g.moveTo(aim, y - 2); g.lineTo(aim, y + h + 2); g.stroke();
   g.font = `${Math.round(h * 0.62)}px system-ui, sans-serif`; g.fillStyle = segs ? C.fg : C.dim; g.textAlign = "right";
   g.textBaseline = "middle";
-  g.fillText(segs ? `${drive.toFixed(1)} s · 1:${rhythm.ratio.toFixed(1)}` : `drive ${drive.toFixed(1)} s · 1:${rhythm.ratio.toFixed(1)}`,
-             x + w - 8, y + h / 2 + 1);
+  g.fillText(`${drive.toFixed(1)} s · 1:${rhythm.ratio.toFixed(1)}`, x + w - 8, y + h / 2 + 1);
 }
 // The seat's technique, live (technique.py): each measure against its target, coloured by grade.
 const TECH = [["rhythm", "RHYTHM", "%", "<"], ["legs_stopped", "LEGS STOPPED", "%", ">"], ["style", "STYLE", "%", "<"],
               ["legs_rhythm", "LEGS RHYTHM", "%", "<"], ["legs_speed", "LEGS M/S", "", ">"]];
-function techTiles(tech) {
+const techWhole = (tech) => !!tech && TECH.every(([k]) => tech.measures[k]);
+function techTiles(tech, known = true) {
   return TECH.filter(([k]) => tech.measures[k]).map(([k, name, unit, sign]) => {
     const t = tech.measures[k];
+    if (!known) {  // not measured lately: the tile keeps its place
+      return `<div aria-label="${name}: not measured now"><b>–</b>${name} <span class="aim">${sign}${t.target}</span></div>`;
+    }
     // WCAG 1.4.1: the grade as a sign too, not only the colour of the edge (21 Dec 2026)
     const mark = { good: "\u2713", near: "~", off: "\u2717" }[t.grade] || "";
     const said = { good: "on target", near: "near the target", off: "off target" }[t.grade] || "";
     return `<div class="${t.grade}" aria-label="${name}: ${t.value}${unit}, aim ${sign}${t.target}, ${said}">` +
       `<b>${t.value}${unit} <span class="mark" aria-hidden="true">${mark}</span></b>${name} <span class="aim">${sign}${t.target}</span></div>`;
   }).join("");
+}
+
+// The rhythm bar and the technique tiles keep their places (23 Dec 2026, David: they came and went, and
+// the screen jumped with them). They come once, together and complete; then they stay until the row is
+// over. A stroke that wasn't measured leaves the last values, dimmed after a while and then a dash.
+const SEAT_FRESH_MS = 9000, SEAT_KEEP_MS = 30000;
+let seatShown = { on: false };
+function seatParts(coach, going, now = performance.now()) {
+  if (!coach || !going) { seatShown = { on: false }; return seatShown; }
+  const s = seatShown, sensor = coach.seat_sensor || !!coach.technique || !!s.tech;
+  const r = coach.rhythm;
+  if (r && (r.source === "seat" ? phaseSegments(r) : !sensor)) { s.rhythm = r; s.rAt = now; }
+  if (techWhole(coach.technique)) { s.tech = coach.technique; s.tAt = now; }
+  s.on = s.on || (!!s.rhythm && (!!s.tech || !sensor));
+  const age = (at) => now - at < SEAT_FRESH_MS ? "" : now - at < SEAT_KEEP_MS ? "held" : "gone";
+  s.rState = age(s.rAt);
+  s.tState = age(s.tAt);
+  return s;
 }
 
 // WCAG 1.1.1 (21 Dec 2026): each chart says in words what it shows, for a screen reader. Only the
@@ -147,6 +174,17 @@ function curveWords(curve, steady) {
   return `Force curve of the stroke: peak force at ${p}% of the drive` + (s === null ? "" : `; your Easy stroke peaks at ${s}%`);
 }
 
+function drawNoRhythm(canvas) {
+  describe(canvas, "Rhythm: not measured now");
+  const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const g = canvas.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = C.tile; g.beginPath(); g.roundRect(0, 2, w, h - 4, Math.min(6, h / 2 - 2)); g.fill();
+  g.font = `${Math.round((h - 4) * 0.55)}px system-ui, sans-serif`; g.fillStyle = C.dim; g.textBaseline = "middle";
+  g.fillText("rhythm –", 8, h / 2 + 1);
+}
 function drawRhythm(canvas, rhythm) {
   describe(canvas, `Rhythm: drive ${rhythm.drive_s.toFixed(1)} s, recovery ${rhythm.recovery_s.toFixed(1)} s, ` +
     `ratio 1 to ${rhythm.ratio.toFixed(1)}, aim 1 to ${(rhythm.aim ?? 2).toFixed(1)}`);
@@ -456,22 +494,31 @@ function renderRowing(st) {
     $("rDist").textContent = `${(m.distance_m ?? 0).toLocaleString("en-US")} m`;
   }
 
-  setBar("rPowBar", zoneBarHtml(pw));
+  // The zone bars keep their places too while a row goes on: dimmed when you stop a moment
+  const going = !!coach && !ready;
+  setBar("rPowBar", zoneBarHtml(pw), going);
   const hrz = hrNow(st);
-  setBar("rHrBar", hrz && hrz.zone ? zoneBarHtml(hrz, hrHead(hrz)) : "");
+  setBar("rHrBar", hrz && hrz.zone ? zoneBarHtml(hrz, hrHead(hrz)) : "", going);
 
   // The curve and the cue: the effort's, or Easy's (with its rhythm and technique), or Recovery's.
   $("rowing").classList.toggle("coached", !!coach);
   $("rCurveTile").hidden = !coach;
   // Under the curve only a cue or a note, not the banner's words again ("warming up", "RECOVERY")
   const repeats = ready || (coach && !effort && (recovery || (!CUES[coach.cue] && (!coach.waiting || coach.waiting === "warming up"))));
-  $("rCue").hidden = !coach || !cuesOn || !!repeats;
-  const rhythm = curve && !effort && !recovery && rowing ? coach.rhythm : null;
-  $("rRhythm").hidden = !rhythm;
-  if (rhythm) drawRhythm($("rRhythm"), rhythm);
-  const tech = curve && !recovery && rowing ? coach.technique : null;
-  $("rTech").hidden = !tech;
-  if (tech) $("rTech").innerHTML = techTiles(tech);
+  $("rCue").hidden = !coach || !cuesOn || ready;
+  $("rCue").style.visibility = repeats ? "hidden" : "";  // its place stays, or the curve grows and shrinks
+  const seat = seatParts(coach, !ready);
+  $("rRhythm").hidden = !seat.on;
+  $("rTech").hidden = !seat.on || !seat.tech;
+  if (seat.on) {
+    const quiet = recovery || !rowing;  // not judged now
+    $("rRhythm").classList.toggle("held", quiet || seat.rState === "held");
+    if (seat.rState === "gone") drawNoRhythm($("rRhythm")); else drawRhythm($("rRhythm"), seat.rhythm);
+    if (seat.tech) {
+      $("rTech").classList.toggle("held", quiet || seat.tState === "held");
+      $("rTech").innerHTML = techTiles(seat.tech, seat.tState !== "gone");
+    }
+  }
   const targets = st.app_targets || [];  // targets an FTMS app set (the app follows them itself)
   $("rAppTargets").hidden = !targets.length;
   $("rAppTargets").textContent = targets.length ? "App target · " + targets.join(" · ") : "";
@@ -632,8 +679,10 @@ function zoneBarHtml(o, head = "") {
 // The heart-rate heading, as Peloton's: the zone on the left, the heart rate in the middle, % of max right.
 const hrHead = (hz) => `<div class="zhead" style="color:${hz.colour}"><span>ZONE ${hz.zone}</span>`
   + `<b>♥ ${hz.bpm}</b><span class="dimmed">${hz.maxPct ? `${hz.maxPct}% MAX` : ""}</span></div>`;
-function setBar(id, html) {
-  const el = $(id);
+function setBar(id, html, keep = false) {
+  const el = $(id), kept = !html && keep && !el.hidden;
+  el.classList.toggle("held", kept);
+  if (kept) return;
   el.hidden = !html;
   if (html) el.innerHTML = html;
 }

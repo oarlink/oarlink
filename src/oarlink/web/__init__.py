@@ -120,13 +120,14 @@ def own_names() -> set[str]:
 
 # ---------------------------------------------------------------------------- server
 
+# Framed by its own pages only: in full screen, Live opens Settings and Devices over itself (nav.js)
 SECURITY_HEADERS = {
     "Content-Security-Policy": (
         "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; "
-        "media-src 'self' blob: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        "media-src 'self' blob: data:; frame-ancestors 'self'; base-uri 'none'; form-action 'self'"
     ),
     "X-Content-Type-Options": "nosniff",
-    "X-Frame-Options": "DENY",
+    "X-Frame-Options": "SAMEORIGIN",
     "Referrer-Policy": "no-referrer",
     "Cache-Control": "no-store",
 }

@@ -24,5 +24,63 @@ window.oarlinkNav = (() => {
     },
   };
   link("classes").hidden = !kept("hasClasses");
+
+  // Full screen (23 Dec 2026, David): a browser leaves it at every new page. So from Live in full
+  // screen, Settings and Devices open over it in a frame, and a link there comes back to this page.
+  const full = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const isPage = (url) => url.pathname === "/settings" || url.pathname === "/devices";
+  const onLive = location.pathname === "/";
+  let over = null, from = null;
+  function cover(on) {  // what lies under the frame can't be reached by keyboard or screen reader
+    for (const el of document.body.children) if (el !== over) el.inert = on;
+  }
+  function openOver(url) {
+    const was = over;
+    over = document.createElement("iframe");
+    over.id = "over";
+    over.title = url.pathname === "/settings" ? "Settings" : "Devices";
+    over.src = url.href;
+    if (was) was.replaceWith(over);
+    else {
+      from = document.activeElement;
+      document.body.append(over);
+      history.pushState({ over: true }, "");  // Back closes it
+      cover(true);
+    }
+    over.addEventListener("load", () => { if (over) over.contentWindow.focus(); });
+  }
+  function closeOver() {
+    if (!over) return;
+    over.remove();
+    over = null;
+    cover(false);
+    if (from && from.focus) from.focus({ preventScroll: true });
+  }
+  nav.go = (href) => {  // a link in the frame
+    const url = new URL(href, location.href);
+    if (!full()) { location.href = url.href; return; }
+    if (isPage(url)) { openOver(url); return; }
+    if (url.pathname !== "/") { location.href = url.href; return; }
+    closeOver();
+    history.replaceState(null, "");
+    if (url.hash && url.hash !== location.hash) location.hash = url.hash;
+    else if (!url.hash) link("live").click();
+  };
+  const above = window.parent !== window ? window.parent.oarlinkNav : null;
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest && e.target.closest("a[href]");
+    if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || a.target) return;
+    const url = new URL(a.href, location.href);
+    if (url.origin !== location.origin) return;
+    if (above) {
+      if (url.pathname === location.pathname && url.hash) return;  // a section of this page
+      e.preventDefault();
+      above.go(url.href);
+    } else if (onLive && full() && isPage(url)) {
+      e.preventDefault();
+      openOver(url);
+    }
+  });
+  if (onLive) window.addEventListener("popstate", (e) => { if (!(e.state && e.state.over)) closeOver(); });
   return nav;
 })();

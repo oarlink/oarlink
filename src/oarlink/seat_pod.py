@@ -114,6 +114,12 @@ PAUSE_S = 1.0  # still this long without a drive since the last rest: a pause, a
 #                (22 Dec 2026: today's rows with the slide 1.6 times as long lost nearly every stroke)
 SHUFFLE_CMS = 8.0  # a shuffle while parked: hardly moved, and no faster than this by the reckoning
 REST_LEARN = 0.2  # how fast the rest level follows the rests
+LEARN_S = 1.0  # ... in the first part of a rest after a drive, that is at the back with the rower on the
+# seat. A long stop taught it the level at the front or without the rower, 0.03 to 0.06 g off, after which
+# hardly a rest was known again: half of a row's strokes went untimed (23 Dec 2026).
+RELEARN_STROKES = 3  # this many drives in a row ending in a stop at another level, the same: that is the
+RELEARN_G = 0.015  # ... rest level (each within this of the one before)
+RELEARN_N = 40  # samples (0.4 s) such a stop lasts: an even part of the drive or the slide is shorter
 GAP_FILL_S = 0.5  # missing samples up to this long are filled in by a straight line
 MAX_SEGMENT_S = 8.0  # longer from rest to rest: not a stroke
 MIN_TRAVEL_CM, MAX_TRAVEL_CM = 5.0, 110.0
@@ -218,6 +224,9 @@ class PodTrack:
         self.lost = 0  # movements that couldn't be turned into positions
         self.why: dict[str, int] = {}  # ... and why
         self.rest_level: float | None = None  # x (g) at rest: gravity along the rails
+        self._learn_until: float | None = None  # this rest follows a drive: it teaches the level until then
+        self._drive_new = False  # a drive's pull since the last stop looked at for _elsewhere
+        self._elsewhere: list[float] = []  # the level of stops after a drive that aren't at the rest level
         self.forward: float | None = None  # the sign of x towards the front, learnt from the strokes
         self._pending: tuple[list[float], list[float], float] | None = (
             None  # a one-way move, direction unknown
@@ -230,6 +239,30 @@ class PodTrack:
         self._still_from: float | None = None  # looking still since, while not (yet) taken for a rest
         self._cycle_cm = BACK_CM  # the place at that end (_cycle's own place moves on with _provisional)
 
+    def restart(self) -> None:
+        """The pod was connected again: what it read before may be of another place or tilt."""
+        self.raw, self.resting, self.position = [], False, None
+        self.rest_level, self._learn_until, self._elsewhere = None, None, []
+        self._pending = self._cycle = self._level_here = self._still_from = None
+        self._drive_seen = self._drive_new = False
+        self._cycle_cm, self.last_t = BACK_CM, None  # (which way it is mounted, forward, stays)
+
+    def _stopped_elsewhere(self, level: float) -> bool:
+        """A stop after a drive at another level than the rest's: the same one a few strokes running is
+        the rest level itself. True once it is taken."""
+        lately = [g for _, g in self.raw[-RELEARN_N:]]
+        if not self._drive_new or len(lately) < RELEARN_N or max(lately) - min(lately) >= QUIET_RANGE_G:
+            return False
+        self._drive_new = False
+        if self._elsewhere and abs(level - self._elsewhere[-1]) > RELEARN_G:
+            self._elsewhere = []
+        self._elsewhere.append(level)
+        if len(self._elsewhere) < RELEARN_STROKES:
+            return False
+        self.rest_level = sum(self._elsewhere) / len(self._elsewhere)
+        self._elsewhere = []
+        return True
+
     def feed(self, t: float, x_g: float) -> None:
         self.raw.append((t, x_g))
         recent = [g for _, g in self.raw[-QUIET_N:]]
@@ -239,11 +272,16 @@ class PodTrack:
             level = sum(recent) / QUIET_N
             shaking = shaking_mg(recent)
             off = 0.0 if self.rest_level is None else abs(level - self.rest_level)
+            if off > REST_LEVEL_G and shaking <= ROLLING_MG and self._stopped_elsewhere(level):
+                off = 0.0
             if shaking > ROLLING_MG or (off > REST_LEVEL_G and not self._still_in_front(off)):
                 quiet = False
-            elif off <= REST_LEVEL_G and (self.resting or self.rest_level is None):
-                rl = self.rest_level
-                self.rest_level = level if rl is None else rl + REST_LEARN * (level - rl) / QUIET_N
+            elif self.rest_level is None:
+                self.rest_level = level
+            elif off <= REST_LEVEL_G:
+                self._elsewhere = []
+                if self.resting and self._learn_until is not None and t < self._learn_until:
+                    self.rest_level += REST_LEARN * (level - self.rest_level) / QUIET_N
         if self.resting:
             if quiet:
                 self._rest_to(t)
@@ -256,7 +294,7 @@ class PodTrack:
         else:
             pull = self.rest_level - x_g  # towards the back; which way that is may not be known yet
             if (abs(pull) if self.forward is None else pull * self.forward) >= DRIVE_G:
-                self._drive_seen = True
+                self._drive_seen = self._drive_new = True
         if quiet and not self._really_rests(t, PAUSE_S if off <= REST_LEVEL_G else PAUSE_S - FRONT_N * DT):
             quiet = False
         elif not quiet:
@@ -265,6 +303,7 @@ class PodTrack:
             self._movement()
             self.resting = True
             self._level_here = level if off > REST_LEVEL_G else None
+            self._learn_until = t + LEARN_S if self._drive_seen else None
             self._drive_seen, self._still_from = False, None
             self.raw = self.raw[-QUIET_N:]
             self._rest_to(t)
@@ -1012,7 +1051,7 @@ class PodSeatSensor:
             else:
                 await self._describe(client)
                 await self._subscribe_all(client)
-            self.track.resting, self.track.position, self.track.raw = False, None, []
+            self.track.restart()
             self._ready = True
             if self.app_driving:
                 log.info("Seat pod %s: connected for the Quiske app, which drives it", link.address)

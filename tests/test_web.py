@@ -80,7 +80,7 @@ def test_status_is_open_and_page_has_security_headers(tmp_path):
         r = await client.get("/api/status")
         assert r.status == 200 and (await r.json())["source"]["name"] == "SmartRow"
         page = await client.get("/")
-        assert "Content-Security-Policy" in page.headers and page.headers["X-Frame-Options"] == "DENY"
+        assert "Content-Security-Policy" in page.headers and page.headers["X-Frame-Options"] == "SAMEORIGIN"
         assert (await client.get("/settings.js")).status == 200
         settings = await (await client.get("/api/settings")).json()
         assert "pin_hash" not in settings["settings"]["web"] and settings["pin_set"]

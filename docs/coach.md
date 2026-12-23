@@ -6,7 +6,7 @@ The coach is on by default and works from the force curve: a SmartRow pulley, a 
 
 ## While you row
 
-- **Full screen.** The live page is made for the whole screen, without the browser's bars: tap **Full screen** at the top before you row (on a phone: under **Options**). Tap **Exit full screen** under **Options** to leave. The button is not there where the browser has no full screen, such as on an iPhone.
+- **Full screen.** The live page is made for the whole screen, without the browser's bars: tap **Full screen** at the top before you row (on a phone: under **Options**). It stays on when you open **Settings** or **Devices**. Tap **Exit full screen** under **Options** to leave. The button is not there where the browser has no full screen, such as on an iPhone.
 - **Your Easy stroke.** In the warm-up the curve area shows your Easy shape from your last row; then the coach learns today's, and each stroke is drawn over it.
 - **Efforts.** The coach finds your harder efforts by itself, compares each with your Easy stroke, and cues you during it: stronger finish, earlier push, longer strokes, better transition. Between efforts it cues your Easy rowing. **Stronger finish** is a short reminder: about five strokes, once per effort or stretch of Easy rowing. A finish that keeps fading is often tiredness or strength, so the coach then keeps quiet about it, shows **…** unless there is something else to say, and tells you in the summary.
 - **Rhythm.** The drive against the recovery, with an aim that moves with your stroke rate: about 1:2.2 at 20 strokes a minute, 1:1.5 at 30.

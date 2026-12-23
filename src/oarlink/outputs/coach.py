@@ -416,7 +416,9 @@ class CoachOutput:
         None until a stroke with a force curve has come in."""
         if not self.strokes_seen:
             return None
-        return self.coach.state(self.clock())
+        port = self.seat.port if self.seat is not None else None
+        # seat_sensor: one is there, so the page waits for its rhythm bar instead of the pulley's
+        return {**self.coach.state(self.clock()), "seat_sensor": bool(port) and port != "pod not found"}
 
     def status(self) -> dict[str, Any]:
         if not self.strokes_seen:

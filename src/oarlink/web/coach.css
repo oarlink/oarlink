@@ -118,9 +118,13 @@ section.on { display: flex; }
 .tech div { min-width: 0; font-variant-numeric: tabular-nums; }
 .tech b { white-space: nowrap; }
 .tech .aim { display: inline-block; min-width: 5ch; white-space: nowrap; }
+/* Not measured or judged just now: the last values stay, quieter */
+#rRhythm.held, .bandbar.held { opacity: .75; }
+.tech.held b { color: var(--dim); font-weight: 400; }
 .tech .good { border-bottom-color: var(--green); }
 .tech .near { border-bottom-color: var(--amber); }
 .tech .off { border-bottom-color: var(--red); }
+.tech.held div { border-bottom-color: var(--faint); }
 .apptargets { flex: none; color: var(--dim); text-align: center; font-size: clamp(11px, 2.4vmin, 20px); margin: 2px 0; }
 .footer.idle { color: var(--dim); }
 
