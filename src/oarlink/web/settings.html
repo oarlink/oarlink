@@ -377,8 +377,6 @@
     <span id="changes" class="muted" aria-live="polite"></span>
     <button type="button" id="save-again" hidden>Try again</button>
     <button type="button" id="restart-now" class="primary" hidden>Restart now</button>
-    <button type="button" id="logout">Log out</button>
-    <a class="btn" href="/setup">Step by step</a>
   </div>
 </form>
 <!-- Away from the bar's buttons (20 Dec 2026: the two buttons sat close together) -->
@@ -403,6 +401,13 @@
     <textarea id="upd-command" class="command" rows="4" readonly></textarea>
     <button type="button" id="upd-copy">Copy</button>
   </div>
+  <!-- Not in the bar under every section, where they looked like part of that section (23 Dec 2026) -->
+  <h3>This device</h3>
+  <p class="muted">It stays logged in until you haven't opened Oarlink on it for six months.</p>
+  <button type="button" id="logout">Log out</button>
+  <h3>Setting up</h3>
+  <p class="muted">The questions of the first time again, one by one, with the answers you have now.</p>
+  <a class="btn" href="/setup">Set up step by step</a>
   <h3>Restart and shut down</h3>
   <button type="button" id="restart">Restart Oarlink</button>
   <p class="muted">Shut down the Pi before you take its power off.</p>

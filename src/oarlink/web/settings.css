@@ -223,7 +223,6 @@ label:has(> input[type=checkbox]) > input, label:has(> input[type=radio]) > inpu
    it sits at the end of the section, so the fields get the screen */
 @media (max-width: 900px) {
   .actions:not(.dirty) { position: static; }
-  .actions.dirty #logout, .actions.dirty a.btn { display: none; }
 }
 .split[hidden] { display: none; }
 /* WCAG 1.4.3 (21 Dec 2026): grey text on white at 4.5:1 or more; #777 measured 4.48 */
@@ -265,7 +264,7 @@ label.choice > input[role=switch] ~ b, label.choice > input[role=switch] ~ span 
 @media (forced-colors: active) { input[role=switch]::before { background: ButtonText; }
   input[role=switch]:checked { background: Highlight; } }
 .actions #changes.warn { margin: 0; }
-#side a, .actions a.btn { box-sizing: border-box; }
+#side a, a.btn { box-sizing: border-box; }
 /* dark theme */
 :where([data-theme="dark"]) label.switch { border-bottom-color: #333; }
 :where([data-theme="dark"]) label.switch .help { color: #a0a0a0; }
