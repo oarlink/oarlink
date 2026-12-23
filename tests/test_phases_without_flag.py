@@ -97,3 +97,11 @@ def test_a_pulley_with_the_flag_keeps_its_own_times():
     assert smartrow.drive_flag(raw) is True
     d.feed(raw, 1.0)
     assert d._finish_t is None  # the flag says it
+
+
+def test_the_hands_stop_a_little_before_the_curve_comes():
+    """Test day 7 (23 Dec 2026): a phone on the handle turned round 0.13 s before the 'x' record."""
+    raw = b"x" + b"0" * 13
+    d = SmartRowDecoder()
+    d.feed(raw + f"{sum(raw) & 0xFF:02X}".encode() + b"\r", 10.0)
+    assert d._finish_t == pytest.approx(10.0 - 0.13)

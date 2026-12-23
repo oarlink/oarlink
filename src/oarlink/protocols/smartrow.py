@@ -45,9 +45,10 @@ FORCE_SAMPLES = 24
 # Without it (David's pulley sends plain digits) the force curve still says when the drive ended: its
 # first record, 'x', comes as the flag goes off (median 0.00 s, spread 0.04 s, 43 strokes of a V3 capture)
 # and, on 22 Dec 2026, 0.56 s after legs flat on the seat pod with a spread of 0.06 s (213 strokes, two
-# rows, the same in both; the records come every 0.1 s). That it is the finish itself: a motion sensor on
-# the handle (20 Dec 2026, 43 strokes at 22 spm) turned round 0.48 s after legs flat, which is 0.54 s at
-# the 18 spm of those rows.
+# rows, the same in both; the records come every 0.1 s). The finish itself is a little earlier: with a
+# phone on the handle (23 Dec 2026, 187 strokes) the hands stopped 0.13 s before the 'x' came, the same
+# in both rows and by both of the phone's routes, with a spread of 0.03 s.
+FINISH_BEFORE_X_S = 0.13
 FLAG_BYTE = 3
 FLAG_BIT = 0x10
 
@@ -203,7 +204,7 @@ class SmartRowDecoder:
             self.stopped = p[11:12] == b"!"
         elif kind == "x":
             self._curve_parts = [decode_force(p[6:14])]  # a repeated 'x' starts over
-            self._finish_t = time if flag is None else None
+            self._finish_t = time - FINISH_BEFORE_X_S if flag is None else None
         elif kind in "yz" and len(self._curve_parts) == "xyz".index(kind):
             self._curve_parts.append(decode_force(p[6:14]))
             if kind == "z":
