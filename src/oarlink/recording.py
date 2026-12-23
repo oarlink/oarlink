@@ -296,8 +296,12 @@ class Recorder:
             prev = None
         if self.id is not None and m.time - self._last_stroke_time > self.end_after_s:
             self._close()
-        if m.stroke_complete and m.force_curve_n and self._rows:
-            self._forces[len(self._rows) - 1] = list(m.force_curve_n)
+        if m.stroke_complete and self._rows:
+            if m.force_curve_n:
+                self._forces[len(self._rows) - 1] = list(m.force_curve_n)
+            # Here, not when the count goes up: a pulley counts at the catch, with the new drive's flag on
+            if (times := self._stroke_times(m)) is not None:
+                self._times[len(self._rows) - 1] = times
         if self.id is not None and m.temperature_c is not None:
             t = round(max(0.0, m.time - self._first_stroke_time), 1)
             if not self._temperatures or t - self._temperatures[-1][0] >= TEMPERATURE_EVERY_S:
@@ -308,9 +312,6 @@ class Recorder:
             self._open(prev, m.time)
         self._last_stroke_time = m.time
         self._add_row(m)
-        times = self._stroke_times(m)
-        if times is not None:
-            self._times[len(self._rows) - 1] = times
         if m.time - self._last_write >= self.refresh_s:
             self._write_beside()
 

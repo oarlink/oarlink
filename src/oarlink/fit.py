@@ -40,6 +40,7 @@ from typing import Any
 
 from . import activity
 from .coach import drive_end, peak_position
+from .devices_view import plain_name
 
 FIT_EPOCH = 631065600  # 1989-12-31T00:00:00Z in Unix time
 PROFILE_VERSION = 21223  # 21.223, the profile the field numbers were checked against
@@ -86,7 +87,7 @@ LAP_TRIGGER_MANUAL = 0
 INTENSITY_ACTIVE, INTENSITY_WARMUP, INTENSITY_COOLDOWN, INTENSITY_RECOVERY, INTENSITY_INTERVAL = 0, 2, 3, 4, 5
 
 # Per-stroke rowing data as developer fields, as the Rowing Data Standard lays them out (Rowing Industry
-# Trade Association, github.com/Rowing-Industry-Trade-Association/rowing-data-standard, v1.0-RC): its
+# Trade Association, github.com/Rowing-Industry-Trade-Association/rowing-data-standard, 1.0): its
 # application id, protocol version and field ids, so a reader that knows the standard (intervals.icu
 # among them) gets the rowing detail. (number, name, base type, scale, units, array size), as
 # SmartRowBridge's fitfile.py writes them. The SmartRow samples force at fixed distances along the
@@ -99,12 +100,13 @@ RECORD_FIELDS = [
     (3, "StrokeRecoveryTime", UINT16, 1, "ms", 1),
     (6, "AverageDriveForce", UINT16, 10, "N", 1),
     (7, "PeakDriveForce", UINT16, 10, "N", 1),
-    (17, "PeakForcePositionNorm", UINT16, 1, "", 1),  # 0-10000: ten-thousandths of the drive
+    (17, "PeakForcePositionNorm", UINT16, 100, "%", 1),  # of the drive
     (19, "StrokeWork", UINT16, 1, "J", 1),  # the whole stroke cycle
     (90, "InstrokeAbscissaType", UINT8, 1, "", 1),
     (91, "InstrokeSampleInterval", UINT16, 1, "mm", 1),
     (92, "InstrokePointCount", UINT8, 1, "", 1),
     (60, "HandleForceCurve", UINT16, 10, "N", FORCE_POINTS),
+    (97, "TimestampMs", UINT16, 1, "ms", 1),  # past the record's own second
 ]
 SESSION_FIELDS = [(10, "RecordingStrategy", UINT8, 1, "", 1)]
 STROKE_BOUNDARY = 1  # RecordingStrategy: one record per stroke
@@ -394,6 +396,29 @@ def strokes(record: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
+def whole_strokes(record: dict[str, Any]) -> list[dict[str, Any]]:
+    """strokes(), with every figure of one row from one and the same stroke, as the standard asks (2.2).
+
+    A SmartRow counts a stroke at its catch and gives the power, rate and length of a stroke after its
+    finish. So a row, made when the count goes up, has those of the stroke that has just ended, while
+    the force curve and the drive's times that come next belong to the new one: they go one row on.
+    The power is the pulley's from finish to finish (23 Dec 2026, 394 strokes in four rows: work over
+    the time between finishes within 2 %, between the catches around the stroke 4 %), as are the
+    drive's times; the distance per stroke here is taken over that same time, not between the counts."""
+    rows = strokes(record)
+    if plain_name(str(record.get("source") or "")).lower() != "smartrow":
+        return rows
+    own = ("force_n", "drive_s", "recovery_s")
+    for n in range(len(rows) - 1, -1, -1):
+        for key in own:
+            rows[n].pop(key, None)
+            if n and key in rows[n - 1]:
+                rows[n][key] = rows[n - 1][key]
+        if rows[n].get("pace_s") and rows[n]["spm"]:
+            rows[n]["cycle_m"] = 500.0 / rows[n]["pace_s"] * 60.0 / rows[n]["spm"]
+    return rows
+
+
 def _stroke_fields(stroke: dict[str, Any]) -> dict[int, Any]:
     """The stroke's rowing detail as the standard's developer fields; a value not measured is left
     out (the standard: omit, never a placeholder). (SmartRowBridge's _stroke_fields.)"""
@@ -410,7 +435,7 @@ def _stroke_fields(stroke: dict[str, Any]) -> dict[int, Any]:
         force += [0] * (FORCE_POINTS - len(force))
         count = drive_end(force) + 1
         curve = force[:count]
-        values.update({6: sum(curve) / count, 7: max(curve), 17: peak_position(force) * 100})
+        values.update({6: sum(curve) / count, 7: max(curve), 17: peak_position(force)})
         # The curve only with its axis (the standard: always together): the handle positions, catch
         # to finish evenly spaced, need the stroke's length.
         if length_mm and count > 1:
@@ -435,7 +460,7 @@ def _lap_stats(inside: list[dict[str, Any]]) -> dict[str, Any]:
 
 def build(record: dict[str, Any]) -> bytes:
     """The FIT file for a saved session (recording.py)."""
-    rows = strokes(record)
+    rows = whole_strokes(record)
     if not rows:
         raise ValueError("no strokes in this session")
     t0 = float(record["started_at"])
@@ -465,11 +490,12 @@ def build(record: dict[str, Any]) -> bytes:
         speed = _speed(row, prev)
         if speed is not None:
             speeds.append(speed)
-        step = row["distance_m"] - prev["distance_m"] if prev is not None else 0
+        step = row.get("cycle_m") or (row["distance_m"] - prev["distance_m"] if prev is not None else 0)
+        at_ms = round((t0 + row["t"]) * 1000)  # whole seconds, never rounded up, and the rest beside it
         w.add(
             RECORD,
-            dev=_stroke_fields(row),
-            timestamp=fit_time(t0 + row["t"]),
+            dev={**_stroke_fields(row), 97: at_ms % 1000},
+            timestamp=fit_time(at_ms // 1000),
             distance=row["distance_m"],
             speed=speed,
             power=row["power_w"] or None,

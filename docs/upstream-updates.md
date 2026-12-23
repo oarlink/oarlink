@@ -11,7 +11,7 @@ Review (maintainer, 23 Dec 2026); nothing here has to wait for, or be in, releas
 - PiRowFlo `dee3efc` not needed: Oarlink takes each Rower Data message by itself, and a heart rate counts for 5 seconds (`HEART_RATE_STALE_S` in `session.py`), so it can't freeze.
 - SmartRowBridge `1c9cfd3` to `4cd6b20` (the start of a long row against its last 15 minutes): after the release, to decide then.
 - qdomyos-zwift `df907cf5f`: after the release. Oarlink finds these six Dyaco rowers when they advertise the FTMS service; for those that don't, their names are not in `FTMS_ROWER_NAMES` (`ftms_ble.py`) yet.
-- Rowing Data Standard 1.0: after the release. The values Oarlink writes stay valid; to change are the scale and unit of `PeakForcePositionNorm`, and to check are the stroke cycle behind the power and whether `TimestampMs` adds anything.
+- Rowing Data Standard 1.0: taken over on 23 Dec 2026 (`fit.py`): the scale and unit of `PeakForcePositionNorm`, `TimestampMs`, and all figures of a record from one stroke cycle. A SmartRow's power goes from finish to finish; its force curve was written with the stroke after it. The files of four real rows read without errors in the standard's own reader.
 - PM5 firmware: 178.067 is Concept2's newest for this PM5 (read on 23 Dec 2026). `.github/workflows/versions.yml` compares it from now on.
 
 ### PiRowFlo (inonoob/pirowflo, master)

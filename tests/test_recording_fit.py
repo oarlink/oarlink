@@ -253,6 +253,44 @@ def test_drive_and_recovery_times_from_the_drive_flag_reach_the_fit_file(tmp_pat
     assert fit.build(record)  # the activity file is still written
 
 
+def test_a_smartrows_figures_of_one_row_are_of_one_stroke():
+    """It counts at the catch and gives a stroke's power after its finish (23 Dec 2026): the curve
+    saved with a row belongs to the next one."""
+    from oarlink import fit
+
+    record = {
+        "source": "smartrow (chosen automatically)",
+        "columns": recording.COLUMNS,
+        "rows": [[3.5 * n, 13.0 * n, n + 1, 18.0, 100 + n, 125.0, 130, 140.0] for n in range(4)],
+        "force_curves": {"0": [0, 10, 0], "1": [0, 20, 0], "2": [0, 30, 0], "3": [0, 40, 0]},
+        "stroke_times": {"1": [1.1, 2.3]},
+    }
+    rows = fit.whole_strokes(record)
+    assert [r.get("force_n") for r in rows] == [None, [0, 10, 0], [0, 20, 0], [0, 30, 0]]
+    assert "drive_s" not in rows[1] and rows[2]["drive_s"] == 1.1 and "drive_s" not in rows[3]
+    assert rows[2]["cycle_m"] == pytest.approx(4.0 * 60 / 18)  # 2:05 is 4 m/s, over the stroke's own time
+    assert [r["power_w"] for r in rows] == [100, 101, 102, 103]
+    other = fit.whole_strokes({**record, "source": "Concept2 PM5"})
+    assert other[1]["force_n"] == [0, 20, 0] and "cycle_m" not in other[1]
+
+
+def test_the_drives_times_of_a_pulley_that_counts_during_the_drive(tmp_path):
+    from oarlink.metrics import Capabilities, Metrics, SessionState
+
+    def send(t, n, **what):
+        rec.update(Metrics(time=t, state=SessionState.ROWING, capabilities=Capabilities(), strokes=n,
+                           distance_m=n * 10.0, stroke_rate_spm=20.0, **what))  # fmt: skip
+
+    rec = recording.Recorder(tmp_path, wall_clock=lambda: 1_800_000_000.0)
+    for n in range(1, 41):  # as the V3 capture: drive on, count, drive off, curve
+        send(n * 3.0, n - 1, drive_start=True)
+        send(n * 3.0 + 0.2, n)
+        send(n * 3.0 + 1.0, n, recovery_start=True)
+        send(n * 3.0 + 1.5, n, stroke_complete=True, force_curve_n=(0, 9, 0))
+    times = recording.read(tmp_path, rec.finish())["stroke_times"]
+    assert len(times) == 39 and sum(times["5"]) == pytest.approx(3.0)
+
+
 def test_a_source_without_a_drive_flag_has_no_stroke_times(tmp_path):
     from oarlink.metrics import Capabilities, Metrics, SessionState
 
