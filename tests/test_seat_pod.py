@@ -183,6 +183,31 @@ def test_a_pause_at_the_front_where_the_pod_reads_differently():
     assert BACK_CM + 38 <= sum(paused) / len(paused) <= BACK_CM + 78
 
 
+def test_the_strokes_after_a_pause_at_the_front_are_kept():
+    """23 Dec 2026: the slide to the pause came out as there and back, and the two strokes rowed on
+    from it without a rest at the back were lost."""
+    samples = []
+    path = DATA.with_name("pod_front_pause_2026-12-23.csv")
+    for line in path.read_text(encoding="ascii").splitlines():
+        if not line.startswith("#"):
+            when, g = line.split(",")
+            samples.append((float(when), float(g)))
+    t, out = track(samples)
+    assert t.lost == 0
+    times = [when for when, _ in out if when > 6]
+    assert max(b - a for a, b in itertools.pairwise(times)) < 0.05
+
+    def reach(a, b):
+        cms = [cm - BACK_CM for when, cm in out if a <= when <= b]
+        return round(min(cms)), round(max(cms))
+
+    assert reach(17.0, 21.0) == (70, 70)  # still in front, not at the back
+    low, high = reach(22.0, 23.5)  # the drive from the pause ends at the back stop ...
+    assert abs(low) <= 2
+    low, high = reach(22.5, 25.5)  # ... and the stroke rowed on from it has its whole travel
+    assert 62 <= high - low <= 78
+
+
 def test_a_wrong_rest_level_does_not_last():
     """23 Dec 2026: between two rows the rest level had drifted by some 0.05 g (nobody on the seat);
     of the next row half the strokes went untimed. Wrong either way, it is right again in a few."""

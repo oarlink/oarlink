@@ -123,6 +123,7 @@ RELEARN_N = 40  # samples (0.4 s) such a stop lasts: an even part of the drive o
 GAP_FILL_S = 0.5  # missing samples up to this long are filled in by a straight line
 MAX_SEGMENT_S = 8.0  # longer from rest to rest: not a stroke
 MIN_TRAVEL_CM, MAX_TRAVEL_CM = 5.0, 110.0
+TOPS_N, TOPS_MIN = 9, 3  # strokes whose top in front gives the place of a pause there; at least this many
 ROUND_TRIP = 0.15  # a movement whose top speed one way is below this share of the other went one way
 WRONG_WAY = 0.25  # a stroke may go this share of its travel the wrong way (noise), no more
 BACK_CM = 30.0  # where the back stop is put (the lidar's readings are whole cm above 0)
@@ -211,6 +212,20 @@ def stroke_positions(acc_g: list[float]) -> tuple[list[float], list[float]] | No
     return x, v
 
 
+def fitted(acc_g: list[float], start: float, end: float, end_speed: float = 0.0) -> list[float]:
+    """Places (cm) from still at `start` to `end` with the speed there known too: the bias in the
+    acceleration, growing linearly, is what makes them hold."""
+    n = len(acc_g)
+    v0, x0 = _integrate([g * G_CMS2 for g in acc_g])
+    v1, x1 = _integrate([1.0] * n)
+    v2, x2 = _integrate([k * DT for k in range(n)])
+    det = v1[-1] * x2[-1] - v2[-1] * x1[-1]
+    dv, dx = v0[-1] - end_speed, x0[-1] - (end - start)
+    c0 = (dv * x2[-1] - v2[-1] * dx) / det
+    c1 = (v1[-1] * dx - x1[-1] * dv) / det
+    return [start + x0[k] - c0 * x1[k] - c1 * x2[k] for k in range(n)]
+
+
 class PodTrack:
     """Accelerometer samples in (arrival time, x in g); seat readings out (time, cm)."""
 
@@ -238,6 +253,7 @@ class PodTrack:
         self._level_here: float | None = None  # what the pod read at a rest in front, if differently
         self._still_from: float | None = None  # looking still since, while not (yet) taken for a rest
         self._cycle_cm = BACK_CM  # the place at that end (_cycle's own place moves on with _provisional)
+        self._tops: deque[float] = deque(maxlen=TOPS_N)  # how far to the front the last strokes went
 
     def restart(self) -> None:
         """The pod was connected again: what it read before may be of another place or tilt."""
@@ -245,6 +261,7 @@ class PodTrack:
         self.rest_level, self._learn_until, self._elsewhere = None, None, []
         self._pending = self._cycle = self._level_here = self._still_from = None
         self._drive_seen = self._drive_new = False
+        self._tops.clear()
         self._cycle_cm, self.last_t = BACK_CM, None  # (which way it is mounted, forward, stays)
 
     def _stopped_elsewhere(self, level: float) -> bool:
@@ -300,7 +317,8 @@ class PodTrack:
         elif not quiet:
             self._still_from = None
         if quiet:
-            self._movement()
+            if not self._front_pause(level if off > REST_LEVEL_G else None):
+                self._movement()
             self.resting = True
             self._level_here = level if off > REST_LEVEL_G else None
             self._learn_until = t + LEARN_S if self._drive_seen else None
@@ -382,6 +400,69 @@ class PodTrack:
             t += DT
         return grid, acc
 
+    def _front_pause(self, level: float | None) -> bool:
+        """A movement to or from a pause at the front, told by what the pod reads there (`level`; None:
+        this rest is at the back). The bias is another one at each end, so worked out from one end the
+        seat came to stand anywhere, and the next 2 or 3 strokes were lost (23 Dec 2026). But both
+        ends are known: the back stop, and where the strokes before it turned. False: not such a
+        movement, or it can't be worked out this way."""
+        here, forward = self._level_here, self.forward
+        if (level is None and here is None) or forward is None or len(self._tops) < TOPS_MIN:
+            return False
+        if self.rest_level is None or self._cycle is not None:
+            return False  # rowed on without rests: the cycle's own end is too rough to start from
+        if self.raw[-1][0] - self.raw[0][0] > MAX_SEGMENT_S:
+            return False
+        front = statistics.median(self._tops)
+        if level is not None and here is not None:
+            if self._drive_seen:
+                return False
+            self.position, self._pending = front, None  # rocking in front
+            return True
+        raw = self.raw
+        if level is not None:  # it stood still from here on: a long stop would blur the way there
+            last = len(raw) - 1
+            while last > 0 and abs(raw[last][1] - level) < REST_LEVEL_G:
+                last -= 1
+            raw = raw[: last + 2]
+        even = self._even(raw)
+        if even is None or len(even[0]) < 20:
+            return False
+        grid, acc = even
+        dyn = [forward * (g - self.rest_level) for g in acc]
+        if level is None:
+            xs = self._back_between(fitted(dyn, front, BACK_CM), front)
+        else:
+            xs = fitted(dyn, BACK_CM, front)
+        room = WRONG_WAY * (front - BACK_CM)
+        if min(xs) < BACK_CM - room or max(xs) > front + room:
+            return False
+        for t, cm in zip(grid, xs, strict=True):
+            self._out(t, cm)
+        self._pending = None
+        self.position = front if level is not None else BACK_CM
+        if level is None:
+            self.strokes += 1
+        else:  # ... and still there since
+            t = grid[-1] + DT
+            while t <= self.raw[-1][0] + 1e-9:
+                self._out(t, front)
+                t += DT
+        return True
+
+    @staticmethod
+    def _back_between(xs: list[float], front: float) -> list[float]:
+        """Rowed on after the pause: the seat was at the back stop between the drives too. That one
+        place put right (it came out some 10 cm off), the rest in proportion."""
+        half = (front + BACK_CM) / 2
+        away = next((k for k, x in enumerate(xs) if x < half), len(xs))
+        again = next((k for k in range(away, len(xs)) if xs[k] > half), None)
+        if again is None:
+            return xs
+        low = min(range(away, again), key=lambda k: xs[k])
+        off, end = xs[low] - BACK_CM, len(xs) - 1
+        return [x - off * (k / low if k <= low else (end - k) / (end - low)) for k, x in enumerate(xs)]
+
     def _movement(self) -> None:
         """The samples from the last rest to this one: positions, if they make a stroke."""
         if self._cycle is not None:  # strokes without rests until now: the last one ends here
@@ -431,6 +512,7 @@ class PodTrack:
                 self._lose("wrong way")
                 return
             base = BACK_CM
+            self._tops.append(BACK_CM + hi)
         else:  # from a rest at the front (a pause at the catch), back and out again
             if hi > WRONG_WAY * travel:
                 self._lose("wrong way")
@@ -612,6 +694,7 @@ class PodTrack:
         for t, p in zip(grid, pos, strict=True):
             self._out(t, BACK_CM + p - lo)
         self.forward = forward
+        self._tops.append(BACK_CM + travel)
         self._cycle_cm = BACK_CM + pos[-1] - lo
         self._cycle = (grid[-1], self._cycle_cm, forward * v[-1], mean)
         self.position = None
@@ -635,14 +718,7 @@ class PodTrack:
         n = len(acc)
         if n < 20 or (n - 1) * DT > MAX_SEGMENT_S:
             return
-        v0, x0 = _integrate([forward * (g - self.rest_level) * G_CMS2 for g in acc])
-        v1, x1 = _integrate([1.0] * n)
-        v2, x2 = _integrate([k * DT for k in range(n)])
-        det = v1[-1] * x2[-1] - v2[-1] * x1[-1]
-        dv, dx = v0[-1] - speed, x0[-1] - (end - start)
-        c0 = (dv * x2[-1] - v2[-1] * dx) / det
-        c1 = (v1[-1] * dx - x1[-1] * dv) / det
-        xs = [start + x0[k] - c0 * x1[k] - c1 * x2[k] for k in range(n)]
+        xs = fitted([forward * (g - self.rest_level) for g in acc], start, end, speed)
         travel = max(xs) - min(xs)
         if not MIN_TRAVEL_CM <= travel <= MAX_TRAVEL_CM or min(xs) < BACK_CM - WRONG_WAY * travel:
             return
