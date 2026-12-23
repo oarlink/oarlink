@@ -128,3 +128,64 @@ def test_the_page_gets_the_sessions_own_time_and_metres(tmp_path):
     control.act("finish")
     after = control.status()
     assert after["session"] is None and "elapsed_s" not in after and "distance_m" not in after
+
+
+def test_delete_a_saved_session(tmp_path):
+    pytest.importorskip("aiohttp")
+    from aiohttp.test_utils import TestClient, TestServer
+
+    from oarlink import settings as settings_mod
+    from oarlink.web import WebServer, hash_pin
+
+    r, rec, _out, control = rowing(tmp_path)
+    r.row(100, 105)
+    old = control.act("finish")["session"]
+    (tmp_path / f"{old}.uploads.json").write_text("{}")
+    (tmp_path / f"{old}.pod.csv").write_text("t\n")
+    r.row(100, 105)
+    rec._write_beside()
+    s = settings_mod.Settings()
+    s.web.pin_hash = hash_pin("4321")
+    server = WebServer(
+        status=lambda: {"time": WALL, "source": {"name": "SmartRow", "connected": True}, "metrics": None},
+        settings=s,
+        settings_path=tmp_path / "settings.toml",
+        restart=lambda: None,
+        sessions_dir=tmp_path,
+        session_control=control,
+    )
+
+    async def go():
+        async with TestClient(TestServer(server.app)) as client:
+            h = {"Origin": str(client.make_url("")).rstrip("/")}
+
+            async def delete(session):
+                return await client.post("/api/session/delete", json={"session": session}, headers=h)
+
+            assert (await delete(old)).status == 401
+            await client.post("/api/login", json={"pin": "4321"}, headers=h)
+            for wrong in ("", "../settings", "2020-01-01T000000", None):
+                assert (await delete(wrong)).status == 404
+            assert (await delete(rec.id)).status == 409  # still being rowed
+            assert (await delete(old)).status == 200
+            assert old not in [x["id"] for x in await (await client.get("/sessions.json")).json()]
+            assert (await client.get(f"/session/{old}.json")).status == 404
+            assert (await delete(old)).status == 404
+
+    asyncio.run(go())
+    # moved with everything that belongs to it, so it can be put back
+    kept = sorted(p.name for p in (tmp_path / recording.DISCARDED).iterdir())
+    assert kept == [f"{old}.json", f"{old}.pod.csv", f"{old}.uploads.json"]
+
+
+def test_a_session_that_cannot_be_moved_stays_whole(tmp_path, monkeypatch):
+    name = "2026-12-23T101500"
+    (tmp_path / f"{name}.json").write_text("{}")
+    (tmp_path / f"{name}.pod.csv").write_text("t\n")
+
+    def refuse(self, target):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(type(tmp_path), "replace", refuse)
+    assert [n for n, _ in recording.move_aside(tmp_path, name)] == [f"{name}.json"]
+    assert (tmp_path / f"{name}.pod.csv").exists()

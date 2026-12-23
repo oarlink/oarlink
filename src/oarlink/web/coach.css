@@ -193,6 +193,8 @@ aside .row .sub { color: var(--dim); font-size: .85em; }
 #session { overflow-y: auto; -webkit-user-select: text; user-select: text; }
 #layout.reviewing aside { display: none !important; }
 #layout.reviewing { grid-template-columns: minmax(0, 1fr) !important; }  /* a saved session: the whole width */
+.sessend { margin: 18px 0 6px; } .sessend button { min-height: 44px; }
+button.danger { color: var(--red); border-color: var(--red); }
 .sessbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .sessbar select { flex: 1 1 12em; min-width: min(12em, 100%); max-width: 100%; font: inherit; font-size: var(--label); color: var(--fg);
   background: var(--tile); border: 1px solid var(--faint); border-radius: 10px; padding: 6px 8px; }

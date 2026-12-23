@@ -1109,6 +1109,39 @@ $("ssAgain").addEventListener("click", async () => {
   }
 });
 
+// Delete a saved session (23 Dec 2026, David: it could only be done on the Pi). What was sent to
+// Strava or intervals.icu stays there, so the question says so.
+$("ssDelete").addEventListener("click", async () => {
+  const s = openSession;
+  if (!s) return;
+  const sent = sentTo(s).replace(" \u00b7 sent to ", "");
+  const question = `Delete the session of ${fmtWhen(s.started_at)}, ${fmtKm(s.distance_m)}? ` +
+    "It leaves Sessions and Progress. Its files go to the discarded folder on the Pi." +
+    (sent ? ` What was sent to ${sent} stays there: delete it there too.` : "");
+  if (!confirm(question)) return;
+  const btn = $("ssDelete");
+  btn.disabled = true;
+  try {
+    const r = await fetch("/api/session/delete", { method: "POST", headers: { "Content-Type": "application/json" },
+                                                   body: JSON.stringify({ session: s.id }) });
+    const answer = await r.json().catch(() => ({}));
+    if (r.status === 401) return toLogin();
+    if (!r.ok) throw new Error(answer.error || `Failed (${r.status})`);
+    openSession = null;
+    progressData = null;
+    history.replaceState(null, "", "#sessions");  // Back does not lead to the one that is gone
+    await loadSessions();
+    await openSessionView();
+    $("session").scrollTop = 0;
+    note("Session deleted");
+    $("sessPick").focus({ preventScroll: true });
+  } catch (e) {
+    note(e.message === "Failed to fetch" ? "Can't reach the Pi" : e.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
 // ------------------------------------------------------------------ the session over time, and its laps
 // (13 Dec 2026, UX review B1): what rowers look at first after intervals. Worked out from the saved
 // strokes (/strokes/<id>.json), so older sessions have it too.
@@ -1377,6 +1410,8 @@ function renderSession(s) {
     `In progress · saved ${new Date(s.saved_at * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`) +
     sentTo(s);
   drawUploads(s);
+  // The one still being rowed: Discard, on Live
+  hide($("ssDelete"), !!(state && state.session && state.session.session === s.id));
   const stats = [
     ["TIME", fmtTime(s.rowing_s), `${s.strokes} strokes`],
     ["DISTANCE", fmtKm(s.distance_m), `${Math.round(s.rowing_s && s.distance_m ? s.rowing_s * 500 / s.distance_m : 0) ? fmtPace(Math.round(s.rowing_s * 500 / s.distance_m)) + " /500 m" : ""}`],

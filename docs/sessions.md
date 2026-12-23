@@ -6,6 +6,8 @@
 
 Every session is saved on the Pi, in `/var/lib/oarlink/sessions`; a running one is written every minute. A session starts with your first stroke and ends two minutes after your last, or when you tap **Done**. While rowing you can also mark it as **Drills** (saved and uploaded without the coach's analysis) or **Discard** it.
 
+To remove a session later, open it and choose **Delete session** at the bottom. It then leaves Sessions and Progress. Its files go to `/var/lib/oarlink/sessions/discarded` on the Pi, so a mistake can be undone by moving them back. What was already sent to Strava or intervals.icu stays there: delete it there too.
+
 **Sessions**, in the bar on every page, shows each saved session: the row over time, the efforts as a table, what the coach saw, Claude's report, and pictures for Strava. **Progress** shows the weeks.
 
 With a rower that sends the force curve, a session also shows **your stroke, quarter by quarter**: the average curve of the first and the last quarter of your Easy rowing, and the force at one place in the drive, stroke by stroke. It shows where in the stroke you lose force as you tire. Efforts, the 35 seconds after them and the first two minutes are left out, so that like is compared with like; a change is only named when it is 5% or more and larger than the strokes' own variation. It needs 40 such strokes; a short row without efforts is taken whole, if it has 40 in all. Drills are left out.

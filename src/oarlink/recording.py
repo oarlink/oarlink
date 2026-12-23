@@ -172,6 +172,26 @@ def list_ids(directory: Path) -> list[str]:
     return sorted(p.stem for p in directory.glob("*.json") if ID_PATTERN.match(p.stem))
 
 
+def move_aside(directory: Path, session_id: str) -> list[tuple[str, OSError]]:
+    """Move a session's files to the DISCARDED folder: it is then no session of the pages, the
+    coach, the uploads or the index any more, and can be moved back by hand. The session itself goes
+    first: where that fails nothing is moved. Returns what could not be moved, and why."""
+    bin_dir = directory / DISCARDED
+    failed = []
+    for suffix in (".json", ".uploads.json", ".claude.json", *RAW_SUFFIXES):
+        src = directory / f"{session_id}{suffix}"
+        if not src.exists():
+            continue
+        try:
+            bin_dir.mkdir(exist_ok=True)
+            src.replace(bin_dir / src.name)
+        except OSError as exc:
+            failed.append((src.name, exc))
+            if suffix == ".json":
+                break
+    return failed
+
+
 # How many of the newest sessions are checked at the start for one that was never closed
 INTERRUPTED_LOOK_BACK = 5
 
@@ -376,17 +396,10 @@ class Recorder:
         if len(rows) >= self.min_strokes:  # what was rowed since the last save goes along
             with contextlib.suppress(OSError):
                 write_json(session_path(self.directory, session_id), {**record, "discarded": True})
-        bin_dir = self.directory / DISCARDED
-        for suffix in (".json", ".uploads.json", ".claude.json", *RAW_SUFFIXES):
-            src = self.directory / f"{session_id}{suffix}"
-            if src.exists():
-                try:
-                    bin_dir.mkdir(exist_ok=True)
-                    src.replace(bin_dir / src.name)
-                except OSError as exc:
-                    log.warning("Could not move %s to %s: %s", src.name, bin_dir, exc)
+        for name, exc in move_aside(self.directory, session_id):
+            log.warning("Could not move %s to the %s folder: %s", name, DISCARDED, exc)
         where = f"; already uploaded to {', '.join(sent)}" if sent else ""
-        log.info("Session %s discarded: moved to %s%s", session_id, bin_dir, where)
+        log.info("Session %s discarded: moved to %s%s", session_id, self.directory / DISCARDED, where)
         return session_id, sent
 
     def _open(self, before: Metrics, first_stroke_time: float) -> None:

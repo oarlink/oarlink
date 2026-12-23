@@ -401,6 +401,7 @@ class WebServer:
         app.router.add_post("/api/update/check", self._update_check)
         app.router.add_post("/api/update/install", self._update_install)
         app.router.add_post("/api/session", self._session_action)
+        app.router.add_post("/api/session/delete", self._delete_session)
         app.router.add_post("/api/uploads/again", self._upload_again)
         app.router.add_post("/api/workout/ready", self._workout_ready)
         app.router.add_get("/setup", self._file("setup.html", "text/html"))
@@ -1177,6 +1178,32 @@ class WebServer:
         # On the event loop, as the recorder's own updates (a few small file operations).
         result = self.session_control.act(action, bool(body.get("on", True)))
         return self._json({"ok": True, **result})
+
+    async def _delete_session(self, request: web.Request) -> web.Response:
+        """Delete on a saved session's page: its files go to the discarded folder (23 Dec 2026)."""
+        if (refused := self._need_login(request)) is not None:
+            return refused
+        from .. import recording
+
+        session_id = str((await self._body(request)).get("session", ""))
+        directory = self.sessions.directory if self.sessions is not None else None
+        if (
+            directory is None
+            or not recording.ID_PATTERN.fullmatch(session_id)
+            or not recording.session_path(directory, session_id).exists()
+        ):
+            return self._json({"error": "This session isn't there any more."}, 404)
+        if self.session_control is not None and self.session_control.status()["session"] == session_id:
+            return self._json({"error": "This session is still being rowed: use Discard on Live."}, 409)
+        # On the event loop, as Discard: a few renames
+        failed = recording.move_aside(directory, session_id)
+        for name, exc in failed:
+            log.warning("Could not move %s to the discarded folder: %s", name, exc)
+        if recording.session_path(directory, session_id).exists():
+            why = failed[0][1].strerror if failed else "it is still there"
+            return self._json({"error": f"The Pi could not move it ({why})."}, 500)
+        log.info("Session %s deleted (web page): moved to %s", session_id, directory / recording.DISCARDED)
+        return self._json({"ok": True})
 
     async def _upload_again(self, request: web.Request) -> web.Response:
         """Send again on a session's page: to where it was turned down (uploads.Uploader.again)."""

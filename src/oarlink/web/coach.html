@@ -39,7 +39,7 @@ and apart from Done. -->
     <span class="dot" id="dot"></span>
     <span id="where">Connecting…</span>
   </a>
-  <span id="note" hidden></span>
+  <span id="note" role="status" hidden></span>
   <button id="close" hidden>Close</button>
   <button id="fullHint" hidden title="More room for the numbers: hides the browser's bars">&#x26F6; Full screen</button>
   <button id="drillBtn" hidden title="Mark this session as drills: saved and uploaded, without the coach's analysis">Drills: off</button>
@@ -139,6 +139,7 @@ and apart from Done. -->
       <div class="tile" id="ssClaudeTile" hidden><div class="label" role="heading" aria-level="2">CLAUDE'S VIEW (AI)</div><div class="claude" id="ssClaude"></div></div>
       <div class="cards" id="ssCards"></div>
       <div class="hint" id="ssHint"></div>
+      <div class="sessend"><button type="button" id="ssDelete" class="danger">Delete session</button></div>
     </section>
 
     <section id="pictures">
