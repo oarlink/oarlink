@@ -190,6 +190,18 @@ def test_an_ftms_rower_known_by_its_name():
     assert not is_ftms_rower(dev("KS:03"), bike)
 
 
+def test_a_dyaco_rower_by_its_whole_name():
+    from oarlink.sources.ftms_ble import is_ftms_rower
+
+    def named(name):
+        return SimpleNamespace(service_uuids=[], service_data={}, local_name=name)
+
+    for name in ("SR500", "CSC900 - 1A2B", "cvc800 -00ff", "SR550 "):
+        assert is_ftms_rower(dev("DY:01"), named(name)), name
+    for name in ("SR5000", "SR500 bike", "CSC900 - 1A2", "CSC900 - WXYZ", "MY SR500"):
+        assert not is_ftms_rower(dev("DY:02"), named(name)), name
+
+
 def test_own_devices_and_no_radio():
     async def go():
         src = make(exclude=lambda: {"F2:C0:57:00:00:10"}, grace_s=0.05)

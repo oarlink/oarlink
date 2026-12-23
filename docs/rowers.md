@@ -43,7 +43,7 @@ The pin, the edge and the debounce are those of [a flywheel sensor](#a-rower-wit
 
 ## Bluetooth FTMS rowers
 
-Any rower that apps see as a Bluetooth "FTMS rower", such as the WaterRower ComModule. Some FTMS rowers don't say so in their advertisement (KingSmith, Yosuda, Merach, Yesoul, Kayakpro, Sportstech PROwer and others): Oarlink knows them by name.
+Any rower that apps see as a Bluetooth "FTMS rower", such as the WaterRower ComModule. Some FTMS rowers don't say so in their advertisement (KingSmith, Yosuda, Merach, Yesoul, Kayakpro, Sportstech PROwer, some from Sole, Spirit and Xterra, and others): Oarlink knows them by name.
 
 ## Rowers with their own protocol
 

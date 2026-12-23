@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -46,6 +47,9 @@ FTMS_ROWER_NAMES = (
     "MRK-R11S-", "YOROTO-RW-", "SF-RW", "SMARTROWER", "NORDLYS", "ROWER ", "COACH 2", "ROGUE CONSOLE ",
     "DFIT-L-R", "AIRBORNE-",
 )  # fmt: skip
+# Dyaco's rowers (Sole, Spirit, Xterra), likewise (devices/dyacomodels.h): the whole name, as "SR500" or
+# "SR500 - 1A2B", because names this short are the start of other devices' names too.
+DYACO_ROWER = re.compile(r"(SR500|SR550|CSC880|CSC900|CSC980|CVC800)(\s*-\s*[0-9A-F]{4})?")
 
 
 def is_ftms_rower(device: BLEDevice, adv: AdvertisementData) -> bool:
@@ -55,7 +59,7 @@ def is_ftms_rower(device: BLEDevice, adv: AdvertisementData) -> bool:
         )
         return ftms.is_rower(service_data)
     name = (adv.local_name or device.name or "").upper()
-    return name.startswith(FTMS_ROWER_NAMES)
+    return name.startswith(FTMS_ROWER_NAMES) or DYACO_ROWER.fullmatch(name.strip()) is not None
 
 
 class FtmsSource:
