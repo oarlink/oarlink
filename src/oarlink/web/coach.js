@@ -125,7 +125,7 @@ function techTiles(tech) {
     const mark = { good: "\u2713", near: "~", off: "\u2717" }[t.grade] || "";
     const said = { good: "on target", near: "near the target", off: "off target" }[t.grade] || "";
     return `<div class="${t.grade}" aria-label="${name}: ${t.value}${unit}, aim ${sign}${t.target}, ${said}">` +
-      `<b>${t.value}${unit} <span class="mark" aria-hidden="true">${mark}</span></b>${name} ${sign}${t.target}</div>`;
+      `<b>${t.value}${unit} <span class="mark" aria-hidden="true">${mark}</span></b>${name} <span class="aim">${sign}${t.target}</span></div>`;
   }).join("");
 }
 

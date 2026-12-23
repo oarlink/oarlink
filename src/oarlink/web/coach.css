@@ -113,6 +113,11 @@ section.on { display: flex; }
 .tech div { flex: 1; background: var(--tile); border-radius: 8px; padding: 2px 4px; text-align: center;
   font-size: clamp(10px, 2.2vmin, 18px); color: var(--dim); border-bottom: 3px solid var(--faint); }
 .tech b { display: block; color: var(--fg); font-size: clamp(14px, 3.2vmin, 28px); }
+/* The targets move with the stroke rate (9.5, 10, 10.5): room for the longest, or the line wraps at
+   one stroke and not at the next, and the whole screen jumps (23 Dec 2026) */
+.tech div { min-width: 0; font-variant-numeric: tabular-nums; }
+.tech b { white-space: nowrap; }
+.tech .aim { display: inline-block; min-width: 5ch; white-space: nowrap; }
 .tech .good { border-bottom-color: var(--green); }
 .tech .near { border-bottom-color: var(--amber); }
 .tech .off { border-bottom-color: var(--red); }
@@ -266,7 +271,7 @@ button.primary { background: #2e7d32; border-color: #2e7d32; color: #fff; font-w
 .banner #rState { font-weight: 700; font-size: clamp(20px, 4.4vmin, 40px); letter-spacing: .03em; }
 .banner .sub { color: var(--dim); font-size: clamp(14px, 2.4vmin, 22px); }
 .banner #rLast { margin-left: auto; align-self: center; flex: none; font-size: var(--label); }
-.tsub { text-align: center; color: var(--dim); font-size: clamp(13px, 2.2vmin, 20px); min-height: 1.2em; font-variant-numeric: tabular-nums; }
+.tsub { text-align: center; color: var(--dim); font-size: clamp(13px, 2.2vmin, 20px); line-height: 1.2; min-height: 1.2em; font-variant-numeric: tabular-nums; }
 #rowing.coached .grid4 .tile { flex-direction: column; }
 #rowing.coached .grid4 .tile .label { order: 2; }
 #rowing.coached .grid4 .tile .tsub { order: 3; }
