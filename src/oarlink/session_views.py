@@ -27,6 +27,7 @@ from .coach import dips, peak_position, stroke_shape
 
 EASY_FROM_S = 120.0  # Easy rowing for the dips: after the warm-up (coach.FRESH_FROM_S) ...
 AFTER_EFFORT_S = 35.0  # ... and not in an effort or this soon after one (rhythm.AFTER_EFFORT_S)
+UPLOAD_NAMES = {"intervals": "intervals.icu", "strava": "Strava"}
 
 # ---------------------------------------------------------------------------- one session
 
@@ -75,6 +76,17 @@ def view(record: dict[str, Any], marks: dict[str, Any] | None = None) -> dict[st
         "intervals_activity": bool((marks.get("intervals") or {}).get("activity_id")),
         "intervals_note": bool((marks.get("intervals") or {}).get("event_id")),
         "strava": bool((marks.get("strava") or {}).get("activity_id")),
+        # turned down by it: why, how often tried, and whether Oarlink still tries by itself
+        "failed": [
+            {
+                "name": UPLOAD_NAMES.get(key, key),
+                "error": str(mark.get("error") or ""),
+                "tries": mark["tries"],
+                "trying": mark["tries"] < uploads.GIVE_UP_AFTER,
+            }
+            for key, mark in sorted(marks.items())
+            if isinstance(mark, dict) and mark.get("tries")
+        ],
     }
     return out
 

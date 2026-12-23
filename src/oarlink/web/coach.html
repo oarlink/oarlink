@@ -7,6 +7,7 @@ coach.html, coach.css and coach.js (Oarlink's page allows no inline script), wit
 classes view, with Oarlink's wording, and a Settings button to Oarlink's settings page. -->
 <meta charset="utf-8">
 <script src="/theme.js"></script>
+<script src="/to-login.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -70,20 +71,6 @@ and apart from Done. -->
   <button id="handleClose">Close</button>
 </dialog>
 
-<!-- Log in where it is needed (13 Dec 2026): Done, Drills and Discard ask for the PIN themselves -->
-<dialog id="loginDlg" aria-labelledby="loginTitle">
-  <form id="loginForm" method="dialog">
-    <h2 id="loginTitle">Your PIN</h2>
-    <p class="hint">Needed to finish, mark or discard a session. This tablet stays logged in.</p>
-    <input type="password" id="loginPin" inputmode="numeric" autocomplete="current-password" maxlength="12" aria-label="PIN">
-    <p class="warn" id="loginError" role="alert"></p>
-    <div class="dlgButtons">
-      <button type="button" id="loginCancel">Cancel</button>
-      <button type="submit" id="loginOk" class="primary">Log in</button>
-    </div>
-  </form>
-</dialog>
-
 <div id="layout">
   <main>
     <div class="wk" id="wk" hidden></div>
@@ -133,6 +120,7 @@ and apart from Done. -->
         <button id="toPhotos" title="Pictures for Strava: one for the session and one per effort">Photos</button>
       </div>
       <div><div class="sesstitle" id="ssTitle"></div><div class="sesssub" id="ssSub"></div></div>
+      <div id="ssUploads" role="status" hidden><p id="ssUploadsText"></p><button type="button" id="ssAgain">Send again</button></div>
       <div class="stats" id="ssStats"></div>
       <div class="tile" id="ssTimeTile" hidden><div class="label">OVER THE SESSION</div>
         <canvas id="ssTime"></canvas><div class="hint" id="ssTimeKey"></div></div>

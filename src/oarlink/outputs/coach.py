@@ -217,7 +217,24 @@ class CoachOutput:
     def summary(self, first_stroke_time: float) -> dict[str, Any] | None:
         """For recording.Recorder: the coach's summary, its interval times moved to count from the
         recorder's first stroke. None when the coach has no strokes of that session."""
-        c = self.coach
+        return self._summary(self.coach, first_stroke_time, self._low_batteries())
+
+    def snapshot(self, first_stroke_time: float) -> Callable[[], dict[str, Any] | None]:
+        """The same in two steps, for a save while rowing: the copy now, the work in a thread."""
+        coach, notes = self.coach.snapshot(), self._low_batteries()
+        return lambda: self._summary(coach, first_stroke_time, notes)
+
+    def _low_batteries(self) -> list[str]:
+        if self.battery_notes is None:
+            return []
+        try:
+            return self.battery_notes()
+        except Exception:
+            log.exception("Listing the low batteries failed")
+            return []
+
+    @staticmethod
+    def _summary(c: IntervalCoach, first_stroke_time: float, notes: list[str]) -> dict[str, Any] | None:
         if c.first_time is None or not c.strokes_total or (c.last_time or 0) < first_stroke_time:
             return None
         out = c.session_summary()
@@ -235,14 +252,8 @@ class CoachOutput:
                     continue  # rowed before this recording started: it belongs to the one before
             kept.append(i)
         out["intervals"] = kept
-        if self.battery_notes is not None:
-            try:
-                notes = self.battery_notes()
-            except Exception:
-                log.exception("Listing the low batteries failed")
-                notes = []
-            if notes:
-                out["findings"] = [*(out.get("findings") or []), *notes]
+        if notes:
+            out["findings"] = [*(out.get("findings") or []), *notes]
         return out
 
     # ------------------------------------------------------------------ around the coach

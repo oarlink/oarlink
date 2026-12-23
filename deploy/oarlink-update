@@ -1,7 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
-# Install a new Oarlink wheel and restart the service. Installed as /usr/local/sbin/oarlink-update
-# by install.sh. Two ways in, no other arguments:
+# Install a new Oarlink wheel, restart the service, and see that it runs; if it doesn't, put the
+# version from before back. Installed as /usr/local/sbin/oarlink-update by install.sh. Two ways in,
+# no other arguments:
 #
 #   oarlink-update        the newest wheel in /var/tmp/oarlink-update (put there by a developer;
 #                         allow_user.sh lets one user run this with sudo without a password)
@@ -11,27 +12,116 @@
 #
 # pip runs as the service user oarlink (who owns the venv), into the venv only, so it can't put
 # files elsewhere or run anything as root.
+#
+# The version from before stays in /opt/oarlink/venv.previous until the new one has run for
+# STEADY_S: hard links, so it is made in a moment and takes hardly any room (pip never writes into
+# an existing file; it removes it and makes a new one). Only a complete copy has that name, so one
+# found at the start means the power went during an update: it is put back first. The request is
+# removed at the very end, so systemd starts this again after such a power cut.
 set -eu
 EXTRAS=ble,ant,s4,web,claude
-# flywheel: gpiod for a sensor on a GPIO pin; PyPI has its wheels for 64-bit systems only
-case "$(uname -m)" in aarch64 | x86_64) EXTRAS="$EXTRAS,flywheel" ;; esac
+STEADY_S=30    # the new version must run this long without a restart ...
+WITHIN_S=180   # ... within this time
+STEP_S=2
+ROOT=
+if [ "$(id -u)" -ne 0 ]; then  # tests: other folders, and stand-ins for systemctl and the rest
+    ROOT=${OARLINK_UPDATE_ROOT:?run with sudo}
+    STEADY_S=${OARLINK_UPDATE_STEADY_S:-4}
+    WITHIN_S=${OARLINK_UPDATE_WITHIN_S:-20}
+fi
+HOME_DIR=$ROOT/opt/oarlink
+VENV=$HOME_DIR/venv
+PREVIOUS=$HOME_DIR/venv.previous
+SETTINGS=$ROOT/etc/oarlink/settings.toml
+STATUS=$ROOT/run/oarlink/status.json  # made at the service's first second, gone when it stops
+CONSTRAIN=
+case "$(uname -m)" in
+    aarch64 | x86_64)
+        # flywheel: gpiod for a sensor on a GPIO pin; PyPI has its wheels for 64-bit systems only.
+        # The tested package versions too: elsewhere not every one of them has a wheel.
+        EXTRAS="$EXTRAS,flywheel"
+        CONSTRAIN=1
+        ;;
+esac
 MODE=${1:-}
 case "$MODE" in
-    "") DIR=/var/tmp/oarlink-update ;;
-    web) DIR=/var/lib/oarlink/update ;;
+    "") DIR=$ROOT/var/tmp/oarlink-update ;;
+    web) DIR=$ROOT/var/lib/oarlink/update ;;
     *) echo "oarlink-update: no options, or 'web'" >&2; exit 2 ;;
 esac
 
-result() {  # web: tell the page (as oarlink, so the service can read and replace it)
+as_oarlink() { runuser -u oarlink -- "$@"; }
+
+result() {  # ok version message [version put back]; web: tell the page (as oarlink, so that the
+    # service can read and replace it)
     [ "$MODE" = web ] || return 0
-    printf '{"ok": %s, "version": "%s", "message": "%s", "time": %s}\n' "$1" "$2" "$3" "$(date +%s)" |
-        runuser -u oarlink -- sh -c "cat > '$DIR/result.json.tmp' && mv '$DIR/result.json.tmp' '$DIR/result.json'"
+    printf '{"ok": %s, "version": "%s", "message": "%s", "put_back": "%s", "time": %s}\n' \
+        "$1" "$2" "$3" "${4:-}" "$(date +%s)" |
+        as_oarlink sh -c "cat > '$DIR/result.json.tmp' && mv '$DIR/result.json.tmp' '$DIR/result.json'"
 }
 
+installed() {  # the version in the venv
+    ls "$VENV"/lib/python3*/site-packages 2>/dev/null | sed -n 's/^oarlink-\([0-9][0-9.]*\)\.dist-info$/\1/p' | head -n 1
+}
+
+remove() {  # renamed first: a half-removed copy must not be taken for a whole one
+    [ -e "$1" ] || return 0
+    rm -rf "$HOME_DIR/venv.old"
+    mv "$1" "$HOME_DIR/venv.old"
+    rm -rf "$HOME_DIR/venv.old"
+}
+
+put_back() {
+    remove "$VENV"
+    mv "$PREVIOUS" "$VENV"
+    sync
+}
+
+web_answers() {  # any answer will do: an older version has no /api/health
+    PORT=$(sed -n '/^\[web\]/,/^\[/{s/^port *= *\([0-9][0-9]*\).*/\1/p;}' "$SETTINGS" 2>/dev/null | head -n 1)
+    ! sed -n '/^\[web\]/,/^\[/p' "$SETTINGS" 2>/dev/null | grep -q '^enabled *= *false' || return 0
+    as_oarlink python3 -I -c '
+import sys, urllib.error, urllib.request
+try:
+    urllib.request.urlopen(f"http://127.0.0.1:{sys.argv[1]}/api/health", timeout=5)
+except urllib.error.HTTPError:
+    pass
+except Exception as exc:
+    sys.exit(str(exc))' "${PORT:-80}" 2>/dev/null
+}
+
+runs_well() {  # the service runs on, without starting afresh, and its page answers
+    steady=0 waited=0 last=
+    while [ "$waited" -lt "$WITHIN_S" ]; do
+        sleep "$STEP_S"
+        waited=$((waited + STEP_S))
+        this=$(systemctl show oarlink -p InvocationID --value)
+        if [ "$(systemctl is-active oarlink)" = active ] && [ -e "$STATUS" ] && [ "$this" = "$last" ]; then
+            steady=$((steady + STEP_S))
+            [ "$steady" -lt "$STEADY_S" ] || ! web_answers || return 0
+        else
+            steady=0
+        fi
+        last=$this
+    done
+    return 1
+}
+
+exec 9>"$ROOT/run/lock/oarlink-update.lock"
+flock -n 9 || { echo "oarlink-update: an update is already under way" >&2; exit 1; }
+LOG=$(mktemp)
+PINS=$(mktemp)
 if [ "$MODE" = web ]; then
-    [ -f "$DIR/request" ] || exit 0  # nothing asked for
-    rm -f "$DIR/request"
+    [ -f "$DIR/request" ] || { rm -f "$LOG" "$PINS"; exit 0; }  # nothing asked for
+    trap 'rm -f "$LOG" "$PINS" "$DIR/request"' EXIT
+else
+    trap 'rm -f "$LOG" "$PINS"' EXIT
 fi
+if [ -d "$PREVIOUS" ]; then
+    echo "oarlink-update: an earlier update was cut off; putting back what ran before it" >&2
+    put_back
+fi
+
 WHEEL=$(ls -t "$DIR"/oarlink-*.whl 2>/dev/null | head -n 1)
 if [ -z "$WHEEL" ]; then
     result false "" "no wheel was found"
@@ -45,20 +135,59 @@ if [ -z "$VERSION" ]; then
     echo "oarlink-update: unexpected file $NAME" >&2
     exit 1
 fi
+BEFORE=$(installed)
+WAS=$(systemctl is-active oarlink || true)
 
 cd /tmp
-LOG=$(mktemp)
-if runuser -u oarlink -- /opt/oarlink/venv/bin/pip install --no-cache-dir --quiet "$WHEEL[$EXTRAS]" >"$LOG" 2>&1 &&
-    runuser -u oarlink -- /opt/oarlink/venv/bin/pip install --no-cache-dir --quiet --no-deps --force-reinstall "$WHEEL" >>"$LOG" 2>&1; then
-    rm -f "$LOG"
-    result true "$VERSION" "installed"
-    systemctl restart oarlink
-    echo "oarlink-update: installed $NAME; Oarlink $(systemctl is-active oarlink)"
-else
+rm -rf "$HOME_DIR/venv.copying"
+if ! cp -al "$VENV" "$HOME_DIR/venv.copying" 2>"$LOG"; then
+    cat "$LOG" >&2
+    rm -rf "$HOME_DIR/venv.copying"
+    result false "$VERSION" "the running version could not be kept aside (is the SD card full?)"
+    echo "oarlink-update: could not keep the running version aside; nothing was installed" >&2
+    exit 1
+fi
+mv "$HOME_DIR/venv.copying" "$PREVIOUS"
+
+# The package versions this Oarlink was tested with (deploy/constraints.txt, in the wheel). An older
+# wheel has none.
+if [ -n "$CONSTRAIN" ]; then
+    as_oarlink "$VENV/bin/python" -I -c '
+import sys, zipfile
+sys.stdout.buffer.write(zipfile.ZipFile(sys.argv[1]).read("oarlink/deploy/constraints.txt"))' \
+        "$WHEEL" >"$PINS" 2>/dev/null || : >"$PINS"
+fi
+chmod 0644 "$PINS"
+if ! as_oarlink "$VENV/bin/pip" install --no-cache-dir --quiet -c "$PINS" "$WHEEL[$EXTRAS]" >"$LOG" 2>&1 ||
+    ! as_oarlink "$VENV/bin/pip" install --no-cache-dir --quiet --no-deps --force-reinstall "$WHEEL" >>"$LOG" 2>&1; then
     WHY=$(tail -n 1 "$LOG" | tr -d '"\\' | cut -c1-200)
     cat "$LOG" >&2
-    rm -f "$LOG"
+    put_back
     result false "$VERSION" "pip failed: $WHY"
     echo "oarlink-update: installing $NAME failed; Oarlink left as it was" >&2
     exit 1
 fi
+sync
+
+if [ "$WAS" != active ]; then  # switched off (/etc/oarlink/disabled, or stopped): nothing to judge
+    remove "$PREVIOUS"
+    result true "$VERSION" "installed"
+    echo "oarlink-update: installed $NAME; Oarlink was not running, so it was not started"
+    exit 0
+fi
+systemctl restart oarlink || true
+if runs_well; then
+    remove "$PREVIOUS"
+    result true "$VERSION" "installed"
+    echo "oarlink-update: installed $NAME; Oarlink runs"
+    exit 0
+fi
+echo "oarlink-update: Oarlink $VERSION did not run well; its last lines:" >&2
+journalctl -u oarlink -n 30 --no-pager >&2 2>/dev/null || true
+systemctl stop oarlink || true
+put_back
+systemctl reset-failed oarlink 2>/dev/null || true
+systemctl start oarlink || true
+result false "$VERSION" "it did not start properly" "${BEFORE:-the version before}"
+echo "oarlink-update: Oarlink ${BEFORE:-the version before} was put back" >&2
+exit 1

@@ -69,7 +69,7 @@ def test_the_page_gets_them(tmp_path):
         assert (await client.get("/curves/2020-01-01T000000.json")).status == 404
         assert (await client.get("/curves/..%2f..%2fetc.json")).status == 404
 
-    run(scenario, tmp_path, sessions_dir=sessions)
+    run(scenario, tmp_path, sessions_dir=sessions, logged_in=True)
 
 
 def test_drills_are_not_compared(tmp_path, monkeypatch):
@@ -85,7 +85,7 @@ def test_drills_are_not_compared(tmp_path, monkeypatch):
         r = await client.get(f"/curves/{session_id}.json")
         assert r.status == 200 and await r.json() is None
 
-    run(scenario, tmp_path, sessions_dir=sessions)
+    run(scenario, tmp_path, sessions_dir=sessions, logged_in=True)
 
 
 def test_the_assistant_can_ask_for_the_easy_rowing(tmp_path):

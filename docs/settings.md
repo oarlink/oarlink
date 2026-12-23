@@ -4,7 +4,7 @@
 
 ## The Settings page
 
-Everything can be set on the web page under **Settings**, behind the PIN. The sections are on the left with their current state, one section at a time on the right. Choices that can't apply given the rest are hidden or greyed with the reason (a link or key that is missing, for example), and a field left empty means the setting in grey (such as "from intervals.icu"). Each change is saved as you make it. The coach's numbers and cues, the uploads, Claude's report and access for AI assistants change at once; a new FTP counts from your next session. The rower, the sensors, the radios and what apps connect to need a restart: the bar at the bottom says how many changes wait for one, with **Restart now** (about 10 seconds).
+Everything can be set on the web page under **Settings**. The sections are on the left with their current state, one section at a time on the right. Choices that can't apply given the rest are hidden or greyed with the reason (a link or key that is missing, for example), and a field left empty means the setting in grey (such as "from intervals.icu"). Each change is saved as you make it. The coach's numbers and cues, the uploads, Claude's report and access for AI assistants change at once; a new FTP counts from your next session. The rower, the sensors, the radios and what apps connect to need a restart: the bar at the bottom says how many changes wait for one, with **Restart now** (about 10 seconds).
 
 ## The settings file
 
@@ -34,7 +34,7 @@ Run as the service user: `sudo -u oarlink /opt/oarlink/venv/bin/python -m oarlin
 
 | Option | What it does |
 |---|---|
-| `--set-pin` | choose a new PIN (then restart Oarlink) |
+| `--set-pin` | choose a new PIN; every device logs in again (then restart Oarlink) |
 | `--setup-intervals`, `--setup-strava` | link intervals.icu or Strava |
 | `--setup-claude` | save an Anthropic API key |
 | `--setup-mqtt` | save the MQTT broker's password |

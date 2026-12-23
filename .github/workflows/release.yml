@@ -23,7 +23,7 @@ jobs:
         run: |
           version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
           test "${GITHUB_REF_NAME#v}" = "$version" || { echo "Tag $GITHUB_REF_NAME, but pyproject.toml says $version"; exit 1; }
-      - run: pip install -e .[ble,ant,s4,web,claude,dev] build twine
+      - run: pip install -e .[ble,ant,s4,web,claude,dev] build twine -c deploy/constraints.txt
       - run: ruff check .
       - run: mypy
       - run: pytest -q

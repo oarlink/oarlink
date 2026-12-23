@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 from test_coach import Rower
+from weblogin import log_in
 
 from oarlink import recording, session_views, uploads
 from oarlink.outputs.coach import CoachOutput
@@ -39,7 +40,12 @@ def test_a_session_as_the_page_reads_it(tmp_path):
     s = views.session(session_id)
     assert s is not None
     assert s["intervals"][0]["intensity"] == "Moderate" and s["findings"] and s["steady_curve"]
-    assert s["uploads"] == {"intervals_activity": False, "intervals_note": False, "strava": False}
+    assert s["uploads"] == {
+        "intervals_activity": False,
+        "intervals_note": False,
+        "strava": False,
+        "failed": [],
+    }
     strokes = views.strokes(session_id)
     assert strokes is not None and strokes[0]["t"] == 0 and len(strokes[0]["force_n"]) == 24
     assert len(strokes) == 250 and strokes[-1]["distance_m"] == 2500
@@ -145,6 +151,7 @@ def test_routes(tmp_path):
 
     async def go():
         async with TestClient(TestServer(server.app)) as client:
+            log_in(server, client)
             page = await (await client.get("/")).text()
             assert '<script src="/coach.js">' in page and 'href="/settings"' in page
             files = ("/coach.js", "/coach.css", "/sw.js", "/icon-192.png", "/settings.js", "/settings.css")

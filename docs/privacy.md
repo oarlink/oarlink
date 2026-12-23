@@ -19,9 +19,9 @@ Nothing, unless you link a service. Then only:
 
 - Keys and tokens are kept in `/etc/oarlink`, readable only by Oarlink's service user. The PIN is kept as a scrypt hash.
 - The AI assistants' connection (MCP) answers only from the home network and only with its key, of which Oarlink keeps only the SHA-256.
-- Changing settings and the session controls need the PIN. After five wrong PINs from one device, it waits a minute.
+- Every page needs the PIN, once per device: your rows, heart rate and settings are not for everyone on the network. A device stays logged in for six months after you last used it; **Log out** is under Settings. After five wrong PINs from one device, it waits a minute. A new PIN logs out every device.
 - Oarlink runs as its own user, with only the rights it needs (the Bluetooth radios and port 80) and a read-only system.
-- Updates come only from PyPI, checked against the SHA-256 PyPI lists, and only when someone with the PIN asks. Oarlink can't change its own installation: a small systemd unit installs the checked file and restarts it.
-- The web page is plain http on your own network. The phone-on-handle page uses https with Oarlink's own certificate, as browsers only give motion sensors to secure pages.
+- Updates come only from PyPI, checked against the SHA-256 PyPI lists, and only when someone who is logged in asks. Oarlink can't change its own installation: a small systemd unit installs the checked file, restarts Oarlink and puts the version before back if the new one doesn't run well. The packages Oarlink builds on are installed in the versions it was tested with.
+- The web page is plain http, so someone who can listen in on your own network could read along, the PIN included. Use a PIN you use nowhere else, and don't open Oarlink to the internet. The phone-on-handle page uses https with Oarlink's own certificate, as browsers only give motion sensors to secure pages.
 
 Found a security problem? See [SECURITY.md](../SECURITY.md).

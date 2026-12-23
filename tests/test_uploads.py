@@ -2,6 +2,7 @@
 
 import asyncio
 import base64
+import os
 import time
 
 import pytest
@@ -297,3 +298,66 @@ def test_work_intervals_never_overlap():
     marks = uploads.work_intervals(record, [float(t) for t in range(100)])
     assert [(m["start_index"], m["end_index"]) for m in marks] == [(10, 34), (35, 65)]
     assert uploads.work_intervals(record, []) == []
+
+
+def test_a_session_turned_down_says_so_and_goes_again_when_asked(tmp_path):
+    """23 Dec 2026: after five tries a failed upload was silently given up."""
+    from oarlink import session_views
+
+    uploads.save_secret(tmp_path / "intervals.json", {"api_key": "k", "since": 0})
+    session = day_id(NOW)
+    save_session(tmp_path, session)
+
+    async def test(fake, base, http):
+        icu = IntervalsIcu(tmp_path / "intervals.json", api=f"{base}/icu")
+        clock = [NOW]
+        up = Uploader(tmp_path, [icu], clock=lambda: clock[0])
+        fake.intervals_status = 400
+        await up.check(http)
+        first = session_views.SessionViews(tmp_path).session(session)["uploads"]["failed"]
+        for _ in range(uploads.GIVE_UP_AFTER):
+            await up.check(http)
+        last = session_views.SessionViews(tmp_path).session(session)["uploads"]["failed"]
+        clock[0] += 30 * 86400  # a month later, asked for on the page
+        assert up.pending(icu) == []
+        fake.intervals_status = 200
+        assert up.again(session) == ["intervals.icu"] and up.pending(icu) == [session]
+        await up.check(http)
+        assert up.pending(icu) == [] and up.again(session) == []
+        return first, last, session_views.SessionViews(tmp_path).session(session)["uploads"]
+
+    first, last, sent = asyncio.run(with_services(test))
+    assert first[0]["name"] == "intervals.icu" and "HTTP 400" in first[0]["error"] and first[0]["trying"]
+    assert last[0]["tries"] == uploads.GIVE_UP_AFTER and not last[0]["trying"]
+    assert sent["intervals_activity"] and sent["failed"] == []
+
+
+def test_a_refused_key_is_a_problem_until_it_is_linked_again(tmp_path):
+    uploads.save_secret(tmp_path / "intervals.json", {"api_key": "k", "since": 0})
+    save_session(tmp_path, day_id(NOW))
+
+    async def test(fake, base, http):
+        icu = IntervalsIcu(tmp_path / "intervals.json", api=f"{base}/icu")
+        up = Uploader(tmp_path, [icu], clock=lambda: NOW)
+        assert up.problems() == []
+        fake.intervals_status = 401
+        await up.check(http)
+        said = up.problems()
+        up.use([icu])
+        return said, up.problems()
+
+    said, after = asyncio.run(with_services(test))
+    assert len(said) == 1 and "intervals.icu" in said[0] and "Settings" in said[0] and after == []
+
+
+def test_a_session_with_an_old_date_in_its_id_still_goes(tmp_path):
+    """Rowed before the Pi got the time: the id says last month, the file and its times say today."""
+    uploads.save_secret(tmp_path / "intervals.json", {"api_key": "k", "since": 0})
+    old = day_id(NOW - 30 * 86400)
+    save_session(tmp_path, old)  # ended_at: now
+    icu = IntervalsIcu(tmp_path / "intervals.json")
+    path = recording.session_path(tmp_path, old)
+    os.utime(path, (NOW, NOW))
+    assert Uploader(tmp_path, [icu], clock=lambda: NOW).pending(icu) == [old]
+    os.utime(path, (NOW - 30 * 86400,) * 2)
+    assert Uploader(tmp_path, [icu], clock=lambda: NOW).pending(icu) == []

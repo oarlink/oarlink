@@ -11,6 +11,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from captures import SMARTROW_SNIFF2
 from test_app import Recorder as Collecting
 from test_coach import Rower
+from weblogin import log_in
 
 from oarlink import app as app_mod
 from oarlink import recording
@@ -179,6 +180,7 @@ def test_the_pages_show_what_is_wrong(tmp_path):
 
     async def go():
         async with TestClient(TestServer(server.app)) as client:
+            log_in(server, client)
             page = await (await client.get("/status.json")).json()
             text = " ".join(page["problems"])
             assert (
@@ -313,6 +315,7 @@ def test_other_problems_reach_the_page(tmp_path):
 
     async def go():
         async with TestClient(TestServer(server.app)) as client:
+            log_in(server, client)
             return await (await client.get("/status.json")).json()
 
     assert asyncio.run(go())["problems"] == [

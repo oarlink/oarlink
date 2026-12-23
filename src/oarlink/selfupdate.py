@@ -7,8 +7,10 @@ wheel from PyPI's file host, checks it against the SHA-256 PyPI lists for it, an
 a request in <state dir>/update. The service may not change its own installation (systemd's
 ProtectSystem), so a separate systemd unit (deploy/oarlink-update.path, installed by install.sh)
 sees the request and runs /usr/local/sbin/oarlink-update web: pip installs the wheel into the venv
-as the service user, and the service restarts. The helper writes how it went to result.json,
-which the page shows. The version that was running is remembered, for one button back.
+as the service user, the service restarts, and the helper watches that it keeps running; if it
+doesn't, it puts the version from before back. It writes how it went to result.json, which the page
+shows, and removes the request at the very end. The version that was running is remembered, for one
+button back.
 
 Only final releases (numbers and dots) count, and only versions not yanked on PyPI. Nothing older
 than FIRST_WITH_UPDATES is offered: a version without this page has no way back (20 Dec 2026:
@@ -28,6 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
+from .system_files import COMMAND as SYSTEM_COMMAND
 
 log = logging.getLogger(__name__)
 
@@ -127,12 +130,14 @@ class Updater:
         fetch_json: FetchJson = _fetch_json,
         fetch_bytes: FetchBytes = _fetch_bytes,
         clock: Callable[[], float] = time.time,
+        system_files: list[str] | None = None,  # those of another version (system_files.py)
     ) -> None:
         self.dir = state_dir / "update"
         self.current = current
         self.fetch_json = fetch_json
         self.fetch_bytes = fetch_bytes
         self.clock = clock
+        self.system_files = system_files or []
         self._releases: dict[str, dict[str, str]] = {}
         self._latest: str | None = None
         self._notes: str = ""
@@ -262,4 +267,6 @@ class Updater:
             "pending": (self.dir / REQUEST).exists(),
             "back": back,
             "result": result or None,
+            "system_files": self.system_files,
+            "system_command": SYSTEM_COMMAND if self.system_files else None,
         }

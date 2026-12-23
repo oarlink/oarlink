@@ -934,6 +934,7 @@ async function poll() {
   const ac = new AbortController(), timer = setTimeout(() => ac.abort(), POLL_TIMEOUT_MS);  // a hung request counts as a failure
   try {
     const r = await fetch("/status.json", { cache: "no-store", signal: ac.signal });
+    if (r.status === 401) return toLogin();  // logged out, or the PIN is new
     if (!r.ok) throw new Error(r.status);
     const next = await r.json();
     const same = state && next.time === state.time;  // Oarlink hasn't changed it since the last look
@@ -1058,6 +1059,49 @@ function sentTo(s) {
   if (u.strava) places.push("Strava");
   return places.length ? ` · sent to ${places.join(" and ")}` : "";
 }
+
+// What turned the session down, and why (23 Dec 2026: it only ever said where a session had gone, so a
+// failed upload looked like none). Oarlink gives up after a few tries; Send again starts afresh.
+function drawUploads(s) {
+  const failed = (s.uploads && s.uploads.failed) || [];
+  $("ssUploads").hidden = !failed.length;
+  $("ssAgain").hidden = failed.every((f) => f.trying);
+  $("ssAgain").disabled = false;
+  $("ssUploadsText").textContent = failed.map((f) => `Not sent to ${f.name}${f.error ? `: ${f.error}` : ""}. ` +
+    (f.trying ? "Oarlink tries again by itself." : `Oarlink tried ${f.tries} times and stopped.`)).join(" ");
+}
+$("ssAgain").addEventListener("click", async () => {
+  const id = openSession && openSession.id;
+  if (!id) return;
+  $("ssAgain").disabled = true;
+  try {
+    const r = await fetch("/api/uploads/again", { method: "POST", headers: { "Content-Type": "application/json" },
+                                                  body: JSON.stringify({ session: id }) });
+    const answer = await r.json().catch(() => ({}));
+    if (r.status === 401) return toLogin();
+    if (!r.ok) throw new Error(answer.error || `Failed (${r.status})`);
+    $("ssAgain").hidden = true;
+    $("ssUploadsText").textContent = `Sending to ${answer.to.join(" and ")} again\u2026`;
+    // Look a few times how it went, while this session is open
+    for (const wait of [4000, 8000, 20000, 40000]) {
+      await new Promise((done) => setTimeout(done, wait));
+      if (!reviewing || !openSession || openSession.id !== id) return;
+      const again = await fetch(`/session/${id}.json`, { cache: "no-store" }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+      if (!again || !openSession || openSession.id !== id) continue;
+      openSession.uploads = again.uploads;
+      const went = sentTo(again).replace(" \u00b7 s", "S");
+      if (again.uploads.failed.length) return drawUploads(again);
+      if (answer.to.every((name) => went.includes(name))) {
+        $("ssUploadsText").textContent = `${went}.`;
+        return;
+      }
+    }
+    $("ssUploadsText").textContent = "Not sent yet; Oarlink keeps trying.";
+  } catch (e) {
+    $("ssAgain").disabled = false;
+    $("ssUploadsText").textContent = e.message;
+  }
+});
 
 // ------------------------------------------------------------------ the session over time, and its laps
 // (13 Dec 2026, UX review B1): what rowers look at first after intervals. Worked out from the saved
@@ -1327,6 +1371,7 @@ function renderSession(s) {
   $("ssSub").textContent = (s.drill ? "Drills · no force-curve analysis · " : "") + (s.complete ? "Session summary" :
     `In progress · saved ${new Date(s.saved_at * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`) +
     sentTo(s);
+  drawUploads(s);
   const stats = [
     ["TIME", fmtTime(s.rowing_s), `${s.strokes} strokes`],
     ["DISTANCE", fmtKm(s.distance_m), `${Math.round(s.rowing_s && s.distance_m ? s.rowing_s * 500 / s.distance_m : 0) ? fmtPace(Math.round(s.rowing_s * 500 / s.distance_m)) + " /500 m" : ""}`],
@@ -1556,7 +1601,7 @@ async function putReady(button, sessionId) {
     const r = await fetch("/api/workout/ready", { method: "POST", headers: { "Content-Type": "application/json" },
                                                   body: JSON.stringify({ session: sessionId }) });
     const data = await r.json().catch(() => ({}));
-    if (r.status === 401) throw new Error("Log in under Settings first.");
+    if (r.status === 401) return toLogin();
     if (!r.ok) throw new Error(data.error || r.statusText);
     $("readyMsg").textContent = "Ready: it starts with your next stroke.";
   } catch (e) {
@@ -2998,7 +3043,7 @@ document.addEventListener("visibilitychange", awakeByVideo);
 
 // ------------------------------------------------------------------ drills, discard, done (Oarlink)
 // SmartRowBridge had these on its screen's buttons; here they are on the page, behind the PIN of the
-// Settings page (a login there is remembered for 12 hours).
+// login page.
 
 function sessionButtons(st) {
   const s = st && st.session;
@@ -3081,40 +3126,13 @@ function note(text, warn = false) {  // amber only for what went wrong
   if (text) noteTimer = setTimeout(() => { el.hidden = true; }, 5000);  // a passing word, gone in 5 s
 }
 
-// The PIN, asked where it is needed; resolves true once logged in (the cookie lasts months on this device).
-function askPin() {
-  const dlg = $("loginDlg"), pin = $("loginPin"), err = $("loginError");
-  pin.value = ""; err.textContent = "";
-  return new Promise((resolve) => {
-    const done = (ok) => { $("loginForm").onsubmit = null; $("loginCancel").onclick = null; dlg.close(); resolve(ok); };
-    $("loginCancel").onclick = () => done(false);
-    dlg.oncancel = () => done(false);
-    $("loginForm").onsubmit = async (e) => {
-      e.preventDefault();
-      $("loginOk").disabled = true;
-      try {
-        const r = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin: pin.value }) });
-        const a = await r.json().catch(() => ({}));
-        if (r.ok) return done(true);
-        if (a.no_pin) { location.href = "/setup"; return; }
-        err.textContent = a.error || `Failed (${r.status})`;
-        pin.value = ""; pin.focus();
-      } catch (x) { err.textContent = "Can't reach the Pi"; }
-      finally { $("loginOk").disabled = false; }
-    };
-    dlg.showModal();
-    pin.focus();
-  });
-}
-
-async function sessionAction(action, on = true, retried = false) {
+async function sessionAction(action, on = true) {
   try {
     const r = await fetch("/api/session", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, on }),
     });
     const answer = await r.json().catch(() => ({}));
-    if (r.status === 401 && !retried) return (await askPin()) ? sessionAction(action, on, true) : undefined;
-    if (r.status === 401) return note("Not logged in", true);
+    if (r.status === 401) return toLogin();
     if (!r.ok) return note(answer.error || `Failed (${r.status})`, true);
     // The button says on or off; a word only on, on what it does (21 Dec 2026)
     if (action === "drill") note(answer.drill ? "Drills: saved, without the coach's analysis" : "");
@@ -3139,10 +3157,6 @@ $("discardBtn").addEventListener("click", () => {
   }
 });
 $("doneBtn").addEventListener("click", () => sessionAction("finish"));
-
-// No PIN yet: this is a new Oarlink; the first-time setup asks the few things it needs.
-fetch("/api/settings", { cache: "no-store" }).then((r) => r.json())
-  .then((a) => { if (a && a.pin_set === false) location.href = "/setup"; }).catch(() => {});
 
 poll();
 

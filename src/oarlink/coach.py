@@ -94,6 +94,7 @@ its defaults are the calibrated values. These all came from one rower's sessions
 
 from __future__ import annotations
 
+import copy
 import logging
 import math
 import statistics
@@ -1671,6 +1672,18 @@ class IntervalCoach:
         )  # no BETTER TRANSITION (see stall_at)
 
     # ------------------------------------------------------------ session summary
+
+    def snapshot(self) -> IntervalCoach:
+        """A copy of the session so far, for session_summary in a thread while strokes keep coming in
+        here. Its lists are copied, what is in them (tuples, summaries of efforts that are over) is
+        shared: about a millisecond, where the summary takes hundreds on a Pi 3B."""
+        out = copy.copy(self)
+        for name, value in vars(self).items():
+            if isinstance(value, (list, deque, dict, set)):
+                setattr(out, name, copy.copy(value))
+        out.workout = copy.deepcopy(self.workout)
+        out.reference = out.seat_window = None  # these ask the running sensors and files
+        return out
 
     def session_summary(self) -> dict:
         """The whole session so far: totals, steady reference, every interval, and findings."""

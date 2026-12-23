@@ -15,6 +15,10 @@ SupplementaryGroups=dialout plugdev
 ExecStart=/opt/oarlink/venv/bin/python -m oarlink --config /etc/oarlink/settings.toml
 Restart=always
 RestartSec=3
+# Oarlink switches systemd's watchdog on itself (watchdog.py): a minute without a word from it and it
+# is killed (its stacks go to the journal) and started again. No WatchdogSec here: an older version,
+# put back after an update, says nothing and would be killed every minute.
+NotifyAccess=main
 
 # /run/oarlink for the status file; /var/lib/oarlink for the saved sessions;
 # /etc/oarlink for the settings the web page saves and the upload keys.

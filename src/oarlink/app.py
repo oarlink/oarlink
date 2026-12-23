@@ -57,6 +57,7 @@ class App:
         self.session = session or SessionManager(source.capabilities)
         self.status_path = status_path
         self.tick_s = tick_s
+        self.last_tick: float | None = None  # when the tick loop last ran (watchdog.py)
         self._clock = clock
         self.background = list(background)  # e.g. the heart rate strap, run beside the source
         self.latest: Metrics | None = None
@@ -144,6 +145,7 @@ class App:
             await asyncio.sleep(self.tick_s)
             self._fan_out(self.session.tick(self.now()))
             self._write_status()
+            self.last_tick = self.now()
 
     # ------------------------------------------------------------------ lifecycle
 

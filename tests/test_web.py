@@ -6,6 +6,7 @@ import pytest
 pytest.importorskip("aiohttp")
 
 from aiohttp.test_utils import TestClient, TestServer
+from weblogin import log_in
 
 from oarlink import settings as settings_mod
 from oarlink.web import WebServer, hash_pin, valid_pin, verify_pin
@@ -38,6 +39,7 @@ def run(scenario, tmp_path, **kw):
         return 0
 
     clock = kw.pop("clock", None)
+    logged_in = kw.pop("logged_in", False)
     updater = kw.pop("updater", None)
     peloton_index = kw.pop("peloton_index", None)
     list_radios = kw.pop("list_radios", None)
@@ -68,6 +70,8 @@ def run(scenario, tmp_path, **kw):
     async def go():
         async with TestClient(TestServer(server.app)) as client:
             origin = str(client.make_url("")).rstrip("/")
+            if logged_in:
+                log_in(server, client)
             await scenario(client, origin)
             await asyncio.sleep(0.6)  # actions run after the answer
 
@@ -75,7 +79,7 @@ def run(scenario, tmp_path, **kw):
     return server, events, path
 
 
-def test_status_is_open_and_page_has_security_headers(tmp_path):
+def test_status_settings_and_page_headers(tmp_path):
     async def scenario(client, origin):
         r = await client.get("/api/status")
         assert r.status == 200 and (await r.json())["source"]["name"] == "SmartRow"
@@ -83,9 +87,9 @@ def test_status_is_open_and_page_has_security_headers(tmp_path):
         assert "Content-Security-Policy" in page.headers and page.headers["X-Frame-Options"] == "SAMEORIGIN"
         assert (await client.get("/settings.js")).status == 200
         settings = await (await client.get("/api/settings")).json()
-        assert "pin_hash" not in settings["settings"]["web"] and settings["pin_set"]
+        assert "pin_hash" not in settings["settings"]["web"]
 
-    run(scenario, tmp_path)
+    run(scenario, tmp_path, logged_in=True)
 
 
 def test_the_tab_icon_is_served_and_linked(tmp_path):
@@ -99,7 +103,7 @@ def test_the_tab_icon_is_served_and_linked(tmp_path):
         for page in ("/", "/settings"):
             assert 'href="/favicon.svg"' in await (await client.get(page)).text()
 
-    run(scenario, tmp_path)
+    run(scenario, tmp_path, logged_in=True)
 
 
 def test_changes_need_a_login(tmp_path):
@@ -239,9 +243,9 @@ def test_a_login_survives_a_restart(tmp_path):
 
     async def after_restart(client, origin):  # a new server, as after Save and restart
         client.session.cookie_jar.update_cookies({"oarlink_session": cookie["v"]})
-        assert (await (await client.get("/api/settings")).json())["logged_in"] is True
+        assert (await client.get("/api/settings")).status == 200
         assert (await client.post("/api/logout", json={}, headers={"Origin": origin})).status == 200
-        assert (await (await client.get("/api/settings")).json())["logged_in"] is False
+        assert (await client.get("/api/settings")).status == 401
 
     run(after_restart, tmp_path, keep=True)
     assert "oarlink_session" not in (tmp_path / "web-logins.json").read_text()  # only hashes are kept
@@ -255,7 +259,7 @@ def test_the_first_visit_chooses_the_pin(tmp_path):
             await client.post("/api/setup/pin", json={"pin": "1234"}, headers=h)
         ).status == 400  # too short
         r = await client.post("/api/setup/pin", json={"pin": "123456"}, headers=h)
-        assert r.status == 200 and (await (await client.get("/api/settings")).json())["logged_in"]
+        assert r.status == 200 and (await client.get("/api/settings")).status == 200
         assert (
             await client.post("/api/setup/pin", json={"pin": "654321"}, headers=h)
         ).status == 403  # once only
@@ -326,12 +330,12 @@ def test_peloton_classes_only_when_on_and_written(tmp_path):
     async def off(client, origin):
         assert (await client.get("/peloton/classes.json")).status == 404
 
-    run(off, tmp_path)
+    run(off, tmp_path, logged_in=True)
 
     async def not_yet(client, origin):
         assert (await client.head("/peloton/classes.json")).status == 404  # the coach page hides Classes
 
-    run(not_yet, tmp_path, peloton_index=index)
+    run(not_yet, tmp_path, peloton_index=index, logged_in=True)
     index.parent.mkdir()
     index.write_text('{"generated": 1, "classes": []}')
     (index.with_name("sync.json")).write_text('{"ok": true}')
@@ -343,7 +347,7 @@ def test_peloton_classes_only_when_on_and_written(tmp_path):
         assert (await client.head("/peloton/classes.json")).status == 200
         assert (await (await client.get("/peloton/sync.json")).json()) == {"ok": True}
 
-    run(on, tmp_path, peloton_index=index)
+    run(on, tmp_path, peloton_index=index, logged_in=True)
 
 
 def test_radio_plan_for_the_form_as_it_is(tmp_path):
@@ -370,7 +374,7 @@ def test_radio_plan_for_the_form_as_it_is(tmp_path):
         bad = await client.post("/api/radio-plan", json={"radio": {"nope": 1}}, headers=h)
         assert bad.status == 400
 
-    run(scenario, tmp_path, list_radios=lambda: radios)
+    run(scenario, tmp_path, list_radios=lambda: radios, logged_in=True)
 
 
 def test_devices_page_and_its_api(tmp_path):
@@ -389,7 +393,7 @@ def test_devices_page_and_its_api(tmp_path):
         assert v["devices"][0]["role"] == "Rower" and v["devices"][0]["name"] == "SmartRow"
         assert v["radios"]["apps_limit"] == 3 and isinstance(v["problems"], list)
 
-    run(scenario, tmp_path, list_radios=lambda: radios)
+    run(scenario, tmp_path, list_radios=lambda: radios, logged_in=True)
 
 
 def test_my_devices_only_this_one_and_forget(tmp_path):
@@ -401,15 +405,15 @@ def test_my_devices_only_this_one_and_forget(tmp_path):
 
     async def scenario(client, origin):
         h = {"Origin": origin}
-        v = await (await client.get("/api/devices")).json()
-        assert [d["name"] for d in v["known"]] == ["SmartRow 1234", "Polar H10"] and not v["logged_in"]
         body = {"role": "rower", "key": "E1:2B:3C:4D:5E:6F", "on": True}
         assert (await client.post("/api/devices/only", json=body, headers=h)).status == 401
         await client.post("/api/login", json={"pin": PIN}, headers=h)
+        v = await (await client.get("/api/devices")).json()
+        assert [d["name"] for d in v["known"]] == ["SmartRow 1234", "Polar H10"]
         r = await (await client.post("/api/devices/only", json=body, headers=h)).json()
         assert r["restarting"]
         v = await (await client.get("/api/devices")).json()
-        assert v["known"][0]["only_this"] and v["logged_in"]
+        assert v["known"][0]["only_this"]
         r = await (
             await client.post(
                 "/api/devices/forget", json={"role": "strap", "key": "A0:9E:1A:00:00:01"}, headers=h
@@ -464,7 +468,7 @@ def test_settings_page_ids_are_unique_and_its_scripts_are_served(tmp_path):
 
     from oarlink import web
 
-    for page in ("settings.html", "devices.html", "setup.html", "coach.html"):
+    for page in ("settings.html", "devices.html", "setup.html", "coach.html", "login.html", "handle.html"):
         html = (Path(web.__file__).parent / page).read_text(encoding="utf-8")
         twice = [i for i, n in Counter(re.findall(r'\bid="([^"]+)"', html)).items() if n > 1]
         assert twice == [], page
@@ -477,7 +481,7 @@ def test_settings_page_ids_are_unique_and_its_scripts_are_served(tmp_path):
         assert (await client.get("/settings-save.js")).status == 200
         assert (await client.get("/logo.svg")).status == (await client.get("/logo-mark.svg")).status == 200
 
-    run(scenario, tmp_path)
+    run(scenario, tmp_path, logged_in=True)
 
 
 def test_a_wrong_pin_says_how_many_tries_are_left(tmp_path):
@@ -485,7 +489,7 @@ def test_a_wrong_pin_says_how_many_tries_are_left(tmp_path):
         h = {"Origin": origin}
         r = await client.post("/api/login", json={"pin": "000000"}, headers=h)
         assert r.status == 401 and (await r.json())["tries_left"] == 4
-        page = await (await client.get("/settings")).text()
+        page = await (await client.get("/settings", headers={"Accept": "text/html"})).text()
         assert (
             '<form id="login"' in page
             and 'autocomplete="current-password"' in page
@@ -572,4 +576,4 @@ def test_every_page_has_the_same_bar(tmp_path):
         for f in ("/nav.css", "/nav.js"):
             assert (await client.get(f)).status == 200
 
-    run(scenario, tmp_path)
+    run(scenario, tmp_path, logged_in=True)

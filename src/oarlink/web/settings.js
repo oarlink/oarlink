@@ -76,6 +76,7 @@ async function api(path, body) {
   };
   const response = await fetch(path, options);
   const data = await response.json().catch(() => ({}));
+  if (response.status === 401) { toLogin(); return new Promise(() => {}); }  // this page goes: nothing to say
   if (!response.ok) {
     const e = new Error(data.error || response.statusText);
     e.status = response.status;
@@ -137,42 +138,39 @@ async function refresh() {
     show("now-claude", !cl ? "off" : cl.problem ? `not written: ${cl.problem}` : cl.last || "no session yet");
     $("claude-problem").hidden = !(cl && cl.problem);
     $("claude-problem").textContent = cl && cl.problem ? `The last report was not written: ${cl.problem}.` : "";
-    loggedIn(s.logged_in);
+    showSettings();  // (also redraws the sections' states)
+    if (!formFilled) { fillForm(); loadUpdate(); }
+    if (updateWatch) {
+      restartWatch = null;  // the update says itself how it ends
+      loadUpdate();
+    }
     if (restartWatch && (restartWatch.down || Date.now() - restartWatch.since > 25000)) {
       restartWatch = null;
       say("Oarlink runs again.", true);
       formFilled = false;  // filled afresh: nothing waits for a restart now
       setTimeout(() => { if (!restartWatch && $("message").className === "ok") say(""); }, 6000);
     }
-    if (!s.logged_in && pinSet === null) {
-      const a = await api("/api/settings");
-      pinSet = a.pin_set;
-      settingsProblem(a.settings_problem);
-      $("no-pin").hidden = pinSet; $("pin-row").hidden = !pinSet; $("login-button").hidden = !pinSet;
-      if (pinSet) $("pin").focus();
-    }
   } catch (e) {
     show("source", "Oarlink does not answer (restarting?)");
-    if (updateWatch) { updateWatch = null; restartWatch = { since: Date.now(), down: true }; }
-    if (restartWatch) { restartWatch.down = true; say("Oarlink is restarting…"); }
+    if (updateWatch) say(`Installing Oarlink ${updateWatch.version}: Oarlink is restarting…`);
+    else if (restartWatch) { restartWatch.down = true; say("Oarlink is restarting…"); }
   }
 }
 
-let formFilled = false, pinSet = null;
-function loggedIn(yes) {
-  $("login").hidden = yes;
-  $("settings").hidden = !yes;
-  $("pi-actions").hidden = !yes;
-  if (yes && !formFilled) { fillForm(); loadUpdate(); }
-  if (!yes) formFilled = false;
+let formFilled = false;
+function showSettings() {
+  $("settings").hidden = false;
+  $("pi-actions").hidden = false;
 }
 
 // Updates (selfupdate.py): Oarlink checks PyPI; installing hands a checked wheel to a helper,
-// which installs it and restarts Oarlink. While that runs the banner says so; a failure comes
-// back from the helper as the result.
+// which installs it, restarts Oarlink and watches that it keeps running; if not, it puts the version
+// from before back. While that runs the banner says so; how it went comes from the helper.
+const UPDATE_WITHIN_MS = 15 * 60 * 1000;
 let updateWatch = null, update = null;
 function drawUpdate(u) {
   update = u;
+  if (u.pending && !updateWatch) updateWatch = { from: u.current, version: null, since: Date.now() };  // asked for elsewhere
   const checked = u.checked_at ? `, checked ${ago(u.checked_at)}` : "";
   show("upd-text", u.error ? `Running Oarlink ${u.current}. ${u.error[0].toUpperCase()}${u.error.slice(1)}.`
     : !u.latest ? `Running Oarlink ${u.current}. Not checked yet.`
@@ -191,8 +189,32 @@ function drawUpdate(u) {
   if (r) {
     $("upd-result").className = r.ok ? "" : "bad";
     $("upd-result").textContent = r.ok ? `Last update: Oarlink ${r.version} installed, ${ago(r.time)}.`
-      : `The update to ${r.version || "a new version"} failed: ${r.message}. Oarlink was left as it was.`;
-    if (updateWatch && !r.ok) { updateWatch = null; say(`The update failed: ${r.message}`); }
+      : `The update to ${r.version || "a new version"} failed: ${r.message}. ${r.put_back ? `Oarlink ${r.put_back} was put back` : "Oarlink was left as it was"}.`;
+  }
+  $("upd-system").hidden = !(u.system_files || []).length;
+  $("upd-files").replaceChildren(...(u.system_files || []).map((name) => {
+    const li = document.createElement("li"), code = document.createElement("code");
+    code.textContent = name;
+    li.append(code);
+    return li;
+  }));
+  $("upd-command").value = u.system_command || "";
+  if (updateWatch) watchUpdate(u, r);
+}
+function watchUpdate(u, r) {
+  const w = updateWatch;
+  if (!u.pending && r) {
+    updateWatch = null;
+    if (r.ok && u.current !== w.from) { location.reload(); return; }  // the new version's own page, with the result
+    formFilled = false;
+    say($("upd-result").textContent, r.ok);
+  } else if (Date.now() - w.since > UPDATE_WITHIN_MS) {
+    updateWatch = null;
+    say("The update has not finished after a quarter of an hour. On the Pi, this says why: journalctl -u oarlink-update");
+  } else if (u.current !== w.from) {
+    say(`Oarlink ${u.current} has started. Checking for half a minute that it keeps running…`);
+  } else {
+    say(`Installing${w.version ? ` Oarlink ${w.version}` : " an update"}. This takes a few minutes; Oarlink restarts by itself.`);
   }
 }
 async function loadUpdate(check) {
@@ -205,9 +227,8 @@ async function loadUpdate(check) {
 async function install(version, question) {
   if (!confirm(question)) return;
   try {
-    await api("/api/update/install", { version });
-    updateWatch = { version, since: Date.now() };
-    say(`Installing Oarlink ${version}. This takes a minute or two; then Oarlink restarts.`);
+    if (!(await notMidRow("/api/update/install", { version }))) return;
+    updateWatch = { from: update.current, version, since: Date.now() };
     loadUpdate();
   } catch (e) {
     say(e.message);
@@ -309,7 +330,7 @@ async function fillForm() {
   $("mqtt-topic").value = settings.mqtt.topic;
   $("peloton").checked = settings.peloton.enabled;
   $("mcp-on").checked = Boolean(settings.mcp && settings.mcp.enabled);
-  mcpState();  // the key's state, now that the page is logged in
+  mcpState();
   $("peloton-calendar").checked = settings.peloton.calendar;
   $("intervals").checked = settings.uploads.intervals;
   $(settings.uploads.intervals_mode === "note" ? "im-note" : "im-activity").checked = true;
@@ -321,10 +342,22 @@ async function fillForm() {
   return answer;
 }
 
+// Restarting or stopping while a session is being rowed: the server refuses it (409) until asked
+// here, as a session can have begun since the page last looked. null: not done.
+async function notMidRow(path, body) {
+  try {
+    return await api(path, body);
+  } catch (e) {
+    if (e.status !== 409 || !e.data.session_running) throw e;
+    return confirm(`${e.message} Go on?`) ? api(path, { ...body, during_session: true }) : null;
+  }
+}
+
 async function act(path, body, question) {
   if (question && !confirm(question)) return;
   try {
-    const r = await api(path, body || {});
+    const r = await notMidRow(path, body || {});
+    if (!r) return;
     if (r.restarting) watchRestart(path === "/api/restart" ? "Oarlink restarts…" : null);
     else say(path === "/api/shutdown" ? "The Pi shuts down. Take its power off once the green light has stopped flashing." : "Done", true);
   } catch (e) {
@@ -393,42 +426,6 @@ for (const b of document.querySelectorAll("button.forget")) {
     history.replaceState(null, "", "/settings#uploads");
   }
 }
-
-function loginError(text) {
-  $("login-error").textContent = text || "";
-  $("login-error").hidden = !text;
-  $("pin").setAttribute("aria-invalid", text ? "true" : "false");
-}
-
-$("login").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const pin = $("pin").value.trim();
-  if (!/^\d{4,12}$/.test(pin)) { loginError("Type your PIN: digits only."); $("pin").focus(); return; }
-  $("login-button").disabled = true;
-  try {
-    await api("/api/login", { pin });
-    $("pin").value = "";
-    loginError("");
-    say("");
-    refresh();
-  } catch (e) {
-    const left = e.data && e.data.tries_left;
-    loginError(e.status === 429 ? "Too many wrong PINs. Wait a minute, then try again."
-      : e.status === 401 ? `That PIN is not right.${left ? ` ${left} more ${left === 1 ? "try" : "tries"} before a one-minute pause.` : ""}`
-      : e.message);
-    $("pin").select();
-  } finally {
-    $("login-button").disabled = false;
-  }
-});
-
-$("pin-show").addEventListener("click", () => {
-  const show = $("pin").type === "password";
-  $("pin").type = show ? "text" : "password";
-  $("pin-show").textContent = show ? "Hide" : "Show";
-  $("pin-show").setAttribute("aria-pressed", String(show));
-  $("pin").focus();
-});
 
 // Every setting as the form has it now (settings-save.js saves what changed).
 function formSettings() {
@@ -502,13 +499,16 @@ function formSettings() {
 
 $("upd-check").addEventListener("click", () => { show("upd-text", "Checking…"); loadUpdate(true); });
 $("upd-install").addEventListener("click", () => install(update.latest,
-  `Install Oarlink ${update.latest}? Oarlink restarts when it is done; don't do this while rowing.`));
+  `Install Oarlink ${update.latest}? Oarlink restarts when it is done.`));
 $("upd-back").addEventListener("click", () => install(update.back,
   `Go back to Oarlink ${update.back}? Oarlink restarts when it is done.`));
 setInterval(() => { if (!$("pi-actions").hidden) loadUpdate(); }, 3000);  // local: PyPI only once a day or on Check now
 $("shutdown").addEventListener("click", () =>
   act("/api/shutdown", {}, "Shut down the Pi? Oarlink stops until the Pi gets power again."));
-$("logout").addEventListener("click", async () => { await act("/api/logout"); refresh(); });
+$("logout").addEventListener("click", async () => {
+  if (!confirm("Log out on this device? It needs the PIN again to open Oarlink.")) return;
+  try { await api("/api/logout", {}); toLogin(); } catch (e) { say(e.message); }
+});
 
 refresh();
 setInterval(refresh, 1000);
@@ -600,7 +600,7 @@ async function mcpState() {
         " A new key stops the old one.";
     $("mcp-key-button").textContent = r.key_set ? "Make a new key" : "Make a key";
     $("mcp-remove").hidden = !r.key_set;
-  } catch (e) { /* not logged in yet */ }
+  } catch (e) { /* Oarlink restarting */ }
 }
 $("mcp-key-button").addEventListener("click", async () => {
   try {
@@ -626,11 +626,13 @@ $("mcp-remove").addEventListener("click", async () => {
     mcpState();
   } catch (e) { say(`Not removed: ${e.message}`); }
 });
-$("mcp-copy").addEventListener("click", () => {
-  const box = $("mcp-command");
-  box.focus();
-  box.select();
-  let done = false;
-  try { done = document.execCommand("copy"); } catch (e) { done = false; }
-  say(done ? "Copied." : "Selected: copy it with your keyboard or the menu.", done);
-});
+for (const [button, field] of [["mcp-copy", "mcp-command"], ["upd-copy", "upd-command"]]) {
+  $(button).addEventListener("click", () => {
+    const box = $(field);
+    box.focus();
+    box.select();
+    let done = false;
+    try { done = document.execCommand("copy"); } catch (e) { done = false; }
+    say(done ? "Copied." : "Selected: copy it with your keyboard or the menu.", done);
+  });
+}

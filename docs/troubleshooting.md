@@ -35,7 +35,7 @@ Turn on Cycling Power and Speed and Cadence under **Settings, Apps and watches**
 The coach needs a force curve: a SmartRow, a Concept2 PM or a flywheel sensor. In the warm-up it learns your Easy stroke first.
 
 **I forgot my PIN.**
-On the Pi: `sudo -u oarlink /opt/oarlink/venv/bin/python -m oarlink --set-pin`, then `sudo systemctl restart oarlink`.
+On the Pi: `sudo -u oarlink /opt/oarlink/venv/bin/python -m oarlink --set-pin`, then `sudo systemctl restart oarlink`. Every device then asks for the new PIN once.
 
 **Oarlink picked up someone else's strap or rower.**
 Under **Devices, My devices**, tap **Forget** on it, or **Only this one** on yours.

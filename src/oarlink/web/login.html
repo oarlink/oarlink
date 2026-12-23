@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- SPDX-License-Identifier: GPL-3.0-only
+The login (23 Dec 2026): Oarlink opens with the PIN. A real form, so Enter logs in and a password
+manager can fill it; it says how long a login lasts, what a wrong PIN means, and what to do when the
+PIN is gone. -->
+<meta charset="utf-8">
+<script src="/theme.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#000000">
+<title>Log in to Oarlink</title>
+<link rel="stylesheet" href="/settings.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest">
+</head>
+<body class="login">
+<main>
+<form id="login" class="login-card" novalidate>
+  <div class="login-text">
+    <img class="login-logo" src="/logo.svg" alt="" width="64" height="64">
+    <h1>Log in to Oarlink</h1>
+    <input type="text" name="username" value="oarlink" autocomplete="username" hidden>
+    <label for="pin">PIN</label>
+    <div class="pin-field">
+      <input type="password" id="pin" name="pin" inputmode="numeric" pattern="[0-9]*" maxlength="12"
+        autocomplete="current-password" aria-describedby="login-error login-note" required>
+      <button type="button" id="pin-show" aria-pressed="false" aria-controls="pin">Show</button>
+    </div>
+    <div class="login-says"><!-- room kept, so that the pad stays where it is under a finger -->
+      <p id="login-error" class="warn" role="alert" hidden></p>
+      <p id="login-note" class="muted">Once on each device: it stays logged in for six months after you last used it.</p>
+    </div>
+  </div>
+  <div class="login-pad">
+    <div class="pinpad" data-fields="pin" data-ok="login-button"></div>
+    <button type="submit" id="login-button" class="primary">Log in</button>
+  </div>
+  <details class="forgot"><summary>Forgot the PIN?</summary>
+    <p class="muted">Rowing, your apps and saving go on without it. Choose a new one on the Pi, over SSH:</p>
+    <p><code>sudo -u oarlink /opt/oarlink/venv/bin/python -m oarlink --set-pin</code></p>
+    <p class="muted">then</p>
+    <p><code>sudo systemctl restart oarlink</code></p></details>
+</form>
+<noscript><p class="warn">Oarlink's pages need JavaScript.</p></noscript>
+</main>
+<script src="/pinpad.js"></script>
+<script src="/login.js"></script>
+</body>
+</html>

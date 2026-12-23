@@ -33,7 +33,7 @@
   const panes = document.createElement("div");
   panes.id = "panes";
   wrap.append(nav, panes);
-  panes.append($("settings"), $("pi-actions"), $("details"));
+  panes.append($("pi-actions"), $("settings"), $("details"));  // updates and restarting before Advanced
   document.body.classList.add("two-columns");
 
   let current = groupOf(sessionStorage.getItem("settings-section") || "rower") || "rower";
@@ -72,7 +72,8 @@
     "peloton-part": () => "",
     ai: () => "",
     advanced: () => "",
-    "pi-actions": () => "",
+    "pi-actions": () => (!update ? "" : (update.system_files || []).length ? "system files"
+      : update.newer ? `${update.latest} available` : ""),
     details: () => "",
   };
   // A group's state: the first part with something to say; a warning from any part first
@@ -107,10 +108,10 @@
   }
 
   function apply() {
-    const loggedIn = !$("settings").hidden || !$("pi-actions").hidden;
-    wrap.hidden = !loggedIn;
-    title.hidden = !loggedIn;
-    if (!loggedIn) return;
+    const filled = !$("settings").hidden;
+    wrap.hidden = !filled;
+    title.hidden = !filled;
+    if (!filled) return;
     if (!sections.some((s) => s.id === current)) current = "rower";
     const list = narrow.matches && listOpen;
     for (const p of parts) p.hidden = list || groupOf(p.id) !== current;
@@ -166,7 +167,7 @@
   };
 
   wrapFn("fillForm", () => { syncRowerFromKind(); drawNav(); apply(); });
-  wrapFn("loggedIn", apply);
+  wrapFn("showSettings", apply);
   $("settings").addEventListener("input", drawNav);
   $("settings").addEventListener("change", drawNav);
 

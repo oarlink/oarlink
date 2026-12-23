@@ -359,3 +359,134 @@ def test_only_a_session_id_becomes_a_path(tmp_path):
             recording.session_path(tmp_path, bad)
         with pytest.raises(ValueError):
             report_path(tmp_path, bad)
+
+
+# ------------------------------------------------------------------ code review, 23 Dec 2026
+
+
+@pytest.mark.parametrize("jump", [7200.0, -600.0])
+def test_the_pi_getting_the_time_during_a_row_leaves_the_row_as_it_was(tmp_path, jump):
+    """No clock chip: the Pi can get the time from the network after rowing began. Two hours on made
+    a row of 24 s one of two hours; ten minutes back gave negative times."""
+    clock, saved = Clock(), []
+    before = clock.t
+    rec = Recorder(tmp_path, on_saved=saved.append, wall_clock=clock, clock=lambda: clock.t)
+    rec.update(m(0.0, 0, 0.0))
+    t = row(rec, clock, 20)
+    clock.t += jump
+    t = row(rec, clock, 20, start_t=t, start_strokes=20, start_d=200.0)
+    asyncio.run(rec.stop())
+    data = recording.read(tmp_path, saved[0])
+    times = [r[0] for r in data["rows"]]
+    assert times == [round(n * 2.5, 1) for n in range(40)]
+    assert data["totals"]["elapsed_s"] == pytest.approx(97.5, abs=1)
+    assert data["started_at"] == pytest.approx(before + jump + 2.5, abs=1)  # the date as it really was
+    assert data["ended_at"] == pytest.approx(clock.t, abs=3)
+
+
+def test_time_on_the_page_goes_on_between_messages_whatever_the_wall_clock_does(tmp_path):
+    clock, now = Clock(), [0.0]
+    rec = Recorder(tmp_path, wall_clock=clock, clock=lambda: now[0])
+    rec.update(m(0.0, 0, 0.0))
+    row(rec, clock, 3)
+    before = rec.so_far()[0]
+    clock.t += 7200
+    now[0] += 1.0
+    assert rec.so_far()[0] == pytest.approx(before + 1.0)
+
+
+def slow_writes(monkeypatch, gate):
+    """write_json that waits for the gate while rowing goes on; what it wrote, in order."""
+    written, real = [], recording.write_json
+
+    def write(path, data):
+        if not data.get("complete") and not data.get("discarded"):
+            assert gate.wait(5)
+        written.append((data["totals"]["strokes"], data.get("complete")))
+        real(path, data)
+
+    monkeypatch.setattr(recording, "write_json", write)
+    return written
+
+
+def test_a_save_while_rowing_runs_beside_the_strokes(tmp_path, monkeypatch):
+    """It took 0.4 to 0.8 s every minute on a Pi 3B, on the loop that carries Bluetooth."""
+    import threading
+
+    gate = threading.Event()
+    written = slow_writes(monkeypatch, gate)
+    clock = Clock()
+
+    async def go():
+        rec = Recorder(tmp_path, wall_clock=clock, refresh_s=10, clock=lambda: clock.t)
+        rec.update(m(0.0, 0, 0.0))
+        t = row(rec, clock, 30)
+        assert rec._writing is not None and written == []  # under way, and the loop is not held up
+        row(rec, clock, 5, start_t=t, start_strokes=30, start_d=300.0)
+        await asyncio.sleep(0.05)
+        gate.set()
+        await rec._writing
+        assert written == [(30, False)]  # as it was when the save began
+        assert len(recording.read(tmp_path, rec.id)["rows"]) == 30 and rec.save_error is None
+        await rec.stop()
+        return recording.list_ids(tmp_path)
+
+    (session_id,) = asyncio.run(go())
+    data = recording.read(tmp_path, session_id)
+    assert data["complete"] and len(data["rows"]) == 35
+
+
+@pytest.mark.parametrize("end", ["finish", "discard"])
+def test_a_save_still_under_way_never_comes_after_the_end(tmp_path, monkeypatch, end):
+    """It would put the unfinished session over the complete one, or bring a discarded one back."""
+    clock, held = Clock(), []
+
+    async def go():
+        rec = Recorder(tmp_path, wall_clock=clock, refresh_s=10, clock=lambda: clock.t)
+        real = rec._work_out
+
+        def late(snap, turn):  # a slow thread: only gets to its work after the session ended
+            import time
+
+            while not held:
+                time.sleep(0.005)
+            return real(snap, turn)
+
+        monkeypatch.setattr(rec, "_work_out", late)
+        rec.update(m(0.0, 0, 0.0))
+        row(rec, clock, 35)
+        task = rec._writing
+        await asyncio.sleep(0.02)
+        getattr(rec, end)()
+        held.append(True)
+        await task
+
+    asyncio.run(go())
+    ids = recording.list_ids(tmp_path)
+    if end == "discard":
+        assert ids == []
+    else:
+        assert recording.read(tmp_path, ids[0])["complete"]
+
+
+def test_a_full_card_while_rowing_is_told(tmp_path, monkeypatch):
+    import errno
+
+    def full(path, data):
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    clock = Clock()
+
+    async def go():
+        rec = Recorder(tmp_path, wall_clock=clock, refresh_s=10, clock=lambda: clock.t)
+        rec.update(m(0.0, 0, 0.0))
+        monkeypatch.setattr(recording, "write_json", full)
+        t = row(rec, clock, 30)
+        await rec._writing
+        assert rec.save_error and not rec._written
+        monkeypatch.undo()  # room again
+        row(rec, clock, 5, start_t=t, start_strokes=30, start_d=300.0)
+        await rec._writing
+        assert rec.save_error is None and rec._written
+
+    asyncio.run(go())

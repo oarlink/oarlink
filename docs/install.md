@@ -58,7 +58,7 @@ Stop other bridges (PiRowFlo, SmartRowBridge) before enabling Oarlink: it takes 
 
 Open **http://\<your-pi's-name\>.local/** on a tablet or phone on the same Wi-Fi. The first visit sets Oarlink up step by step:
 
-1. **A PIN** of 6 to 12 digits, typed on a number pad. It protects the settings and the session controls; rowing needs no login. A device stays logged in for six months.
+1. **A PIN** of 6 to 12 digits, typed on a number pad. Every device asks for it once, before it shows anything, and then stays logged in for six months after you last used it. Rowing itself, your apps and the saving of sessions go on without anyone logged in.
 2. **Your rower**: "Find it myself", or a specific one.
 3. **Apps and watches**: what Oarlink offers.
 4. **Heart rate**: ANT+, Bluetooth, or both.
@@ -70,7 +70,13 @@ Everything can be changed later under **Settings**.
 
 ## Updates
 
-**Settings, Oarlink and the Pi**: Oarlink looks on PyPI once a day and shows a new version with what is new. **Install** puts it in and restarts; **Back** returns to the version before. Oarlink never installs an update by itself. From a checkout instead: `git pull && sudo sh deploy/install.sh`.
+**Settings, Oarlink and the Pi**: Oarlink looks on PyPI once a day and shows a new version with what is new. **Install** puts it in, restarts and checks for half a minute that the new version keeps running; if it doesn't, the version before comes back by itself. **Back** returns to the version before when you want to. Oarlink never installs an update by itself. From a checkout instead: `git pull && sudo sh deploy/install.sh --enable`.
+
+An update brings the versions of the packages Oarlink was tested with (`deploy/constraints.txt`).
+
+**System files**: an update can't renew the few files Oarlink has in the Pi's system (its systemd units, the update helper, the udev rules). When a version changes one of those, Settings says so and gives the one command that renews them.
+
+Updates of Raspberry Pi OS itself are yours to install: `sudo apt update && sudo apt full-upgrade`.
 
 ## Upkeep
 
@@ -86,6 +92,8 @@ Everything can be changed later under **Settings**.
 | Uninstall everything | the same with `--uninstall --purge` |
 
 A **Wi-Fi watchdog** comes with the install (on with `--enable`): it pings the router once a minute and reconnects after two silent minutes, as a Pi can drop off a mesh network without noticing.
+
+**A hanging Oarlink** is restarted within a minute or two by systemd, and one that has grown far too large in memory restarts itself while nobody rows. `journalctl -u oarlink` says why.
 
 **Updates without sudo's password**: `sudo sh deploy/allow_user.sh <user>` lets one user restart Oarlink and install a new wheel (put in `/var/tmp/oarlink-update`, then `sudo oarlink-update`) without typing a password. It is limited to those commands; read the script's header for what it gives away. `--undo <user>` takes it back.
 

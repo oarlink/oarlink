@@ -456,7 +456,9 @@ class Uploader:
         self.retry_after_s = retry_after_s
         self._wake = asyncio.Event()
         self._held_until: dict[str, float] = {}  # destination -> not before (unreachable)
+        self._asked: set[tuple[str, str]] = set()  # (destination, session): Send again on its page
         self.state: dict[str, str] = {}  # destination -> last outcome, for the status
+        self.account_trouble: set[str] = set()  # destinations whose key or sign-in is refused
 
     def saved(self, _session_id: str) -> None:
         self._wake.set()
@@ -465,6 +467,7 @@ class Uploader:
         """Changed settings, or a new link (live_settings.py): what waits is sent to them now."""
         self.destinations = destinations
         self._held_until.clear()
+        self.account_trouble.clear()
         self._wake.set()
 
     def sends(self) -> bool:
@@ -476,6 +479,31 @@ class Uploader:
             d.title: {"set_up": d.configured(), "last": self.state.get(d.key, "")} for d in self.destinations
         }
 
+    def again(self, session_id: str) -> list[str]:
+        """Send again on the session's page: what turned it down gets it once more (GIVE_UP_AFTER
+        tries, as at first), whatever its age. The names of those destinations."""
+        marks = read_marks(self.directory, session_id)
+        ready = {d.key: d.title for d in self.destinations if d.configured()}
+        keys = [k for k, mark in marks.items() if k in ready and mark.get("tries")]
+        if not keys:
+            return []
+        for key in keys:
+            marks[key] = {}
+            self._asked.add((key, session_id))
+            self._held_until.pop(key, None)
+        save_secret(marks_path(self.directory, session_id), marks)
+        self._wake.set()
+        return [ready[k] for k in keys]
+
+    def problems(self) -> list[str]:
+        """For the pages' alerts: what needs the user, not what comes right by itself."""
+        return [
+            f"{d.title} refuses Oarlink's key or sign-in, so sessions don't go there. "
+            "Link it again in Settings, Sessions and services."
+            for d in self.destinations
+            if d.key in self.account_trouble and d.configured()
+        ]
+
     def pending(self, destination: Destination) -> list[str]:
         """Sessions this destination should still get, oldest first."""
         if not destination.configured():
@@ -484,7 +512,8 @@ class Uploader:
         out = []
         first_day = time.strftime("%Y-%m-%d", time.localtime(oldest - 86400))
         for session_id in recording.list_ids(self.directory):
-            if session_id[:10] < first_day:
+            asked = (destination.key, session_id) in self._asked
+            if session_id[:10] < first_day and not asked and not self._written_since(session_id, oldest):
                 continue  # the id starts with the day it was rowed: too old, no need to read it
             mark = read_marks(self.directory, session_id).get(destination.key, {})
             if (
@@ -500,9 +529,16 @@ class Uploader:
                 continue
             if str(record.get("source", "")).startswith("replay:"):
                 continue  # a recording played back (--source replay), not rowed: 16 Dec 2026 it went out
-            if record.get("complete") and float(record.get("ended_at", 0)) >= oldest:
+            if record.get("complete") and (asked or float(record.get("ended_at", 0)) >= oldest):
                 out.append(session_id)
         return out
+
+    def _written_since(self, session_id: str, t: float) -> bool:
+        """A session begun before the Pi's clock was set has an old day in its id, not in its file."""
+        try:
+            return recording.session_path(self.directory, session_id).stat().st_mtime >= t
+        except OSError:
+            return False
 
     async def send(self, http: aiohttp.ClientSession, destination: Destination, session_id: str) -> bool:
         """One session to one destination; the outcome is noted. False: stop for now."""
@@ -531,6 +567,7 @@ class Uploader:
             return False
         except AccountTrouble as exc:
             self._held_until[destination.key] = self.clock() + 6 * self.retry_after_s
+            self.account_trouble.add(destination.key)
             self.state[destination.key] = f"key or sign-in not valid ({exc}); set it up again"
             log.warning("%s: key or sign-in not valid (%s); set it up again", destination.title, exc)
             return False
@@ -540,6 +577,8 @@ class Uploader:
             log.warning("%s: session %s failed (%s)", destination.title, session_id, exc)
         else:
             mark = {**result, "at": self.clock()}
+            self.account_trouble.discard(destination.key)
+            self._asked.discard((destination.key, session_id))
             self.state[destination.key] = f"session {session_id} sent"
             log.info("Session %s sent to %s: %s", session_id, destination.title, result)
         marks = read_marks(self.directory, session_id)  # fresh: only this module writes it, one at a time

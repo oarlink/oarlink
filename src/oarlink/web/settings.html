@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script src="/theme.js"></script>
+<script src="/to-login.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Oarlink settings</title>
 <link rel="stylesheet" href="/settings.css">
@@ -51,32 +52,6 @@
 <h2 id="settings-title" class="sr">Settings sections</h2>
 <p class="ok" id="strava-result" role="status" hidden></p>
 <p class="warn" id="settings-problem" role="alert" hidden></p>
-<!-- The login (21 Dec 2026, after David's remark that it was hardly best practice): a real form, so Enter
-logs in and a password manager can fill it; says why, how long a login lasts, what a wrong PIN means,
-and what to do when the PIN is gone. -->
-<form id="login" class="login-card" novalidate>
-  <p id="no-pin" hidden>No PIN yet. <a href="/setup">Set up Oarlink</a>: a few questions, a PIN, and you can row.</p>
-  <div id="pin-row">
-    <img class="login-logo" src="/logo.svg" alt="" width="64" height="64">
-    <h2>Log in to change the settings</h2>
-    <p class="muted">The PIN keeps others on your network from changing Oarlink. Rowing needs no login.</p>
-    <input type="text" name="username" value="oarlink" autocomplete="username" hidden>
-    <label for="pin">PIN</label>
-    <div class="pin-field">
-      <input type="password" id="pin" name="pin" inputmode="numeric" pattern="[0-9]*" maxlength="12"
-        autocomplete="current-password" aria-describedby="login-error login-note" required>
-      <button type="button" id="pin-show" aria-pressed="false" aria-controls="pin">Show</button>
-    </div>
-    <div class="pinpad" data-fields="pin" data-ok="login-button"></div>
-    <p id="login-error" class="warn" role="alert" hidden></p>
-    <button type="submit" id="login-button" class="primary">Log in</button>
-    <p id="login-note" class="muted">You stay logged in on this device for six months.</p>
-    <details class="forgot"><summary>Forgot the PIN?</summary>
-      <p class="muted">Choose a new one on the Pi, over SSH:<br>
-        <code>sudo -u oarlink /opt/oarlink/venv/bin/python -m oarlink --set-pin</code><br>
-        then <code>sudo systemctl restart oarlink</code>.</p></details>
-  </div>
-</form>
 <form id="settings" hidden novalidate>
   <fieldset id="rower" data-section="Rower">
     <legend>Rower</legend>
@@ -366,7 +341,7 @@ and what to do when the PIN is gone. -->
       <button type="button" id="mcp-remove" class="danger" hidden>Remove the key</button>
       <div id="mcp-key-box" hidden>
         <p><b>Your key, shown only now.</b> Copy the line below into a terminal on the computer with Claude Code. A new key stops the old one.</p>
-        <textarea id="mcp-command" rows="3" readonly aria-label="The command with your key"></textarea>
+        <textarea id="mcp-command" class="command" rows="4" readonly aria-label="The command with your key"></textarea>
         <button type="button" id="mcp-copy">Copy</button>
         <p class="hint">Another assistant: the address <code id="mcp-url"></code> and the header <code>Authorization: Bearer</code> with the key.</p>
       </div>
@@ -418,7 +393,15 @@ and what to do when the PIN is gone. -->
     <button type="button" id="upd-back" hidden>Back</button>
     <button type="button" id="upd-check">Check now</button>
   </p>
-  <p class="muted">Oarlink looks for a new version once a day and never installs one by itself.</p>
+  <p class="muted">Oarlink looks for a new version once a day and never installs one by itself. If a new version doesn't run well, the one before it comes back by itself.</p>
+  <div id="upd-system" hidden>
+    <h3>System files</h3>
+    <p>An update can't renew the few files Oarlink has in the Pi's system. These are from an older version, so what this version changed there doesn't work yet:</p>
+    <ul id="upd-files"></ul>
+    <label for="upd-command">Run this once on the Pi, over SSH. It asks for your password there; your settings and sessions stay.</label>
+    <textarea id="upd-command" class="command" rows="4" readonly></textarea>
+    <button type="button" id="upd-copy">Copy</button>
+  </div>
   <h3>Restart and shut down</h3>
   <button type="button" id="restart">Restart Oarlink</button>
   <p class="muted">Shut down the Pi before you take its power off.</p>
@@ -426,7 +409,6 @@ and what to do when the PIN is gone. -->
 </section>
 </div>
 <script src="/nav.js"></script>
-<script src="/pinpad.js"></script>
 <script src="/settings.js"></script>
 <script src="/settings-rules.js"></script>
 <script src="/settings-fields.js"></script>

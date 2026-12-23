@@ -13,7 +13,16 @@
   let failed = "";         // why the last change is not saved
   let busy = null;         // the save under way
   let again = false;
-  let unsent = null;       // a change made while logged out: saved after logging in
+  // A change made while logged out, over the login page and back (this tab only)
+  const UNSENT = "unsentSettings";
+  function keepUnsent(body) {
+    try { if (body) sessionStorage.setItem(UNSENT, JSON.stringify(body)); else sessionStorage.removeItem(UNSENT); }
+    catch (e) { /* storage off: the change is made again */ }
+  }
+  function takeUnsent() {
+    try { const text = sessionStorage.getItem(UNSENT); keepUnsent(null); return text ? JSON.parse(text) : null; }
+    catch (e) { return null; }
+  }
   let justSaved = null;    // "Saved." for a moment after each change
   const refused = new Map();  // a value that was turned down: not sent again until it changes
 
@@ -71,7 +80,10 @@
       (body[section] = body[section] || {})[key] = JSON.parse(now[k]);
     }
     try {
+      // Logged out meanwhile: api() goes to the login, and the change is saved on coming back
+      keepUnsent(body);
       const r = await api("/api/settings", body);
+      keepUnsent(null);
       const before = onPi;
       onPi = flat(r.settings);
       for (const k of keys) saved[k] = now[k];
@@ -87,16 +99,13 @@
       const other = Object.keys(now).some((k) => !keys.includes(k) && !FOLLOWS.has(k) && onPi[k] !== before[k]);
       if (other) await fillForm();
     } catch (e) {
+      keepUnsent(null);
       if (e.status === 400) {  // this value can't be: say so where it was typed, and keep the rest going
         const why = e.message.replace(/^\w+\.\w+:? /, "");
         for (const k of keys) if (!FOLLOWS.has(k)) refused.set(k, now[k]);
         if (target && window.settingsFields) window.settingsFields.errorAt(target, `Not saved: ${why}.`);
         else failed = why;
         if (target && target.type === "checkbox") { target.checked = !target.checked; if (window.applyRules) window.applyRules(); }
-      } else if (e.status === 401) {
-        unsent = body;
-        await refresh();  // shows the login
-        say("You were logged out. Log in, and your last change is saved.");
       } else {
         failed = e.status ? e.message : "Oarlink does not answer.";
       }
@@ -150,7 +159,7 @@
     try { rowing = (await api("/api/settings")).session_running; } catch (e) { /* the restart says so itself */ }
     if (rowing) parts.push("A session is being rowed: it is saved as it is, and rowing on starts a new one.");
     if (more) parts.push(...await more());
-    act(path, {}, parts.length ? parts.join(" ") + (question ? "" : " Restart now?") : null);
+    act(path, rowing ? { during_session: true } : {}, parts.length ? parts.join(" ") + (question ? "" : " Restart now?") : null);
   }
   $("restart-now").addEventListener("click", () => restartWith("/api/restart", "", async () => {
     const over = await refreshRadios();
@@ -164,9 +173,8 @@
   const original = window.fillForm;
   window.fillForm = async function (...args) {
     let lost = "";
-    if (unsent) {
-      const body = unsent;
-      unsent = null;
+    const body = takeUnsent();
+    if (body) {
       try { await api("/api/settings", body); } catch (e) { lost = `${e.message}. Make your last change again.`; }
     }
     const answer = await original.apply(this, args);

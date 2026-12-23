@@ -15,7 +15,7 @@ pytestmark = pytest.mark.skipif(BASH is None, reason="needs bash")
 
 
 def test_scripts_parse():
-    for name in ("backup.sh", "health_check.sh", "wifi_watchdog.sh"):
+    for name in ("backup.sh", "health_check.sh", "install.sh", "oarlink-update", "wifi_watchdog.sh"):
         subprocess.run([BASH, "-n", str(DEPLOY / name)], check=True)
 
 

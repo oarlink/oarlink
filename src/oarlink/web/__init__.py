@@ -7,15 +7,17 @@ The coach page (coach.html, coach.css, coach.js) is SmartRowBridge's web page, p
 file) and the saved sessions through session_views.py. All of it is read-only.
 
 Security (proposal chapter 11.3):
-- reading the status is open on the local network; changing anything needs the PIN (6 to 12
-  digits, chosen on the first visit or with --set-pin), stored only as an scrypt hash;
-- a login gives an HttpOnly, SameSite=Strict cookie for this device that lasts LOGIN_S and
-  survives restarts (only a hash of it is kept on the Pi, beside the settings);
+- everything needs the PIN (6 to 12 digits, chosen on the first visit or with --set-pin), stored
+  only as an scrypt hash: a new route is closed unless it is in OPEN. Until 23 Dec 2026 anyone on
+  the network could read the sessions, heart rate included. Open are the login and first-time
+  setup, the icons, and what has a key of its own (MCP, Strava's way back). Rowing, the apps and
+  saving go on without a login: they don't use these pages;
+- a login gives an HttpOnly, SameSite=Strict cookie for this device that lasts LOGIN_S from its
+  last use and survives restarts (only a hash of it is kept on the Pi, beside the settings);
 - only requests addressed to the Pi itself are answered (an IP address, its host name, or
   host.local): a web page elsewhere can't reach it through DNS rebinding;
 - every change is a JSON POST whose Origin must be this page (against cross-site requests);
 - five wrong PINs from one device lock its login for a minute;
-- Claude's reports are started from the page only after a login (they cost money);
 - the pages are static, and the Content-Security-Policy allows no script but this server's own
   files. The settings page puts data in with textContent only. The coach page builds some HTML
   from the Pi's own data, text in it escaped (esc() in coach.js), and sets colours and widths in
@@ -35,14 +37,17 @@ import hmac
 import ipaddress
 import json
 import logging
+import math
 import secrets
 import socket
+import threading
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict
 from importlib import resources
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from aiohttp import web
 
@@ -55,6 +60,7 @@ log = logging.getLogger(__name__)
 
 LOGIN_S = 180 * 86400  # a login lasts this long on the device it was made on (a tablet on the rower)
 LOGINS_FILE = "web-logins.json"  # hashes of the logins' tokens and when they end, beside the settings
+RENEW_S = 86400  # a login in use is made to last LOGIN_S again, at most this often (a file write)
 MAX_FAILURES = 5
 LOCKOUT_S = 60.0
 MAX_BODY = 4096
@@ -133,6 +139,28 @@ SECURITY_HEADERS = {
 }
 
 
+# What answers without a login. Everything else, also a route added later, needs one.
+OPEN = {
+    ("GET", path)
+    for path in (
+        "/login", "/login.js", "/setup", "/setup.js", "/to-login.js", "/pinpad.js", "/theme.js",
+        "/settings.css", "/sw.js", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png",
+        "/favicon.svg", "/favicon.ico", "/favicon-32.png", "/logo.svg", "/logo-mark.svg",
+        "/api/login",  # whether a PIN is set, and whether this device is logged in
+        "/mcp",  # its own key
+        "/strava/callback",  # its own one-time state; the cookie doesn't come along from strava.com
+    )
+} | {
+    ("POST", "/api/login"),
+    ("POST", "/api/logout"),
+    ("POST", "/api/setup/pin"),  # only while there is no PIN
+    ("POST", "/mcp"),
+}  # fmt: skip
+# Answers the Pi itself only (deploy scripts): the version and whether somebody rows, nothing more.
+HEALTH = "/api/health"
+SESSION_RUNNING = (
+    "A session is being rowed. It is saved as it is now, and rowing on after this starts a new one."
+)
 # Not changeable through the web page: the PIN (only --set-pin), and paths the service
 # writes to (a changed directory could make it write elsewhere).
 FIXED = {("web", "pin_hash"), ("sessions", "directory")}
@@ -255,11 +283,13 @@ class WebServer:
         list_radios: Callable[[], list[Any]] | None = None,  # the Bluetooth radios (tests give their own)
         known: Any = None,  # known_devices.KnownDevices: My devices on the Devices page
         signals: Callable[[], dict[str, int | None]] | None = None,  # role -> dBm when last connected
+        send_again: Callable[[str], list[str]] | None = None,  # uploads.Uploader.again
     ) -> None:
         from .. import radio
 
         self.known = known
         self.signals = signals
+        self.send_again = send_again
         self.list_radios = list_radios or radio.list_adapters
         self.peloton_index = peloton_index
         self.updater = updater
@@ -295,6 +325,8 @@ class WebServer:
         self.clock = clock
         self._logins_path = settings_path.parent / LOGINS_FILE
         self._logins: dict[str, float] = self._read_logins()  # sha256 of a token -> when it ends (wall clock)
+        self._logins_lock = threading.Lock()  # one write of that file at a time
+        self._checking = asyncio.Lock()  # one PIN at a time: scrypt is heavy for a Pi, on purpose
         self._failures: dict[str, int] = {}  # per client address
         self._locked_until: dict[str, float] = {}
         from ..connections import StravaLinker
@@ -306,6 +338,11 @@ class WebServer:
     def _build(self) -> web.Application:
         app = web.Application(client_max_size=MAX_BODY, middlewares=[self._guard])
         app.router.add_get("/", self._file("coach.html", "text/html"))
+        app.router.add_get("/login", self._file("login.html", "text/html"))
+        app.router.add_get("/login.js", self._file("login.js", "text/javascript"))
+        app.router.add_get("/to-login.js", self._file("to-login.js", "text/javascript"))
+        app.router.add_get("/api/login", self._login_state)
+        app.router.add_get(HEALTH, self._health)
         app.router.add_get("/coach.js", self._file("coach.js", "text/javascript"))
         app.router.add_get("/coach.css", self._file("coach.css", "text/css"))
         app.router.add_get("/nav.css", self._file("nav.css", "text/css"))
@@ -360,6 +397,7 @@ class WebServer:
         app.router.add_post("/api/update/check", self._update_check)
         app.router.add_post("/api/update/install", self._update_install)
         app.router.add_post("/api/session", self._session_action)
+        app.router.add_post("/api/uploads/again", self._upload_again)
         app.router.add_post("/api/workout/ready", self._workout_ready)
         app.router.add_get("/setup", self._file("setup.html", "text/html"))
         app.router.add_get("/setup.js", self._file("setup.js", "text/javascript"))
@@ -419,6 +457,15 @@ class WebServer:
 
     @web.middleware
     async def _guard(self, request: web.Request, handler: Any) -> web.StreamResponse:
+        try:
+            response = await self._checked(request, handler)
+        except web.HTTPException as exc:  # a 404, Strava's redirect
+            exc.headers.update(SECURITY_HEADERS)
+            raise
+        response.headers.update(SECURITY_HEADERS)
+        return response
+
+    async def _checked(self, request: web.Request, handler: Any) -> web.StreamResponse:
         if not host_allowed(request.host, self.names):
             log.warning("Refused a request for host %r (not this Pi)", request.host)
             return web.Response(status=421, text="Misdirected request: open Oarlink by the Pi's address")
@@ -430,23 +477,43 @@ class WebServer:
                 return self._json({"error": "cross-site request refused"}, 403)
             if request.content_type != "application/json":
                 return self._json({"error": "JSON only"}, 415)
+        key = self._login_of(request)
+        way = "GET" if request.method == "HEAD" else request.method
+        if (
+            key is None
+            and (way, request.path) not in OPEN
+            and not (request.path == HEALTH and _from_this_pi(request.remote))
+        ):
+            return self._log_in_first(request)
         response: web.StreamResponse = await handler(request)
-        response.headers.update(SECURITY_HEADERS)
+        if key is not None and self._logins.get(key, float("inf")) < self.wall_clock() + LOGIN_S - RENEW_S:
+            self._logins[key] = self.wall_clock() + LOGIN_S
+            await asyncio.to_thread(self._write_logins)
+            self._set_cookie(response, request.cookies[COOKIE])
         return response
 
-    def _authorised(self, request: web.Request) -> bool:
+    def _log_in_first(self, request: web.Request) -> web.Response:
+        """A page goes to the login (or, on a new Oarlink, the setup), which comes back to it; data is
+        refused, and the page that asked goes there itself (to-login.js)."""
+        new = not self.settings.web.pin_hash
+        page = request.method == "GET" and (
+            request.path in ("/", "/settings", "/devices", "/handle")
+            or "text/html" in request.headers.get("Accept", "")
+        )
+        if not page:
+            return self._json({"error": "log in first", **({"no_pin": True} if new else {})}, 401)
+        to = "/setup" if new else f"/login?next={quote(request.path_qs, safe='')}"
+        return web.Response(status=302, headers={"Location": to})
+
+    def _login_of(self, request: web.Request) -> str | None:
+        """The login this request comes with (its key in _logins); None: not logged in."""
         token = request.cookies.get(COOKIE, "")
-        if not token:
-            return False
-        key = _token_hash(token)
-        expiry = self._logins.get(key)
-        if expiry is None:
-            return False
-        if self.wall_clock() > expiry:
-            del self._logins[key]
-            self._write_logins()
-            return False
-        return True
+        key = _token_hash(token) if token else ""
+        # one that ended stays in the file until the next login; it is not read back (_read_logins)
+        return key if self.wall_clock() < self._logins.get(key, 0.0) else None
+
+    def _authorised(self, request: web.Request) -> bool:
+        return self._login_of(request) is not None
 
     def _read_logins(self) -> dict[str, float]:
         try:
@@ -462,16 +529,21 @@ class WebServer:
         from ..recording import write_json
 
         try:
-            write_json(self._logins_path, self._logins)
+            with self._logins_lock:
+                write_json(self._logins_path, dict(self._logins))
         except OSError as exc:  # the login still works until Oarlink restarts
             log.warning("Could not keep the logins in %s: %s", self._logins_path, exc)
 
-    def _log_in(self, response: web.Response) -> None:
+    async def _log_in(self, response: web.Response) -> None:
         token = secrets.token_urlsafe(32)
         now = self.wall_clock()
         self._logins = {k: v for k, v in self._logins.items() if v > now}
         self._logins[_token_hash(token)] = now + LOGIN_S
-        self._write_logins()
+        await asyncio.to_thread(self._write_logins)
+        self._set_cookie(response, token)
+
+    @staticmethod
+    def _set_cookie(response: web.StreamResponse, token: str) -> None:
         response.set_cookie(COOKIE, token, max_age=LOGIN_S, httponly=True, samesite="Strict", path="/")
 
     @staticmethod
@@ -562,7 +634,6 @@ class WebServer:
             status, running, self._battery_list(), rows, self._problems(status, control), signals
         )
         view["known"] = devices_view.known_list(self.known, self.settings) if self.known else []
-        view["logged_in"] = self._authorised(_request)
         view["session_running"] = self._session_running()  # the page asks before a restart
         return self._json(view)
 
@@ -575,20 +646,31 @@ class WebServer:
         role, key, on = body.get("role"), body.get("key"), bool(body.get("on"))
         if role not in HELD or not isinstance(key, str) or not key:
             return self._json({"error": "say which device"}, 400)
+        if (rowing := self._rowing(body)) is not None:
+            return rowing
         section, field_name = HELD[role]
-        return await self._hold(getattr(self.settings, section), field_name, key.upper() if on else "")
+        return await self._hold(section, field_name, key.upper() if on else "")
 
-    async def _hold(self, part: Any, field_name: str, value: str) -> web.Response:
-        """Set the address a setting holds on to, save, and restart; put back if it can't be saved."""
-        before = getattr(part, field_name)
-        setattr(part, field_name, value)
-        try:
-            await asyncio.to_thread(settings_mod.save, self.settings, self.settings_path)
-        except (OSError, ValueError) as exc:
-            setattr(part, field_name, before)
-            return self._json({"error": f"could not save the settings on the Pi ({exc})"}, 500)
+    async def _hold(self, section: str, field_name: str, value: str) -> web.Response:
+        """Set the address a setting holds on to, save, and restart."""
+        async with self._saving:
+            new = self._merged({section: {field_name: value}})
+            if isinstance(new, web.Response):
+                return new
+            try:
+                await self._use(new)
+            except (OSError, ValueError) as exc:
+                return self._json({"error": f"could not save the settings on the Pi ({exc})"}, 500)
         self._later(self.restart)
         return self._json({"ok": True, "restarting": True})
+
+    def _rowing(self, body: dict[str, Any]) -> web.Response | None:
+        """For what restarts or stops Oarlink: the refusal while a session is being rowed, unless the
+        page has asked and says so. Here and not only in the pages: a session can have begun since
+        the page last looked, or on another tablet."""
+        if body.get("during_session") is True or not self._session_running():
+            return None
+        return self._json({"error": SESSION_RUNNING, "session_running": True}, 409)
 
     async def _forget_device(self, request: web.Request) -> web.Response:
         """Forget a device in My devices. One the settings hold on to (its address in Settings) is
@@ -599,12 +681,14 @@ class WebServer:
         role, key = body.get("role"), body.get("key")
         if self.known is None or role not in HELD or not isinstance(key, str) or not key:
             return self._json({"error": "say which device to forget"}, 400)
-        self.known.forget(role, key)
         section, field_name = HELD[role]
-        part = getattr(self.settings, section)
-        if getattr(part, field_name).upper() != key.upper():
+        held = getattr(getattr(self.settings, section), field_name).upper() == key.upper()
+        if held and (rowing := self._rowing(body)) is not None:
+            return rowing
+        self.known.forget(role, key)
+        if not held:
             return self._json({"ok": True, "restarting": False})
-        return await self._hold(part, field_name, "")
+        return await self._hold(section, field_name, "")
 
     async def _sessions_list(self, _request: web.Request) -> web.Response:
         if self.sessions is None:
@@ -623,13 +707,11 @@ class WebServer:
             and not found.get("claude")
             and await asyncio.to_thread(self.claude.due, session_id)
         ):
-            # No report yet: say so, and why the last try failed; try again now, but only for a
-            # logged-in page (a report costs money: never from an anonymous request).
+            # No report yet: say so, and why the last try failed; try again now
             found = {**found, "claude_pending": True, "claude_problem": self.claude.failures.get(session_id)}
-            if self._authorised(request):
-                task = asyncio.get_running_loop().create_task(self.claude.ensure(session_id, asked=True))
-                self._claude_tasks.add(task)
-                task.add_done_callback(self._claude_tasks.discard)
+            task = asyncio.get_running_loop().create_task(self.claude.ensure(session_id, asked=True))
+            self._claude_tasks.add(task)
+            task.add_done_callback(self._claude_tasks.discard)
         return self._json(found)
 
     async def _strokes(self, request: web.Request) -> web.Response:
@@ -693,8 +775,7 @@ class WebServer:
         return self._json(out)
 
     async def _handle_samples(self, request: web.Request) -> web.Response:
-        """A batch of the handle's samples from the phone's page. Open like the status: it only adds
-        motion samples, which nothing acts on yet beyond saving them with the session."""
+        """A batch of the handle's samples from the phone's page."""
         if self.handle is None:
             return self._json({"error": "the handle sensor is off"}, 404)
         data = await self._body(request)
@@ -703,9 +784,21 @@ class WebServer:
             return self._json({"error": "now and s, please"}, 400)
         return self._json({"taken": self.handle.add_browser(float(now), samples)})
 
-    async def _get_status(self, request: web.Request) -> web.Response:
+    async def _health(self, _request: web.Request) -> web.Response:
+        from .. import __version__
+
+        state = (self.status().get("metrics") or {}).get("state")
+        return self._json(
+            {
+                "ok": True,
+                "version": __version__,
+                "state": state,
+                "session_running": self._session_running(),
+            }
+        )
+
+    async def _get_status(self, _request: web.Request) -> web.Response:
         data = dict(self.status())
-        data["logged_in"] = self._authorised(request)
         data["batteries"] = self._battery_list()
         return self._json(data)
 
@@ -718,9 +811,9 @@ class WebServer:
             log.exception("Listing the batteries failed")
             return []
 
-    async def _get_settings(self, request: web.Request) -> web.Response:
+    async def _get_settings(self, _request: web.Request) -> web.Response:
         data = asdict(self.settings)
-        pin_set = bool(data["web"].pop("pin_hash"))
+        data["web"].pop("pin_hash")
         from ..claude_report import KEY_FILE
         from ..connections import linked
 
@@ -728,12 +821,10 @@ class WebServer:
         return self._json(
             {
                 "settings": data,
-                "pin_set": pin_set,
                 "claude_key_set": claude_key,
                 "links": linked(self.secrets_dir),
                 "session_running": self._session_running(),
                 "needs_restart": self.needs_restart(),
-                "logged_in": self._authorised(request),
                 **({"settings_problem": self.settings_problem} if self.settings_problem else {}),
             }
         )
@@ -773,30 +864,44 @@ class WebServer:
         control = self.session_control.status() if self.session_control is not None else None
         return bool(control and control.get("session"))
 
+    async def _login_state(self, request: web.Request) -> web.Response:
+        """For the login and setup pages, which open without a login."""
+        return self._json(
+            {"pin_set": bool(self.settings.web.pin_hash), "logged_in": self._authorised(request)}
+        )
+
     async def _login(self, request: web.Request) -> web.Response:
-        now = self.clock()
         who = request.remote or "?"
-        if now < self._locked_until.get(who, 0.0):
-            return self._json({"error": "too many wrong PINs; try again in a minute"}, 429)
         pin = str((await self._body(request)).get("pin", ""))
         stored = self.settings.web.pin_hash
         if not stored:
             return self._json({"error": "no PIN yet: choose one first", "no_pin": True}, 403)
-        ok = await asyncio.to_thread(verify_pin, pin, stored)
+        now = self.clock()
+        locked = self._locked_until.get(who, 0.0) - now
+        if locked > 0:
+            return self._json(
+                {"error": "too many wrong PINs; try again in a minute", "wait_s": math.ceil(locked)}, 429
+            )
+        # Counted as wrong before it is checked: checking takes a while, and of 80 PINs sent at once
+        # 20 were judged before the count reached five (code review, 23 Dec 2026).
+        tries = self._failures.get(who, 0) + 1
+        self._failures[who] = tries
+        if tries >= MAX_FAILURES:
+            self._failures.pop(who)
+            self._locked_until[who] = now + LOCKOUT_S
+        async with self._checking:
+            ok = await asyncio.to_thread(verify_pin, pin, stored)
         if not ok:
-            self._failures[who] = self._failures.get(who, 0) + 1
-            if self._failures[who] >= MAX_FAILURES:
-                self._failures.pop(who, None)
-                self._locked_until[who] = now + LOCKOUT_S
+            if tries >= MAX_FAILURES:
                 log.warning(
                     "Web login locked for %.0f s for %s after %d wrong PINs", LOCKOUT_S, who, MAX_FAILURES
                 )
-            left = MAX_FAILURES - self._failures.get(who, 0)
-            tries_left = left if left < MAX_FAILURES else None  # None: just locked, the count starts again
-            return self._json({"error": "wrong PIN", "tries_left": tries_left}, 401)
+                return self._json({"error": "wrong PIN", "tries_left": 0, "wait_s": int(LOCKOUT_S)}, 401)
+            return self._json({"error": "wrong PIN", "tries_left": MAX_FAILURES - tries}, 401)
         self._failures.pop(who, None)
+        self._locked_until.pop(who, None)
         response = self._json({"ok": True})
-        self._log_in(response)
+        await self._log_in(response)
         return response
 
     async def _first_pin(self, request: web.Request) -> web.Response:
@@ -806,22 +911,25 @@ class WebServer:
         pin = str((await self._body(request)).get("pin", ""))
         if not valid_pin(pin):
             return self._json({"error": "a PIN is 6 to 12 digits"}, 400)
-        new = settings_mod.from_dict(asdict(self.settings))
-        new.web.pin_hash = await asyncio.to_thread(hash_pin, pin)
-        try:
-            await asyncio.to_thread(settings_mod.save, new, self.settings_path)
-        except (OSError, ValueError) as exc:
-            return self._json({"error": f"could not save the PIN ({exc})"}, 500)
-        self.settings = new
+        pin_hash = await asyncio.to_thread(hash_pin, pin)
+        async with self._saving:
+            if self.settings.web.pin_hash:  # two visitors at once: the first one's PIN stands
+                return self._json({"error": "a PIN is set already; log in with it"}, 403)
+            new = settings_mod.from_dict(asdict(self.settings))
+            new.web.pin_hash = pin_hash
+            try:
+                await self._use(new)
+            except (OSError, ValueError) as exc:
+                return self._json({"error": f"could not save the PIN ({exc})"}, 500)
         log.info("PIN chosen on the web page")
         response = self._json({"ok": True})
-        self._log_in(response)
+        await self._log_in(response)
         return response
 
     async def _logout(self, request: web.Request) -> web.Response:
         token = request.cookies.get(COOKIE, "")
         if token and self._logins.pop(_token_hash(token), None) is not None:
-            self._write_logins()
+            await asyncio.to_thread(self._write_logins)
         response = self._json({"ok": True})
         response.del_cookie(COOKIE, path="/")
         return response
@@ -958,17 +1066,23 @@ class WebServer:
         """Let go of the rower that was chosen: look for one afresh."""
         if (refused := self._need_login(request)) is not None:
             return refused
-        return await self._hold(self.settings.source, "rower_address", "")
+        if (rowing := self._rowing(await self._body(request))) is not None:
+            return rowing
+        return await self._hold("source", "rower_address", "")
 
     async def _restart(self, request: web.Request) -> web.Response:
         if (refused := self._need_login(request)) is not None:
             return refused
+        if (rowing := self._rowing(await self._body(request))) is not None:
+            return rowing
         self._later(self.restart)
         return self._json({"ok": True, "restarting": True})
 
     async def _shutdown(self, request: web.Request) -> web.Response:
         if (refused := self._need_login(request)) is not None:
             return refused
+        if (rowing := self._rowing(await self._body(request))) is not None:
+            return rowing
         log.info("Shutting the Pi down (web page)")
         code = await self.run_command(SHUTDOWN_COMMAND)
         if code != 0:
@@ -998,11 +1112,14 @@ class WebServer:
             return refused
         if self.updater is None:
             return self._json({"error": "updates are not available here"}, 404)
-        version = str((await self._body(request)).get("version", ""))
+        body = await self._body(request)
+        version = str(body.get("version", ""))
         from ..selfupdate import parse_version
 
         if parse_version(version) is None:
             return self._json({"error": "a version number, please"}, 400)
+        if (rowing := self._rowing(body)) is not None:
+            return rowing
         log.info("Update to %s asked for (web page)", version)
         why_not = await self.updater.install(version)
         if why_not is not None:
@@ -1057,12 +1174,31 @@ class WebServer:
         result = self.session_control.act(action, bool(body.get("on", True)))
         return self._json({"ok": True, **result})
 
+    async def _upload_again(self, request: web.Request) -> web.Response:
+        """Send again on a session's page: to where it was turned down (uploads.Uploader.again)."""
+        if (refused := self._need_login(request)) is not None:
+            return refused
+        from .. import recording
+
+        session_id = str((await self._body(request)).get("session", ""))
+        if not recording.ID_PATTERN.match(session_id):
+            return self._json({"error": "no such session"}, 404)
+        try:
+            names = self.send_again(session_id) if self.send_again is not None else []
+        except OSError as exc:
+            return self._json({"error": f"could not note it on the Pi ({exc.strerror or exc})"}, 500)
+        if not names:
+            return self._json(
+                {"error": "It is switched off or not linked: see Settings, Sessions and services."}, 409
+            )
+        return self._json({"ok": True, "to": names})
+
     # ------------------------------------------------------------------ links (connections.py)
 
-    async def _links(self, request: web.Request) -> web.Response:
+    async def _links(self, _request: web.Request) -> web.Response:
         from ..connections import linked
 
-        return self._json({**linked(self.secrets_dir), "logged_in": self._authorised(request)})
+        return self._json(linked(self.secrets_dir))
 
     async def _turn_on(self, section: str, key: str) -> None:
         """A link just made: switch its use on in the settings, and use it."""
@@ -1196,6 +1332,13 @@ class WebServer:
     def _later(action: Callable[[], None]) -> None:
         """After the answer has gone out."""
         asyncio.get_running_loop().call_later(0.5, action)
+
+
+def _from_this_pi(remote: str | None) -> bool:
+    try:
+        return ipaddress.ip_address(remote or "").is_loopback
+    except ValueError:
+        return False
 
 
 async def _run(command: tuple[str, ...]) -> int:

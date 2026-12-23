@@ -72,25 +72,43 @@ usermod -a -G dialout,plugdev oarlink
 
 say "Installing Oarlink into $PREFIX"
 [ -d "$PREFIX/venv" ] || python3 -m venv "$PREFIX/venv"
-"$PREFIX/venv/bin/pip" install --quiet --upgrade pip
+# The venv is the service user's own: oarlink-update installs updates into it as oarlink. So root
+# doesn't run anything from it either.
+chown -R oarlink:oarlink "$PREFIX/venv"
+cd /
+in_venv() { program=$1; shift; runuser -u oarlink -- "$PREFIX/venv/bin/$program" "$@"; }
+in_venv pip install --no-cache-dir --quiet --upgrade pip
 EXTRAS=ble,ant,s4,web,claude  # claude: optional reports, off until set up
-# flywheel: gpiod for a sensor on a GPIO pin; PyPI has its wheels for 64-bit systems only
-case "$(uname -m)" in aarch64 | x86_64) EXTRAS="$EXTRAS,flywheel" ;; esac
+PINS=/dev/null
+case "$(uname -m)" in
+    aarch64 | x86_64)
+        # flywheel: gpiod for a sensor on a GPIO pin; PyPI has its wheels for 64-bit systems only.
+        # The tested package versions too: elsewhere not every one of them has a wheel.
+        EXTRAS="$EXTRAS,flywheel"
+        PINS=$HERE/constraints.txt
+        ;;
+esac
+# A copy that oarlink can read: a home folder may be closed to other users
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+cp "$PINS" "$WORK/constraints.txt"
 if [ -n "${OARLINK_VERSION:-}" ]; then
     case "$OARLINK_VERSION" in *[!0-9.]*) die "unexpected version $OARLINK_VERSION" ;; esac
-    "$PREFIX/venv/bin/pip" install --quiet "oarlink[$EXTRAS]==$OARLINK_VERSION"  # from PyPI
-else
-    "$PREFIX/venv/bin/pip" install --quiet "$(cd "$HERE/.." && pwd)[$EXTRAS]"  # the checkout
+    FROM="oarlink[$EXTRAS]==$OARLINK_VERSION"  # from PyPI
+else  # the checkout
+    mkdir "$WORK/oarlink"
+    (cd "$HERE/.." && cp -R pyproject.toml README.md LICENSE NOTICE.md src deploy "$WORK/oarlink/")
+    FROM="$WORK/oarlink[$EXTRAS]"
 fi
-# the venv is the service user's own: oarlink-update installs updates into it as oarlink
-chown -R oarlink:oarlink "$PREFIX/venv"
+chown -R oarlink:oarlink "$WORK"
+in_venv pip install --no-cache-dir --quiet -c "$WORK/constraints.txt" "$FROM"
 
 install -d -m 0750 -o oarlink -g oarlink "$CONF"
 # Planned workouts for the coach: FIT workout files put here (sudo install -o oarlink W.fit ...)
 install -d -m 0755 -o oarlink -g oarlink /var/lib/oarlink /var/lib/oarlink/workouts
 if [ ! -f "$CONF/settings.toml" ]; then
     say "Writing default settings to $CONF/settings.toml"
-    "$PREFIX/venv/bin/python" -c "from pathlib import Path; from oarlink import settings as s; s.save(s.Settings(), Path('$CONF/settings.toml'))"
+    in_venv python -c "from pathlib import Path; from oarlink import settings as s; s.save(s.Settings(), Path('$CONF/settings.toml'))"
 fi
 chown oarlink:oarlink "$CONF/settings.toml"
 chmod 0600 "$CONF/settings.toml"
@@ -98,7 +116,7 @@ chmod 0600 "$CONF/settings.toml"
 if ! grep -q '^pin_hash = "scrypt' "$CONF/settings.toml"; then
     if [ -t 0 ]; then
         say "Choose a PIN for changing settings on the web page."
-        runuser -u oarlink -- "$PREFIX/venv/bin/python" -m oarlink --config "$CONF/settings.toml" --set-pin
+        in_venv python -m oarlink --config "$CONF/settings.toml" --set-pin
     else
         say "No PIN set yet: the web page asks for one on the first visit (or: sudo -u oarlink $PREFIX/venv/bin/python -m oarlink --set-pin)"
     fi

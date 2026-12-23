@@ -48,6 +48,7 @@ input[type=number] { width: 8rem; padding: .35rem; }
 :where([data-theme="dark"]) .muted { color: #999; }
 :where([data-theme="dark"]) #upd-notes { background: #1a1a1a; }
 :where([data-theme="dark"]) #upd-result.bad { color: #ff8a80; }
+:where([data-theme="dark"]) button.danger { color: #ff8a80; border-color: #ff8a80; }
 
 .warn { color: #c62828; margin: .2rem 0 .6rem; }
 /* dark theme */
@@ -128,17 +129,30 @@ input[type=checkbox] { width: 1.3rem; height: 1.3rem; vertical-align: -.25rem; }
 :where([data-theme="dark"]) #side a[aria-current] { background: #1d2a3d; }
 :where([data-theme="dark"]) #side a small.warn { color: #ef9a9a; }
 
-/* The login (21 Dec 2026): a card with a clear title, a field of a PIN's size, Show, and the
-   error beside the field */
-.login-card { max-width: 26rem; margin: 2rem 0; padding: 1.2rem 1.4rem; border: 1px solid #ddd; border-radius: 14px; }
-.login-card h2 { margin-top: 0; }
+/* The login page (login.html): a card in the middle; the pad beside the field where the screen is wide
+   but low (a phone on its side, a small tablet) */
+body.login { max-width: none; margin: 0; padding: 1rem; box-sizing: border-box; min-height: 100vh; min-height: 100dvh;
+  display: flex; align-items: center; justify-content: center; }
+body.login main { width: 100%; max-width: 24rem; }
+.login-card { padding: 1.2rem 1.4rem; border: 1px solid #ddd; border-radius: 14px; }
+.login-card h1 { margin: 0 0 .8rem; }
 .login-card label { margin-bottom: .3rem; font-weight: 600; }
 .pin-field { display: flex; gap: .5rem; }
-.pin-field input { flex: 1; min-height: 48px; font-size: 1.4rem; letter-spacing: .3em; padding: .3rem .6rem; }
-.pin-field button, #login-button { min-height: 48px; }
+.pin-field input { flex: 1; min-width: 0; border: 1px solid #777; border-radius: 8px; min-height: 48px; font-size: 1.4rem; letter-spacing: .3em; padding: .3rem .6rem; }
+.pin-field button, #login-button { min-height: 48px; margin: 0; border-radius: 8px; }
 #login-button { width: 100%; font-size: 1.05rem; margin: .6rem 0 .2rem; }
-.login-card details.forgot summary { cursor: pointer; }
-.login-card code { font-size: .85rem; word-break: break-all; }
+.login-card .pinpad { max-width: none; }
+.login-says { min-height: 3.4rem; margin-top: .6rem; }
+.login-says p { margin: 0; font-size: .95rem; }
+.login-card details.forgot summary { cursor: pointer; padding: .7rem 0; }
+.login-card code { font-size: .85rem; overflow-wrap: anywhere; user-select: all; }
+@media (max-height: 46rem) and (min-width: 36rem) {
+  body.login main { max-width: 44rem; }
+  .login-card { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.6rem; }
+  .login-card .forgot { grid-column: 1 / -1; }
+  .login-card .pinpad { margin: 0; }
+}
+@media (max-height: 26rem) and (min-width: 36rem) { .login-card .pinpad button { min-height: 52px; } }
 /* dark theme */
 :where([data-theme="dark"]) .login-card { border-color: #333; }
 
@@ -259,3 +273,8 @@ label.choice > input[role=switch] ~ b, label.choice > input[role=switch] ~ span 
 :where([data-theme="dark"]) input[role=switch]::before { background: #bdbdbd; }
 :where([data-theme="dark"]) input[role=switch]:checked { background: #43a047; border-color: #43a047; }
 :where([data-theme="dark"]) input[role=switch]:checked::before { background: #fff; }
+
+/* a command to copy: whole and readable, its button below it */
+textarea.command { display: block; width: 100%; max-width: 44rem; box-sizing: border-box; margin: .5rem 0;
+  font: .95rem/1.4 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+#upd-files code { overflow-wrap: anywhere; }

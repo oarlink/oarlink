@@ -40,7 +40,7 @@ function ago(t) {
   return days < 1 ? "used today" : days === 1 ? "used yesterday" : `used ${days} days ago`;
 }
 
-function known(list, loggedIn) {
+function known(list) {
   if (!list.length) return `<p class="muted">Nothing yet: devices show here once Oarlink has used them.</p>`;
   return list.map((d) => {
     const how = d.by === "name" ? "known by its name (its address changes)" : `known by its address ${esc(d.address)}`;
@@ -49,10 +49,10 @@ function known(list, loggedIn) {
     const pin = d.by === "address"
       ? `<button class="btn" data-act="only" data-on="${d.only_this ? "" : "1"}" ${data}>${d.only_this ? "Any one" : "Only this one"}</button>`
       : "";
-    const button = loggedIn ? `${pin}<button class="btn" data-act="forget" data-held="${d.only_this ? "1" : ""}" ${data}>Forget</button>` : "";
+    const button = `${pin}<button class="btn" data-act="forget" data-held="${d.only_this ? "1" : ""}" ${data}>Forget</button>`;
     return `<div class="known"><div class="grow"><div>${esc(d.role_label)}: <b>${esc(d.name)}</b></div>` +
       `<div class="muted">${how} · ${esc(ago(d.last))}${only}</div></div>${button}</div>`;
-  }).join("") + (loggedIn ? "" : `<p class="muted">Log in under <a href="/settings" style="color:inherit">Settings</a> to forget a device.</p>`);
+  }).join("");
 }
 
 let lastKnown = "";
@@ -72,12 +72,20 @@ $("known").addEventListener("click", async (e) => {
     : b.dataset.on ? `Use only ${name}? ${restart}` : `Use any device again, not only ${name}? ${restart}`;
   if (!confirm(question)) return;
   b.disabled = true;
-  try {
+  const send = async (during) => {
     const r = await fetch(forget ? "/api/devices/forget" : "/api/devices/only", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ role: b.dataset.role, key: b.dataset.key, on: b.dataset.on === "1" }),
+      body: JSON.stringify({ role: b.dataset.role, key: b.dataset.key, on: b.dataset.on === "1", during_session: during }),
     });
-    const data = await r.json().catch(() => ({}));
+    return [r, await r.json().catch(() => ({}))];
+  };
+  try {
+    let [r, data] = await send(rowing);
+    if (r.status === 401) return toLogin();
+    if (r.status === 409 && data.session_running) {  // it began after this page last looked
+      if (!confirm(`${data.error} Go on?`)) { b.disabled = false; return; }
+      [r, data] = await send(true);
+    }
     if (!r.ok) throw new Error(data.error || r.statusText);
     lastKnown = "";
     restartingSince = data.restarting ? Date.now() : 0;
@@ -91,13 +99,14 @@ $("known").addEventListener("click", async (e) => {
 async function refresh() {
   try {
     const r = await fetch("/api/devices", { cache: "no-store" });
+    if (r.status === 401) return toLogin();
     if (!r.ok) throw new Error(r.status);
     const v = await r.json();
     $("tiles").innerHTML = v.devices.map(tile).join("");
     $("apps").innerHTML = v.apps.length ? v.apps.map(app).join("") : `<p class="muted">Nothing is offered to apps (Settings, Apps and watches).</p>`;
     $("radios").innerHTML = radios(v.radios);
-    const k = JSON.stringify([v.known, v.logged_in]);  // redrawn only when it changes: keeps a press
-    if (k !== lastKnown) { lastKnown = k; $("known").innerHTML = known(v.known || [], v.logged_in); }
+    const k = JSON.stringify(v.known);  // redrawn only when it changes: keeps a press
+    if (k !== lastKnown) { lastKnown = k; $("known").innerHTML = known(v.known || []); }
     rowing = v.session_running;
     if (Date.now() - restartingSince > 5000) restartingSince = 0;  // it answers: back, or not gone at all
     const problems = restartingSince ? "Oarlink restarts…" : v.problems.join(" ");

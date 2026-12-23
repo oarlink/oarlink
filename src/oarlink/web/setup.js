@@ -12,6 +12,7 @@ async function api(path, body) {
   };
   const response = await fetch(path, options);
   const data = await response.json().catch(() => ({}));
+  if (response.status === 401) { toLogin(); return new Promise(() => {}); }  // this page goes
   if (!response.ok) { const e = new Error(data.error || response.statusText); e.status = response.status; throw e; }
   return data;
 }
@@ -34,7 +35,7 @@ function go(i) {
   for (const id of ORDER) $(id).hidden = id !== steps[at];
   $("back").hidden = at === 0 || steps[at] === "s-links" || steps[at] === "s-done";
   const id = steps[at];
-  $("next").textContent = id === "s-pin" ? (info && info.pin_set ? "Log in" : "Choose this PIN")
+  $("next").textContent = id === "s-pin" ? "Choose this PIN"
     : id === "s-coach" ? "Save these settings" : id === "s-links" ? "Next" : id === "s-done" ? "Start rowing" : "Next";
   say("");
   drawSteps();
@@ -84,6 +85,15 @@ function changes() {
   };
 }
 
+async function restart() {  // the server says so when somebody rows (setup opened again later)
+  try { await api("/api/restart", {}); }
+  catch (e) {
+    if (e.status !== 409) throw e;
+    if (!confirm(`${e.message} Go on?`)) throw new Error("Not restarted. Tap Save these settings again when you are done rowing.");
+    await api("/api/restart", { during_session: true });
+  }
+}
+
 async function backUp() {  // Oarlink restarts after saving: wait until it answers again
   say("Oarlink restarts…");
   await new Promise((r) => setTimeout(r, 2000));
@@ -114,7 +124,7 @@ async function link(button, path, body, done) {
     drawLinks();
     say(r.name ? `Linked as ${r.name}.` : "Linked.");
   } catch (e) {
-    say(e.status === 401 ? "Log in first (step 1)." : e.message, true);
+    say(e.message, true);
   } finally {
     button.disabled = false;
   }
@@ -179,13 +189,9 @@ async function next() {
   try {
     if (id === "s-pin") {
       const pin = $("pin1").value;
-      if (info.pin_set) {
-        await api("/api/login", { pin });
-      } else {
-        if (!/^\d{6,12}$/.test(pin)) return say("A PIN is 6 to 12 digits.", true);
-        if (pin !== $("pin2").value) return say("The two PINs differ.", true);
-        await api("/api/setup/pin", { pin });
-      }
+      if (!/^\d{6,12}$/.test(pin)) return say("A PIN is 6 to 12 digits.", true);
+      if (pin !== $("pin2").value) return say("The two PINs differ.", true);
+      await api("/api/setup/pin", { pin });
       $("pin1").value = $("pin2").value = "";
       info = await api("/api/settings");
       fill(info.settings);
@@ -194,7 +200,7 @@ async function next() {
     } else if (id === "s-coach") {
       const saved = await api("/api/settings", changes());
       if (saved.needs_restart.length) {
-        await api("/api/restart", {});
+        await restart();
         if (!(await backUp())) return;
       }
       drawLinks();
@@ -205,7 +211,7 @@ async function next() {
     go(at + 1);
     if (steps[at] === "s-done") watchChecks();
   } catch (e) {
-    say(e.status === 401 && id !== "s-pin" ? "Log in first (step 1)." : e.message, true);
+    say(e.message, true);
   } finally {
     button.disabled = false;
   }
@@ -217,19 +223,16 @@ for (const id of ["pin1", "pin2"]) $(id).addEventListener("keydown", (e) => { if
 
 (async () => {
   try {
-    info = await api("/api/settings");
+    const login = await api("/api/login");
+    if (login.pin_set && !login.logged_in) { toLogin(); return; }
+    if (login.logged_in) info = await api("/api/settings");
   } catch (e) {
     say("Oarlink does not answer. Check that the Pi is on, then reload this page.", true);
     return;
   }
-  if (info.logged_in) {
+  if (info) {
     steps = ORDER.filter((id) => id !== "s-pin");
     fill(info.settings);
-  } else if (info.pin_set) {
-    $("pin-title").textContent = "Log in";
-    $("pin-why").textContent = "Your PIN, to change the settings. This tablet stays logged in.";
-    $("pin2-label").hidden = true;
-    $("pin1").autocomplete = "current-password";
   }
   drawLinks();
   go(0);

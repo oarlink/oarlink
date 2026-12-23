@@ -29,6 +29,7 @@ async function send() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ now: Date.now() / 1000, s: part }),
       });
+      if (r.status === 401) return toLogin();
       if (!r.ok) throw new Error(`Oarlink answered ${r.status}`);
       queue = queue.slice(part.length);
       failures = 0;

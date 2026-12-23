@@ -60,7 +60,7 @@ def test_discard_moves_the_session_and_its_files_aside(tmp_path):
     r, rec, _out, control = rowing(tmp_path)
     r.row(100, 105)
     session_id = rec.id
-    rec._write(complete=False)
+    rec._write_beside()
     (tmp_path / f"{session_id}.uploads.json").write_text(json.dumps({"strava": {"activity_id": 5}}))
     (tmp_path / f"{session_id}.seat.csv").write_text("t,cm\n")
     result = control.act("discard")
@@ -100,10 +100,11 @@ def test_the_page_needs_a_login_for_them(tmp_path):
     async def go():
         async with TestClient(TestServer(server.app)) as client:
             h = {"Origin": str(client.make_url("")).rstrip("/")}
-            st = await (await client.get("/status.json")).json()
-            assert st["session"]["session"] == rec.id and not st["drill"]
+            assert (await client.get("/status.json")).status == 401
             assert (await client.post("/api/session", json={"action": "discard"}, headers=h)).status == 401
             assert (await client.post("/api/login", json={"pin": "4321"}, headers=h)).status == 200
+            st = await (await client.get("/status.json")).json()
+            assert st["session"]["session"] == rec.id and not st["drill"]
             bad = await client.post("/api/session", json={"action": "nope"}, headers=h)
             assert bad.status == 400
             r1 = await (

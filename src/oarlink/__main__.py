@@ -25,6 +25,7 @@ import argparse
 import asyncio
 import contextlib
 import dataclasses
+import faulthandler
 import functools
 import getpass
 import logging
@@ -69,6 +70,7 @@ PROFILE_KINDS: dict[str, type] = {
 log = logging.getLogger("oarlink")
 
 ANT_CHECK_S = 1.0  # how often a lost ANT+ stick is looked for
+IDLE_RESTART_S = 300.0  # a restart Oarlink decides on itself waits until nobody rowed for this long
 ANT_BACK_CHECKS = 5  # seen this many times in a row before it counts as back
 
 SOURCES = (
@@ -120,7 +122,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def set_pin(path: Path) -> int:
-    from .web import hash_pin, valid_pin
+    from .web import LOGINS_FILE, hash_pin, valid_pin
 
     s = settings_mod.load(path)
     pin = getpass.getpass("New PIN (6-12 digits): ")
@@ -132,7 +134,9 @@ def set_pin(path: Path) -> int:
         return 1
     s.web.pin_hash = hash_pin(pin)
     settings_mod.save(s, path)
-    print(f"PIN saved in {path}")
+    # A new PIN also puts out whoever knew the old one
+    (path.parent / LOGINS_FILE).unlink(missing_ok=True)
+    print(f"PIN saved in {path}. Every device logs in again after Oarlink restarts.")
     return 0
 
 
@@ -727,6 +731,33 @@ class Runtime:
         args, s = self.args, self.settings
         self.task = asyncio.current_task()
         loop = asyncio.get_running_loop()
+        session_box: list[SessionManager] = []
+        from .watchdog import Watchdog
+
+        dog = asyncio.create_task(
+            Watchdog(
+                last_tick=lambda: self.app.last_tick if self.app is not None else None,
+                idle=lambda: (
+                    not session_box
+                    or not session_box[0].has_rowed
+                    or session_box[0].idle_s(loop.time()) > IDLE_RESTART_S
+                ),
+                restart=self.restart,
+                clock=loop.time,
+            ).run()
+        )
+        try:
+            await self._run(args, s, loop, session_box)
+        finally:
+            dog.cancel()
+
+    async def _run(
+        self,
+        args: argparse.Namespace,
+        s: settings_mod.Settings,
+        loop: asyncio.AbstractEventLoop,
+        session_box: list[SessionManager],
+    ) -> None:
         adapters = radio.list_adapters()
         log.info(
             "Bluetooth adapters: %s",
@@ -784,7 +815,6 @@ class Runtime:
             self.bridge = PulleyBridge()
         pod_bridge = PulleyBridge() if pod_copy_wanted and "pod_copy" in placed else None
         copy_host: BleOutput | None = None  # the radio the pod's copy goes on
-        session_box: list[SessionManager] = []
         try:
             source = self.build_source(
                 plan,
@@ -1040,6 +1070,7 @@ class Runtime:
                 on_saved=on_saved,
                 uploads_status=uploader.status if uploader else None,
                 coach_summary=coach.summary if coach is not None else None,
+                coach_snapshot=coach.snapshot if coach is not None else None,
             )
             outputs.append(recorder)
 
@@ -1088,9 +1119,14 @@ class Runtime:
 
         updater = None
         if s.web.enabled and not args.no_web:
+            from . import system_files
             from .selfupdate import Updater
 
-            updater = Updater(Path(s.sessions.directory).parent)  # the state dir, as batteries.json
+            old_files = system_files.outdated()
+            if old_files:
+                self.problems.append(system_files.PROBLEM)
+            # the state dir, as batteries.json
+            updater = Updater(Path(s.sessions.directory).parent, system_files=old_files)
             background.append(updater.run)
 
         if lay.unplaced and use_ble:
@@ -1139,6 +1175,7 @@ class Runtime:
                 updater=updater,
                 peloton_index=peloton_paths(args, s).index if s.peloton.enabled else None,
                 known=known,
+                send_again=uploader.again if uploader is not None else None,
                 signals=lambda: {
                     "rower": _rssi(source),
                     "strap": _rssi(ble_strap),
@@ -1146,6 +1183,7 @@ class Runtime:
                 },
                 problems=lambda: [
                     *self.problems,
+                    *(uploader.problems() if uploader is not None else []),
                     *(
                         [
                             "The ANT+ stick was removed or reset; Oarlink restarts as soon as it is back."
@@ -1214,6 +1252,7 @@ def main(argv: list[str] | None = None) -> None:
     # the Anthropic SDK logs every request in full at DEBUG (the session's data, Claude's prompt)
     for name in ("anthropic", "httpx", "httpx2", "httpcore"):
         logging.getLogger(name).setLevel(logging.WARNING)
+    faulthandler.enable()  # the watchdog's SIGABRT, or a crash in a library, prints every stack
     log.info("Oarlink %s starting", __version__)
     code = 0
     try:

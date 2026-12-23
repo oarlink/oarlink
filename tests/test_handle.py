@@ -4,6 +4,7 @@ import asyncio
 import shutil
 
 import pytest
+from weblogin import log_in
 
 from oarlink.handle import HandleSensor, HandleWriter, certificate
 
@@ -84,6 +85,7 @@ def test_web_routes(tmp_path):
 
     async def go():
         async with TestClient(TestServer(server.app)) as client:
+            log_in(server, client)
             origin = str(client.make_url("")).rstrip("/")
             page = await client.get("/handle")
             assert page.status == 200 and "Phone on the handle" in await page.text()

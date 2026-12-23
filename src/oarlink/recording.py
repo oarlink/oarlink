@@ -23,12 +23,15 @@ status says why it is not saved, so the page can show it. Only stopping Oarlink 
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
+import copy
 import errno
 import json
 import logging
 import os
 import re
+import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -68,6 +71,10 @@ OnSaved = Callable[[str], None]  # called with the id of a session that is compl
 # The coach's summary of the session whose first stroke was at this time (Metrics clock), with its
 # interval times from that stroke; None without one (outputs/coach.py).
 CoachSummary = Callable[[float], dict[str, Any] | None]
+# The same for a save while rowing: called with that time it copies what the coach has so far (quick),
+# and what it returns works the summary out of the copy, in a thread.
+CoachSnapshot = Callable[[float], Callable[[], dict[str, Any] | None]]
+CLOCK_SET_S = 5.0  # the Pi's clock moved by more than this during a session: it was set, not adjusted
 
 
 # A drills session (SmartRowBridge's sessions.py as_drill): what was rowed, without the coach's analysis
@@ -99,7 +106,7 @@ def write_json(path: Path, data: Any) -> None:
     tmp = path.with_name(path.name + ".tmp")
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump(data, f, separators=(",", ":"))
+        f.write(json.dumps(data, separators=(",", ":")))  # json.dump is several times slower
         f.flush()
         os.fsync(f.fileno())  # on the card before it replaces the old file: a power cut leaves one of the two
     os.replace(tmp, path)
@@ -185,6 +192,8 @@ class Recorder:
         min_strokes: int = MIN_STROKES,
         uploads_status: Callable[[], dict[str, Any]] | None = None,
         coach_summary: CoachSummary | None = None,
+        coach_snapshot: CoachSnapshot | None = None,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.directory = directory
         self.source_name = source_name
@@ -195,6 +204,8 @@ class Recorder:
         self.min_strokes = min_strokes
         self.uploads_status = uploads_status
         self.coach_summary = coach_summary
+        self.coach_snapshot = coach_snapshot
+        self.clock = clock  # only for the time since the last update (so_far)
         self.id: str | None = None
         self.last_saved: str | None = None
         self._rows: list[list[Any]] = []
@@ -209,7 +220,8 @@ class Recorder:
         self._base: Metrics | None = None  # the totals just before the session's first stroke
         self._previous: Metrics | None = None
         self._started_wall = 0.0
-        self._paused_s = 0.0  # the session's pauses so far (wall clock), for the page's TIME
+        self._seen_at = 0.0  # self.clock at the last update
+        self._paused_s = 0.0  # the session's pauses so far, for the page's TIME
         self._paused_since: float | None = None
         self._last_stroke_time = 0.0  # monotonic, Metrics.time
         self._first_stroke_time = 0.0
@@ -220,6 +232,12 @@ class Recorder:
         self.save_error: str | None = None  # why the last write failed; None once one works
         self._unsaved: dict[str, dict[str, Any]] = {}  # complete sessions whose write failed, by id
         self._last_retry = 0.0  # Metrics clock
+        # Saves while rowing are made in a thread (_write_beside). The lock: one file write at a time.
+        # The turn: raised when a session ends, so that a save still under way can't replace the
+        # complete one (or bring a discarded one back).
+        self._write_lock = threading.Lock()
+        self._turn = 0
+        self._writing: asyncio.Task[None] | None = None
 
     async def start(self) -> None:
         with contextlib.suppress(OSError):
@@ -271,6 +289,7 @@ class Recorder:
             self._retry()
         prev = self._previous
         self._previous = m
+        self._seen_at = self.clock()
         self._track_pause(m)
         if prev is not None and (m.strokes < prev.strokes or m.distance_m < prev.distance_m - 1):
             self._close()  # a reset: what follows is a new session
@@ -280,21 +299,20 @@ class Recorder:
         if m.stroke_complete and m.force_curve_n and self._rows:
             self._forces[len(self._rows) - 1] = list(m.force_curve_n)
         if self.id is not None and m.temperature_c is not None:
-            t = round(self.wall_clock() - self._started_wall, 1)
+            t = round(max(0.0, m.time - self._first_stroke_time), 1)
             if not self._temperatures or t - self._temperatures[-1][0] >= TEMPERATURE_EVERY_S:
                 self._temperatures.append([t, round(m.temperature_c, 1)])
         if prev is None or m.strokes <= prev.strokes:
             return
         if self.id is None:
-            self._open(prev)
-            self._first_stroke_time = m.time
+            self._open(prev, m.time)
         self._last_stroke_time = m.time
         self._add_row(m)
         times = self._stroke_times(m)
         if times is not None:
             self._times[len(self._rows) - 1] = times
         if m.time - self._last_write >= self.refresh_s:
-            self._write(complete=False)
+            self._write_beside()
 
     def add_rr(self, rr_s: tuple[float, ...]) -> None:
         """Beat-to-beat intervals from a Bluetooth heart rate strap, kept in order while a session
@@ -314,7 +332,7 @@ class Recorder:
         if self.id is not None:
             self.drill = on
             if self._written:
-                self._write(complete=False)
+                self._write_beside()
         else:
             self._drill_next = on
         return on
@@ -339,6 +357,7 @@ class Recorder:
             return None, []
         rows = self._rows
         record = self._record(complete=False) if rows and self._previous is not None else {}
+        self._end_turn()
         self.id = None
         self._rows = []
         self._forces = {}
@@ -369,7 +388,7 @@ class Recorder:
         log.info("Session %s discarded: moved to %s%s", session_id, bin_dir, where)
         return session_id, sent
 
-    def _open(self, before: Metrics) -> None:
+    def _open(self, before: Metrics, first_stroke_time: float) -> None:
         self._base = before
         self._rows = []
         self._forces = {}
@@ -377,6 +396,7 @@ class Recorder:
         self._rr = []
         self._temperatures = []
         self._written = False
+        self._first_stroke_time = first_stroke_time
         self._started_wall = self.wall_clock()
         self._paused_s, self._paused_since = 0.0, None
         self._last_write = before.time
@@ -399,7 +419,10 @@ class Recorder:
     def _add_row(self, m: Metrics) -> None:
         base = self._base
         assert base is not None
-        t = round(self.wall_clock() - self._started_wall, 1)
+        # On the Metrics clock, which only ever runs on. The wall clock can jump: a Pi has no clock chip
+        # and gets the time from the network, sometimes after rowing began (23 Dec 2026: 78 s after
+        # Oarlink's start; a correction of two hours made a row of 24 s one of two hours).
+        t = round(m.time - self._first_stroke_time, 1)
         self._rows.append(
             [
                 t,
@@ -432,6 +455,7 @@ class Recorder:
     def _record(self, complete: bool) -> dict[str, Any]:
         base, last = self._base, self._previous
         assert base is not None and last is not None and self.id is not None
+        self._follow_clock(last)
         rows = self._rows
         powers = [r[4] for r in rows if r[4] is not None]
         rates = [r[3] for r in rows if r[3] is not None]
@@ -467,6 +491,14 @@ class Recorder:
             **({"drill": True} if self.drill else {}),
         }
 
+    def _follow_clock(self, last: Metrics) -> None:
+        """The Pi's clock was set during the session: its start moves along, to the right date. (The id
+        keeps the date it began with: files beside the session are already named by it.)"""
+        started = self.wall_clock() - (last.time - self._first_stroke_time)
+        if abs(started - self._started_wall) > CLOCK_SET_S:
+            log.info("The clock was set by %+.0f s during session %s", started - self._started_wall, self.id)
+            self._started_wall = started
+
     def _coach(self) -> dict[str, Any]:
         if self.coach_summary is None:
             return {}
@@ -485,9 +517,9 @@ class Recorder:
             return
         if m.state is SessionState.PAUSED:
             if self._paused_since is None:  # the pause began at the last stroke, not when it was noticed
-                self._paused_since = self.wall_clock() - max(0.0, m.time - self._last_stroke_time)
+                self._paused_since = min(m.time, self._last_stroke_time)
         elif self._paused_since is not None:
-            self._paused_s += self.wall_clock() - self._paused_since
+            self._paused_s += m.time - self._paused_since
             self._paused_since = None
 
     def so_far(self) -> tuple[float, float] | None:
@@ -495,10 +527,10 @@ class Recorder:
         left out; metres)."""
         if self.id is None or self._base is None or self._previous is None:
             return None
-        now = self.wall_clock()
+        now = self._previous.time + max(0.0, self.clock() - self._seen_at)
         paused = self._paused_s + (now - self._paused_since if self._paused_since is not None else 0.0)
         return (
-            round(max(0.0, now - self._started_wall - paused), 1),
+            round(max(0.0, now - self._first_stroke_time - paused), 1),
             round(self._previous.distance_m - self._base.distance_m, 1),
         )
 
@@ -506,21 +538,96 @@ class Recorder:
         """The session being recorded: (id, its first stroke's time on the Metrics clock)."""
         return (self.id, self._first_stroke_time) if self.id is not None else None
 
-    def _write(self, complete: bool) -> None:
-        assert self.id is not None
+    def _write_beside(self) -> None:
+        """Save the session as it is now, without holding anything up. Working it out and writing it
+        took 0.4 s at 800 strokes on a Pi 3B and 0.8 s at 1600, every minute, on the event loop that
+        also carries Bluetooth (code review, 23 Dec 2026). Now the loop only copies the lists; a
+        thread does the rest. Without a loop (tests, tools) it is all done here."""
+        assert self.id is not None and self._previous is not None
         if len(self._rows) < self.min_strokes:
             return  # not a session yet: written as soon as it is one
-        self._last_write = self._previous.time if self._previous else 0.0
-        if self._save(self.id, self._record(complete)):
+        if self._writing is not None and not self._writing.done():
+            return  # the one before is still being written (a slow card): this one a stroke later
+        self._last_write = self._previous.time
+        snap = self._snapshot()
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            self._wrote(self.id, *self._work_out(snap, self._turn))
+            return
+        self._writing = loop.create_task(self._write_in_thread(self.id, snap, self._turn))
+
+    def _snapshot(self) -> Recorder:
+        """This recorder as it stands, for _record in a thread while rowing goes on: the lists are
+        copied; what is in them never changes once added."""
+        assert self._previous is not None
+        self._follow_clock(self._previous)
+        snap = copy.copy(self)
+        snap._rows, snap._rr = list(self._rows), list(self._rr)
+        snap._forces, snap._times = dict(self._forces), dict(self._times)
+        snap._temperatures = list(self._temperatures)
+        name, first = self.source_name(), self._first_stroke_time
+        wall = self._started_wall + self._previous.time - first
+        snap.source_name = lambda: name
+        snap.wall_clock = lambda: wall
+        if self.coach_snapshot is not None:
+            snap.coach_summary = None
+            try:
+                summary = self.coach_snapshot(first)
+                snap.coach_summary = lambda _first: summary()
+            except Exception:  # saved without it this time
+                log.exception("Copying the coach's session %s failed", self.id)
+        return snap
+
+    def _work_out(self, snap: Recorder, turn: int) -> tuple[bool, OSError | None]:
+        """The record and its file, unless the session ended meanwhile: (written, why not)."""
+        assert snap.id is not None
+        record = snap._record(complete=False)
+        with self._write_lock:
+            if turn != self._turn:
+                return False, None
+            try:
+                self.directory.mkdir(parents=True, exist_ok=True)
+                write_json(session_path(self.directory, snap.id), record)
+            except OSError as exc:
+                return False, exc
+        return True, None
+
+    async def _write_in_thread(self, session_id: str, snap: Recorder, turn: int) -> None:
+        try:
+            written, error = await asyncio.to_thread(self._work_out, snap, turn)
+        except Exception:
+            log.exception("Saving session %s while rowing failed", session_id)
+            return
+        if turn == self._turn:
+            self._wrote(session_id, written, error)
+
+    def _wrote(self, session_id: str, written: bool, error: OSError | None) -> None:
+        if error is not None:
+            self._not_saved(session_id, error)
+        elif written:
             self._written = True
+            if not self._unsaved:
+                self.save_error = None
+
+    def _end_turn(self) -> None:
+        """The session ends: a save still under way must not write any more. Waits for one that is
+        writing right now (a moment), so that nothing comes after what follows."""
+        self._turn += 1
+        with self._write_lock:
+            pass
+
+    def _not_saved(self, session_id: str, exc: OSError) -> None:
+        self.save_error = why_not_saved(exc)
+        log.error("Could not save session %s: %s", session_id, exc)
 
     def _save(self, session_id: str, record: dict[str, Any]) -> bool:
         try:
             self.directory.mkdir(parents=True, exist_ok=True)
-            write_json(session_path(self.directory, session_id), record)
+            with self._write_lock:
+                write_json(session_path(self.directory, session_id), record)
         except OSError as exc:
-            self.save_error = why_not_saved(exc)
-            log.error("Could not save session %s: %s", session_id, exc)
+            self._not_saved(session_id, exc)
             return False
         if not self._unsaved or set(self._unsaved) == {session_id}:
             self.save_error = None
@@ -548,6 +655,7 @@ class Recorder:
     def _close(self) -> None:
         if self.id is None:
             return
+        self._end_turn()
         session_id, strokes = self.id, len(self._rows)
         if strokes >= self.min_strokes:
             record = self._record(complete=True)

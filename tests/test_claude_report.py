@@ -222,12 +222,9 @@ def test_the_session_page_tries_again_and_shows_the_report_once_written(tmp_path
 
     async def go():
         async with TestClient(TestServer(server.app)) as c:
-            anonymous = await (await c.get("/session/2026-12-13T100000.json")).json()
-            assert anonymous["claude_pending"] and "credit" in anonymous["claude_problem"]
+            assert (await c.get("/session/2026-12-13T100000.json")).status == 401
             await asyncio.sleep(0.2)
-            calls = len(messages.calls)
-            await asyncio.sleep(0)
-            assert len(messages.calls) == calls == 1, "an anonymous page must not start a (paid) report"
+            assert len(messages.calls) == 1, "an anonymous request must not start a (paid) report"
             origin = str(c.make_url("")).rstrip("/")
             await c.post("/api/login", json={"pin": "123456"}, headers={"Origin": origin})
             first = await (await c.get("/session/2026-12-13T100000.json")).json()
