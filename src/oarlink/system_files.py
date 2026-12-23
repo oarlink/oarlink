@@ -2,7 +2,7 @@
 """Are the files Oarlink has outside its own folder those of this version?
 
 An update from Settings renews the Python package only: it runs as the service user, on purpose.
-The systemd units, the update helper, the Wi-Fi watchdog and the udev rule are the system's, put
+The systemd units, the update helpers, the Wi-Fi watchdog and the udev rule are the system's, put
 there by install.sh with sudo. When a release changes one of them, the old one stays until someone
 runs the setup again; the code review of 23 Dec 2026 found that nothing said so.
 """
@@ -27,6 +27,11 @@ FILES = {
     "wifi_watchdog.sh": "usr/local/sbin/oarlink-wifi-watchdog",
     "oarlink-wifi-watchdog.service": f"{UNITS}/oarlink-wifi-watchdog.service",
     "oarlink-wifi-watchdog.timer": f"{UNITS}/oarlink-wifi-watchdog.timer",
+    "os_updates.py": "usr/local/sbin/oarlink-os-updates",
+    "oarlink-os-updates.service": f"{UNITS}/oarlink-os-updates.service",
+    "oarlink-os-updates.timer": f"{UNITS}/oarlink-os-updates.timer",
+    "oarlink-os-updates-request.path": f"{UNITS}/oarlink-os-updates-request.path",
+    "oarlink-os-updates-request.service": f"{UNITS}/oarlink-os-updates-request.service",
     "70-oarlink.rules": "etc/udev/rules.d/70-oarlink.rules",
 }
 # One line to paste on the Pi; the version that runs now, so nothing else changes. From a venv of the

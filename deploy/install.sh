@@ -25,6 +25,8 @@ WATCHDOG=/usr/local/sbin/oarlink-wifi-watchdog
 WATCHDOG_UNITS="/etc/systemd/system/oarlink-wifi-watchdog.service /etc/systemd/system/oarlink-wifi-watchdog.timer"
 UPDATER=/usr/local/sbin/oarlink-update
 UPDATE_UNITS="/etc/systemd/system/oarlink-update.path /etc/systemd/system/oarlink-update.service"
+OS_UPDATER=/usr/local/sbin/oarlink-os-updates
+OS_UNITS="oarlink-os-updates.service oarlink-os-updates.timer oarlink-os-updates-request.path oarlink-os-updates-request.service"
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'install.sh: %s\n' "$*" >&2; exit 1; }
@@ -42,7 +44,12 @@ for arg in "$@"; do
 done
 
 if [ "$UNINSTALL" -eq 1 ]; then
-    systemctl disable --now oarlink.service oarlink-wifi-watchdog.timer oarlink-update.path 2>/dev/null || true
+    systemctl disable --now oarlink.service oarlink-wifi-watchdog.timer oarlink-update.path \
+        oarlink-os-updates-request.path 2>/dev/null || true
+    [ ! -x "$OS_UPDATER" ] || "$OS_UPDATER" off || true  # it finishes a package it is installing
+    for unit in $OS_UNITS; do rm -f "/etc/systemd/system/$unit"; done
+    rm -f "$OS_UPDATER"
+    rm -rf /var/lib/oarlink-os-updates
     rm -f "$UNIT" "$UDEV" "$POLKIT" "$WATCHDOG" $WATCHDOG_UNITS "$UPDATER" $UPDATE_UNITS
     systemctl daemon-reload
     udevadm control --reload
@@ -135,11 +142,17 @@ install -m 0755 -o root -g root "$HERE/oarlink-update" "$UPDATER"
 for unit in oarlink-update.path oarlink-update.service; do
     install -m 0644 "$HERE/$unit" "/etc/systemd/system/$unit"
 done
+# Security updates of the system itself (os_updates.py): off until someone turns them on
+install -m 0755 -o root -g root "$HERE/os_updates.py" "$OS_UPDATER"
+for unit in $OS_UNITS; do
+    install -m 0644 "$HERE/$unit" "/etc/systemd/system/$unit"
+done
 udevadm control --reload
 udevadm trigger --subsystem-match=usb --attr-match=idVendor=0fcf || true
 udevadm trigger --subsystem-match=hidraw || true  # a Concept2 PM already plugged in
 systemctl daemon-reload
-systemctl enable --now oarlink-update.path  # waits for a request from Settings; does nothing until then
+# These wait for a request from Settings; they do nothing until then
+systemctl enable --now oarlink-update.path oarlink-os-updates-request.path
 
 if [ "$ENABLE" -eq 1 ]; then
     systemctl enable oarlink.service

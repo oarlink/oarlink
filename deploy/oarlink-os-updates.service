@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Started by oarlink-os-updates.timer; see /usr/local/sbin/oarlink-os-updates. It gives way to all else.
+[Unit]
+Description=Security updates of the Pi's system, by Oarlink's rules
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/oarlink-os-updates run
+Nice=19
+IOSchedulingClass=idle
+CPUWeight=idle
+# Asked to stop (off, or the Pi shuts down): the package it is at must be finished
+KillMode=process
+TimeoutStopSec=900

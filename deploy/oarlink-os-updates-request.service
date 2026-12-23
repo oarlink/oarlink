@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Started by oarlink-os-updates-request.path; see /usr/local/sbin/oarlink-os-updates.
+[Unit]
+Description=Switch the Pi's security updates, as chosen on the web page
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/oarlink-os-updates web

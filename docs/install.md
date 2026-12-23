@@ -50,6 +50,7 @@ The installer (`oarlink-setup` runs the same `deploy/install.sh`):
 - writes default settings to `/etc/oarlink/settings.toml`, and never overwrites existing ones;
 - keeps sessions and workouts in `/var/lib/oarlink`;
 - installs the systemd service, udev rules for the ANT+ stick and a Concept2 PM, and a polkit rule so the web page can restart and shut down the Pi;
+- puts a helper for automatic security updates of the Pi's system in place, **switched off**: it installs nothing (see [Updates](#updates));
 - with `--enable`, starts Oarlink now and at every boot. Without it: `sudo systemctl enable --now oarlink` later.
 
 Stop other bridges (PiRowFlo, SmartRowBridge) before enabling Oarlink: it takes the Bluetooth dongle and the ANT+ stick for itself.
@@ -76,7 +77,7 @@ On Raspberry Pi OS trixie (64-bit), an update brings the versions of the package
 
 **System files**: an update can't renew the few files Oarlink has in the Pi's system (its systemd units, the update helper, the udev rules). When a version changes one of those, Settings says so and gives the one command that renews them.
 
-Updates of Raspberry Pi OS itself are yours to install: `sudo apt update && sudo apt full-upgrade`.
+Updates of Raspberry Pi OS itself are yours to install: `sudo apt update && sudo apt full-upgrade`. A later version of Oarlink will offer to install the security updates by itself, at night and never while someone rows. Its helper, `oarlink-os-updates`, is installed already so that this won't need another command with `sudo`, but it is switched off and there is no setting for it yet.
 
 ## Upkeep
 

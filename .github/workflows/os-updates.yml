@@ -1,0 +1,25 @@
+# The Pi's nightly security updates (deploy/os_updates.py) with real packages: in a Debian trixie for ARM,
+# with Raspberry Pi's archive. Once a month too, as those archives change without Oarlink changing.
+name: System updates
+
+on:
+  push:
+    branches: [main]
+    paths: ["deploy/os_updates.py", "tests/debian/**", ".github/workflows/os-updates.yml"]
+  pull_request:
+    paths: ["deploy/os_updates.py", "tests/debian/**", ".github/workflows/os-updates.yml"]
+  schedule:
+    - cron: "37 5 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  debian:
+    runs-on: ubuntu-24.04-arm
+    container: debian:trixie
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash tests/debian/os_updates.sh

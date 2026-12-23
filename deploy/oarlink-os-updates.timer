@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Off until someone turns the system's updates on: oarlink-os-updates on
+[Unit]
+Description=Security updates of the Pi's system, every night
+
+[Timer]
+OnCalendar=*-*-* 03:30
+RandomizedDelaySec=90min
+# A Pi that is off at night does it later that day
+Persistent=true
+
+[Install]
+WantedBy=timers.target
