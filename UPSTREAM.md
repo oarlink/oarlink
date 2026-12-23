@@ -7,12 +7,12 @@ automatically. After a review, move the commit here forward.
 
 | Project | Repository and branch | Reviewed up to | Date |
 |---|---|---|---|
-| PiRowFlo | [inonoob/pirowflo](https://github.com/inonoob/pirowflo) `master` | `d09632cafbb6aa60ef1f87172b3b97e27294abe1` | 2026-12-21 |
-| SmartRowBridge | [madooroy/SmartRowBridge](https://github.com/madooroy/SmartRowBridge) `main` | `727622db3a80b2c0ddd64a4b145e5e9dbfcbc1fa` | 2026-12-14 |
+| PiRowFlo | [inonoob/pirowflo](https://github.com/inonoob/pirowflo) `master` | `e70e9c21d5beda9c1e824db24e896b51fcb079d9` | 2026-12-23 |
+| SmartRowBridge | [madooroy/SmartRowBridge](https://github.com/madooroy/SmartRowBridge) `main` | `4cd6b208741c43c6fb21d6850d3490a4767cb460` | 2026-12-23 |
 | Open Rowing Monitor | [JaapvanEkris/openrowingmonitor](https://github.com/JaapvanEkris/openrowingmonitor) `main` | `502d077acaf86812051f1686f0f75dfb7685a036` | 2026-05-08 |
 | Open Rowing Monitor, development | [JaapvanEkris/openrowingmonitor](https://github.com/JaapvanEkris/openrowingmonitor) `0.9.8-In-Development` | `c670e08ca42243d3eefd36271b9d38fcc5a9bbcd` | 2026-12-12 |
-| qdomyos-zwift | [cagnulein/qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) `master` | `47bdddc40b483aaccec700eb47502f04bef03cb2` | 2026-12-21 |
-| Rowing Data Standard | [Rowing-Industry-Trade-Association/rowing-data-standard](https://github.com/Rowing-Industry-Trade-Association/rowing-data-standard) `main` | `c16e66bff9867b98abc02f6fc84829c87fd63bd7` (1.0-RC, which Oarlink follows) | 2026-11-16 |
+| qdomyos-zwift | [cagnulein/qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) `master` | `814a87b579e9371b71fb7790376e7bba74a18a67` | 2026-12-23 |
+| Rowing Data Standard | [Rowing-Industry-Trade-Association/rowing-data-standard](https://github.com/Rowing-Industry-Trade-Association/rowing-data-standard) `main` | `ec38f74e19dae9e6b2d6ca6cf5d7df9dd738eb2c` (1.0; Oarlink still writes 1.0-RC) | 2026-12-23 |
 | WaterRower A1 logger | [andresol/waterrower-a1-logger](https://github.com/andresol/waterrower-a1-logger) `master` | `2c631597dbca850b4d1af2274aeedcfd307624bd` | 2026-12-23 |
 | FortiusANT | [WouterJD/FortiusANT](https://github.com/WouterJD/FortiusANT) `master` | `0eee91049ac7e0487ccdc77d5a351876347eb857` | 2026-12-23 |
 | PyRow | [wemakewaves/PyRow](https://github.com/wemakewaves/PyRow) `master` | `69dd5ada5d748564f82dc3bb28e1e4e815df2952` | 2026-12-23 |
