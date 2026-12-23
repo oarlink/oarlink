@@ -8,7 +8,8 @@ After SmartRowBridge's peripheral.py (GPL-3.0), with what its review found:
 - Training Status follows the session (idle / rowing);
 - Rower Data leaves out what the source does not deliver, and is split over several
   notifications when a connection's MTU is too small for one;
-- each connection has its own control point state.
+- each connection has its own control point state;
+- with more apps, only the first one's reset counts (AppOrder).
 """
 
 from __future__ import annotations
@@ -44,6 +45,25 @@ def _uuid(n: int) -> UUID:
     return UUID.from_16_bits(n)
 
 
+class AppOrder:
+    """The FTMS apps in the order they came, over the rower and the bike: only the first one's reset
+    counts (23 Dec 2026, David). A reset ends the session, so an app opened halfway, that starts with
+    one, would cut the row in two and set the first app's numbers to 0."""
+
+    def __init__(self) -> None:
+        self._apps: list[Any] = []
+
+    def add(self, connection: Any) -> None:
+        if not any(c is connection for c in self._apps):
+            self._apps.append(connection)
+
+    def remove(self, connection: Any) -> None:
+        self._apps = [c for c in self._apps if c is not connection]
+
+    def first(self, connection: Any) -> bool:
+        return bool(self._apps) and self._apps[0] is connection
+
+
 class FtmsPersona:
     label = "FTMS rower"
     priority = 1
@@ -59,8 +79,10 @@ class FtmsPersona:
         on_command: CommandHandler = lambda _: None,
         capabilities: Callable[[], Capabilities] = Capabilities,
         interval_s: float = PUBLISH_INTERVAL_S,
+        apps: AppOrder | None = None,
     ) -> None:
         self.name = name
+        self.apps = apps or AppOrder()  # shared by the rower and the bike
         self.address = address
         self.on_command = on_command
         self.capabilities = capabilities
@@ -183,9 +205,12 @@ class FtmsPersona:
 
     def connected(self, connection: Connection) -> None:
         self._control[connection.handle] = ControlPoint()
+        if not self.bike:  # a watch that only reads the bike doesn't count
+            self.apps.add(connection)
 
     def disconnected(self, connection: Connection) -> None:
         self._control.pop(connection.handle, None)
+        self.apps.remove(connection)
 
     def _spawn(self, coro: Any) -> None:
         if self.host is not None:
@@ -196,7 +221,14 @@ class FtmsPersona:
     def _on_control_point(self, connection: Connection, value: bytes) -> None:
         cp = self._control.setdefault(connection.handle, ControlPoint())
         response, command = cp.handle(bytes(value))
-        if command is not None:
+        self.apps.add(connection)
+        first = self.apps.first(connection)
+        if command is Command.RESET and not first:
+            log.info(
+                "App %s asks: reset; not done, another app was here first and goes on",
+                connection.peer_address,
+            )
+        elif command is not None:
             log.info("App %s asks: %s", connection.peer_address, command.value)
             if command is Command.RESET:
                 self.targets.clear()
@@ -233,7 +265,10 @@ class FtmsPersona:
             else None
         )
         if status is not None and device is not None:
-            self._spawn(device.notify_subscribers(self._machine_status, status))
+            if first:
+                self._spawn(device.notify_subscribers(self._machine_status, status))
+            else:  # the answer to its own request: the first app must not take it for its own session
+                self._spawn(device.notify_subscriber(connection, self._machine_status, status))
 
     def targets_text(self) -> list[str]:
         """The targets an app set, with what is left of them: 'distance 2000 m: 1260 m to go'."""

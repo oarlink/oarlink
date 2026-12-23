@@ -45,7 +45,7 @@ from .outputs import Output, pod_copy, pulley_copy
 from .outputs.bike_ble import BikePersona
 from .outputs.ble import BleOutput, Persona
 from .outputs.cycling_ble import CPS_ADDRESS, CSC_ADDRESS, CyclingPersona
-from .outputs.ftms_ble import BIKE_ADDRESS, DEFAULT_ADDRESS, FtmsBikePersona, FtmsPersona
+from .outputs.ftms_ble import BIKE_ADDRESS, DEFAULT_ADDRESS, AppOrder, FtmsBikePersona, FtmsPersona
 from .outputs.hr_ble import DEFAULT_ADDRESS as HR_ADDRESS
 from .outputs.hr_ble import HeartRatePersona
 from .outputs.pm5_ble import DEFAULT_ADDRESS as PM5_ADDRESS
@@ -839,11 +839,13 @@ class Runtime:
         outputs: list[Output] = []
         if use_ble and plan.peripheral is not None:
             made: dict[str, Persona] = {}
+            ftms_apps = AppOrder()
             if s.outputs.ftms:
                 made["ftms"] = FtmsPersona(
                     name=s.outputs.name,
                     on_command=on_command,
                     capabilities=lambda: session.capabilities,
+                    apps=ftms_apps,
                 )
             if s.outputs.pm5:
                 made["pm5"] = Pm5Persona(on_heart_rate=lambda bpm: on_heart_rate(bpm, loop.time(), "pm5_app"))
@@ -856,6 +858,7 @@ class Runtime:
                         name=s.outputs.name,
                         on_command=on_command,
                         capabilities=lambda: session.capabilities,
+                        apps=ftms_apps,
                     )
                     if s.outputs.ftms_bike
                     else None,

@@ -24,6 +24,8 @@ Turn the rower on or start rowing, then look for the device below in your app.
 
 Each device Oarlink offers your apps over Bluetooth takes a place on a radio: a TP-Link UB500 dongle holds three (it refuses a fourth), the Pi's built-in radio on its own holds one. You only choose what Oarlink offers; it puts each device on a dongle with room, and moves them when a dongle comes or goes. **Settings, Bluetooth radios** and **Devices** show how many places are in use. When they are all taken, Oarlink says what it can't offer: turn off something you don't use, or plug in another dongle.
 
+**Two apps on the same device**, such as Zwift and Kinomap both on **Oarlink**, works while that dongle has a place left: an app takes one, and so does each other device still on offer. If the second app doesn't find Oarlink, turn off a device you don't use. Both get the same numbers. Only the app that came first can reset the session, so opening another one halfway doesn't cut your row in two.
+
 Without a dongle, the built-in radio offers one device (Settings: "Without a Bluetooth dongle, offer only") and reads the rower and the strap at the same time.
 
 The rower, the strap and the seat pod are read by the built-in radio by default. Under **Settings, Advanced**, each can get a radio of its own; a dongle that reads a source is then not used for apps.

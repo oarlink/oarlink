@@ -14,7 +14,7 @@ from bumble.link import LocalLink
 
 from oarlink.metrics import Capabilities, Counter, Live, Metrics, SessionState
 from oarlink.outputs.ble import BleOutput
-from oarlink.outputs.ftms_ble import FtmsPersona
+from oarlink.outputs.ftms_ble import AppOrder, FtmsBikePersona, FtmsPersona
 from oarlink.protocols import ftms
 from oarlink.protocols.ftms import Command
 
@@ -134,7 +134,7 @@ def test_advertising_sets_stop_before_they_start():
     assert calls == [("stop", "pm5"), ("start", "rower")]
 
 
-def budget(connected_to, max_connections=3, keep=None):
+def budget(connected_to, max_connections=3, keep=None, only=("cps", "csc", "bike")):
     """Which sets advertise: personas CPS, CSC and bike, with the given personas connected."""
     from oarlink.outputs.ble import BleOutput
 
@@ -153,7 +153,7 @@ def budget(connected_to, max_connections=3, keep=None):
         def __init__(self, label):
             self.label = label
 
-    personas = [FakePersona(n) for n in ("cps", "csc", "bike")]
+    personas = [FakePersona(n) for n in only]
     out = object.__new__(BleOutput)
     out.personas, out.max_connections, out._hidden_logged = personas, max_connections, []
     out._sets_of = {id(p): FakeSet() for p in personas}
@@ -294,3 +294,63 @@ def test_the_rower_is_a_heart_rate_sensor_too():
     adv, _ = FtmsPersona().advertisement()
     assert bytes.fromhex("0d18") in adv  # 0x180D among the services it advertises
     assert len(adv) <= advertising.MAX_AD_LEN
+
+
+class App:
+    """A connected app, as far as the control point is concerned."""
+
+    def __init__(self, handle):
+        self.handle, self.peer_address = handle, f"app {handle}"
+
+
+class Radio:
+    """Notes who gets which status message."""
+
+    def __init__(self):
+        self.device, self.sent = self, []
+
+    def spawn(self, _what):
+        pass
+
+    def notify_subscribers(self, _char, value):
+        self.sent.append(("all", value))
+
+    def notify_subscriber(self, app, _char, value):
+        self.sent.append((app.handle, value))
+
+    def indicate_subscriber(self, app, _char, value):
+        self.sent.append((f"answer {app.handle}", value))
+
+
+def test_only_the_first_apps_reset_counts():
+    """23 Dec 2026, David: a second app opened halfway must not end the row of the first."""
+    order, commands, radio = AppOrder(), [], Radio()
+    rower = FtmsPersona(on_command=commands.append, apps=order)
+    bike = FtmsBikePersona(on_command=commands.append, apps=order)
+    rower.host = bike.host = radio
+    first, second, on_bike = App(1), App(2), App(1)  # the same handle, on the other dongle
+    bike.connected(on_bike)  # reads the bike only, so far
+    rower.connected(first)
+    rower.connected(second)
+    done, reset = bytes([0x80, 0x01, 0x01]), ftms.machine_status_reset()
+
+    rower.targets["distance"] = (2000, None)
+    rower._on_control_point(second, b"\x01")
+    bike._on_control_point(on_bike, b"\x01")
+    assert commands == [] and rower.targets  # the first app's row and target go on
+    # the others get the answer they wait for, the first app hears nothing of it
+    assert radio.sent == [("answer 2", done), (2, reset), ("answer 1", done), (1, reset)]
+
+    radio.sent.clear()
+    rower._on_control_point(first, b"\x01")
+    assert commands == [Command.RESET] and not rower.targets and ("all", reset) in radio.sent
+
+    rower.disconnected(first)  # now the second app is the first
+    rower._on_control_point(second, b"\x01")
+    assert commands == [Command.RESET] * 2
+
+
+def test_a_second_app_finds_the_rower_while_the_dongle_has_a_place():
+    assert budget(("cps",), only=("cps",)) == {"cps"}
+    assert budget(("cps",), only=("cps", "csc")) == {"cps", "csc"}
+    assert budget(("cps",)) == {"csc", "bike"}  # three devices: the places are for those without an app
