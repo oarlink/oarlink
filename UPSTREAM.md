@@ -12,6 +12,11 @@ automatically. After a review, move the commit here forward.
 | Open Rowing Monitor | [JaapvanEkris/openrowingmonitor](https://github.com/JaapvanEkris/openrowingmonitor) `main` | `502d077acaf86812051f1686f0f75dfb7685a036` | 2026-05-08 |
 | Open Rowing Monitor, development | [JaapvanEkris/openrowingmonitor](https://github.com/JaapvanEkris/openrowingmonitor) `0.9.8-In-Development` | `c670e08ca42243d3eefd36271b9d38fcc5a9bbcd` | 2026-12-12 |
 | qdomyos-zwift | [cagnulein/qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) `master` | `47bdddc40b483aaccec700eb47502f04bef03cb2` | 2026-12-21 |
+| Rowing Data Standard | [Rowing-Industry-Trade-Association/rowing-data-standard](https://github.com/Rowing-Industry-Trade-Association/rowing-data-standard) `main` | `c16e66bff9867b98abc02f6fc84829c87fd63bd7` (1.0-RC, which Oarlink follows) | 2026-11-16 |
+| WaterRower A1 logger | [andresol/waterrower-a1-logger](https://github.com/andresol/waterrower-a1-logger) `master` | `2c631597dbca850b4d1af2274aeedcfd307624bd` | 2026-12-23 |
+| FortiusANT | [WouterJD/FortiusANT](https://github.com/WouterJD/FortiusANT) `master` | `0eee91049ac7e0487ccdc77d5a351876347eb857` | 2026-12-23 |
+| PyRow | [wemakewaves/PyRow](https://github.com/wemakewaves/PyRow) `master` | `69dd5ada5d748564f82dc3bb28e1e4e815df2952` | 2026-12-23 |
+| Py3Row | [droogmic/Py3Row](https://github.com/droogmic/Py3Row) `master` | `3d614c90c1016cabce84d3f0dd33a35a0f39bfc9` | 2026-12-23 |
 
 What to look for in new commits:
 
@@ -32,7 +37,14 @@ What to look for in new commits:
 - the DKN H2O AR TC174 in qdomyos-zwift: an opt-in there (setting `dkn_h2o_ar_tc174`), so not in Oarlink.
   Check each week whether it became standard: `default_dkn_h2o_ar_tc174` in `src/qzsettings.h` no longer
   `false`, or the setting gone from `src/devices/bluetooth.cpp`. If so, propose to add it
-  (`src/oarlink/rowers/iconsole.py`).
+  (`src/oarlink/rowers/iconsole.py`);
+- the Rowing Data Standard: field numbers, types, scales, units and rules in `spec/FIT_STANDARD.md` and
+  `registry/field-ids.md`, against `RECORD_FIELDS` and `SESSION_FIELDS` in `src/oarlink/fit.py`;
+- the WaterRower A1 logger's distance per pulse, power formula and wiring (`models/rowSession.js`,
+  `README.md`), against `src/oarlink/sources/waterrower_a1.py`;
+- FortiusANT's ANT+ messages (`pythoncode/antDongle.py`, `antFE.py`), against
+  `src/oarlink/protocols/antplus.py`;
+- the USB commands of the Concept2 monitors in PyRow and Py3Row, against `src/oarlink/sources/pm_usb.py`.
 
 Libraries Oarlink pins, and what a new release would let it drop:
 
@@ -40,6 +52,15 @@ Libraries Oarlink pins, and what a new release would let it drop:
 |---|---|---|
 | [Bumble](https://github.com/google/bumble) | 0.0.236 | a release with PR #1058 (issue #1057; merged 17 Dec 2026, not yet in a PyPI release): then a static address of its own for the device, and after a Fenix test the workaround goes; a release with PR #1061 (issue #1056; merged 22 Dec 2026, not yet in a PyPI release): then Oarlink's own handling of a vanished dongle in `ble.py` goes |
 | [openant](https://github.com/Tigge/openant) | 1.3.4 | a release after 1.3.4: then the temporary workaround goes |
+
+The package versions Oarlink is tested with are in `deploy/constraints.txt`; they are renewed before a
+release, after a test on a Pi.
+
+Version numbers of others that Oarlink copies:
+
+| Number | In Oarlink | Look at |
+|---|---|---|
+| Firmware of a Concept2 PM5 | `FIRMWARE_REVISION` in `src/oarlink/protocols/pm5.py`, now 178.067. Oarlink's PM5 is of the RowErg range 150 to 178; ErgData offers an update when this number is behind | the "RowErgs" rows of Concept2's [PM5 firmware timeline](https://www.concept2.com/support/monitors/pm5/firmware-timeline): only the range that starts at 150 |
 
 Oarlink's own additions to ported files, to keep apart when taking over upstream changes:
 
