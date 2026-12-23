@@ -1185,13 +1185,12 @@ class WebServer:
             return refused
         from .. import recording
 
-        session_id = str((await self._body(request)).get("session", ""))
+        asked = (await self._body(request)).get("session")
         directory = self.sessions.directory if self.sessions is not None else None
-        if (
-            directory is None
-            or not recording.ID_PATTERN.fullmatch(session_id)
-            or not recording.session_path(directory, session_id).exists()
-        ):
+        # The name from the folder itself, so nothing from the request ends up in a path
+        saved = recording.list_ids(directory) if directory is not None else []
+        session_id = next((i for i in saved if i == asked), None)
+        if directory is None or session_id is None:
             return self._json({"error": "This session isn't there any more."}, 404)
         if self.session_control is not None and self.session_control.status()["session"] == session_id:
             return self._json({"error": "This session is still being rowed: use Discard on Live."}, 409)
