@@ -210,9 +210,9 @@ aside .row .sub { color: var(--dim); font-size: .85em; }
 .hint { color: var(--dim); font-size: var(--label); }
 button.accent { border-color: var(--green); color: var(--green); }
 #progress { overflow-y: auto; }
-#photos { overflow-y: auto; }
-.photos { display: grid; gap: var(--pad); grid-template-columns: repeat(auto-fill, minmax(min(16em, 100%), 1fr)); }
-.photos img { width: 100%; border-radius: 12px; display: block; -webkit-touch-callout: default; }
+#pictures { overflow-y: auto; }
+.pictures { display: grid; align-items: start; gap: var(--pad); grid-template-columns: repeat(auto-fill, minmax(min(16em, 100%), 1fr)); }
+.pictures img { width: 100%; border-radius: 12px; display: block; -webkit-touch-callout: default; }
 /* Bests so far (session_views.overall_bests; after SmartRowBridge 2ae3c23) */
 .bests { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: 8px; margin-top: 8px; }
 .bests > div { background: var(--tile); border-radius: 10px; padding: 8px 10px; }

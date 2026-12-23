@@ -116,8 +116,7 @@ and apart from Done. -->
     <section id="session">
       <div class="sessbar">
         <select id="sessPick" aria-label="Session"></select>
-        <button id="share">Share</button>
-        <button id="toPhotos" title="Pictures for Strava: one for the session and one per effort">Photos</button>
+        <button id="toPictures">Pictures</button>
       </div>
       <div><div class="sesstitle" id="ssTitle"></div><div class="sesssub" id="ssSub"></div></div>
       <div id="ssUploads" role="status" hidden><p id="ssUploadsText"></p><button type="button" id="ssAgain">Send again</button></div>
@@ -141,13 +140,13 @@ and apart from Done. -->
       <div class="hint" id="ssHint"></div>
     </section>
 
-    <section id="photos">
+    <section id="pictures">
       <div class="sessbar">
-        <button id="phBack">‹ Session</button>
-        <button id="phSave">Save all</button>
+        <button id="picBack">‹ Session</button>
+        <button id="picSave">Download all</button>
       </div>
-      <div class="hint" id="phHint">Press and hold a picture to save it to your photos (on an iPhone, "Save all" may save only one), then add it to the activity in the Strava app (Strava doesn't let other apps add photos).</div>
-      <div class="photos" id="phList"></div>
+      <div class="hint">Press and hold a picture (on a computer: right-click) to save or share it. For Strava: save it to your photos, then add it to the activity in the Strava app. On an iPhone, Download all may save only one.</div>
+      <div class="pictures" id="picList"></div>
     </section>
 
     <section id="progress">

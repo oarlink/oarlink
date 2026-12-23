@@ -1743,9 +1743,9 @@ $("pList").addEventListener("click", (e) => {
 
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
 
-// ------------------------------------------------------------------ share the summary as an image
+// ------------------------------------------------------------------ the summary as a picture
 
-function shareImage(s) {
+function summaryCard(s) {
   const W = 1080, P = 48, iv = s.intervals || [];
   const cv = document.createElement("canvas");
   const g = cv.getContext("2d");
@@ -1814,33 +1814,12 @@ function shareImage(s) {
   return cv;
 }
 
-async function shareSession() {
-  if (!openSession) return;
-  const cv = shareImage(openSession);
-  const blob = await new Promise((ok) => cv.toBlob(ok, "image/png"));
-  const name = `rowing-${openSession.id}.png`;
-  const file = new File([blob], name, { type: "image/png" });
-  try {
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      await navigator.share({ files: [file], title: `Rowing ${fmtWhen(openSession.started_at)}`,
-                              text: (openSession.findings || []).join(" ") });
-      return;
-    }
-  } catch (e) {
-    if (e.name === "AbortError") return;  // closed the share sheet
-  }
-  const a = document.createElement("a");  // no share sheet here: save the picture instead
-  a.href = URL.createObjectURL(blob); a.download = name;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-}
-$("share").addEventListener("click", shareSession);
-
-// ------------------------------------------------------------------ photo cards (for Strava)
-// Strava's API doesn't let other apps add photos, so the page draws them and you add them in
-// the Strava app: one card for the session (power through the row, efforts marked, heart rate)
-// and one per effort (every stroke's force curve over the Easy rowing just before it, the
-// numbers the coach judged it by). 1080 x 1350, Strava's portrait shape.
+// ------------------------------------------------------------------ pictures (to share, and for Strava)
+// The page draws them; you save or share one by holding it. Not with the browser's share sheet: that
+// works on https pages only, and this one is plain http. Strava's API doesn't let other apps add
+// photos, so you add them in the Strava app. After the summary: one for the session (power through the
+// row, efforts marked, heart rate) and one per effort (every stroke's force curve over the Easy rowing
+// just before it, the numbers the coach judged it by). Those are 1080 x 1350, Strava's portrait shape.
 
 const CARD_W = 1080, CARD_H = 1350, CARD_P = 56;
 const CM_PER_SAMPLE = 5.8;  // the pulley's force samples, about this far apart along the stroke
@@ -2689,8 +2668,12 @@ function sessionCard(s, rows) {
   return cv;
 }
 
-let photoFiles = [];
-async function openPhotos() {
+// For who can't see them: the pictures carry their own titles
+const PICTURE_TITLES = { summary: "Summary", session: "Over the session", workout: "Workout", easy: "Easy rowing",
+                         over: "Over each effort", parts: "Stroke parts", guide: "How to read them" };
+const pictureTitle = (name) => PICTURE_TITLES[name] || name.replace(/^I(?=\d)/, "Interval ").replace(/^ladder/, "Ladder ").trim();
+let pictureFiles = [];
+async function openPictures() {
   if (!openSession) return;
   const s = openSession;
   let rows = [];
@@ -2701,7 +2684,7 @@ async function openPhotos() {
   // The session card needs the strokes (older sessions have none saved); the effort cards fall back
   // to the summary's mean curve.
   const easy = rows.length ? easyCard(s, rows) : null;
-  const cards = [...(rows.length ? [["session", sessionCard(s, rows)]] : []),
+  const cards = [["summary", summaryCard(s)], ...(rows.length ? [["session", sessionCard(s, rows)]] : []),
                  ...(s.workout && s.workout.steps && s.workout.steps.length ? [["workout", workoutCard(s)]] : []),
                  ...(easy ? [["easy", easy]] : []),
                  ...(s.intervals || []).map((i) => [`I${i.index}`, effortCard(s, i, rows, effortCardTop(s, rows))]),
@@ -2709,22 +2692,26 @@ async function openPhotos() {
                  ...(partsCard(s) ? [["parts", partsCard(s)]] : []),
                  ...(s.ladders || []).map((lad, k, all) => [`ladder${all.length > 1 ? k + 1 : ""}`, ladderCard(s, lad, k, all.length)]),
                  ["guide", glossaryCard(s)]];
-  photoFiles = cards.map(([name, cv]) => ({ name: `rowing-${s.id}-${name}.png`, url: cv.toDataURL("image/png") }));
-  $("phList").innerHTML = photoFiles.map((f) => `<img src="${f.url}" alt="${f.name}">`).join("");
-  show("photos");
+  pictureFiles = cards.map(([name, cv]) => ({ name: `rowing-${s.id}-${name}.png`, title: pictureTitle(name),
+                                              url: cv.toDataURL("image/png") }));
+  $("picList").innerHTML = pictureFiles.map((f) =>
+    `<img src="${f.url}" alt="${f.title}, ${fmtWhen(s.started_at)}">`).join("");
+  show("pictures");
+  $("pictures").scrollTop = 0;
+  $("picBack").focus({ preventScroll: true });
 }
-function savePhotos() {
+function savePictures() {
   // One download at a time, a moment apart: browsers block a burst of downloads from one click,
-  // and iPhone Safari saves only the first. Press and hold a picture there (the hint below).
-  photoFiles.forEach((f, k) => setTimeout(() => {
+  // and iPhone Safari saves only the first. Press and hold a picture there (the hint on the page).
+  pictureFiles.forEach((f, k) => setTimeout(() => {
     const a = document.createElement("a");
     a.href = f.url; a.download = f.name;
     document.body.appendChild(a); a.click(); a.remove();
   }, k * 600));
 }
-$("toPhotos").addEventListener("click", openPhotos);
-$("phSave").addEventListener("click", savePhotos);
-$("phBack").addEventListener("click", () => show("session"));
+$("toPictures").addEventListener("click", openPictures);
+$("picSave").addEventListener("click", savePictures);
+$("picBack").addEventListener("click", () => { show("session"); $("toPictures").focus({ preventScroll: true }); });
 
 // ------------------------------------------------------------------ floating window (Picture-in-Picture)
 // The coach is drawn onto a canvas, and the canvas is played as a live video in the

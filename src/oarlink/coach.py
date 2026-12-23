@@ -1001,7 +1001,7 @@ class IntervalCoach:
         )
         self.reference = reference
         # Heart-rate zones from intervals.icu ({"tops": [bpm...], "names": [...], "max_hr": bpm}), for the
-        # photo cards' shading; None without them.
+        # pictures' shading; None without them.
         self.hr_zones: dict | None = None
         self.preview_curve: list[int] | None = None  # show_curve(): the next stroke's curve, before add()
         self.expect = dict(EXPECTED_FINISH)
@@ -1723,7 +1723,7 @@ class IntervalCoach:
             "steady_length_cm": round(self.steady_length(), 1),
             "steady_curve": [round(v) for v in mean_curve(self.steady)],
             "ftp": round(self.ftp) if self.ftp else None,
-            # For shading the photo cards: the intensity bands in watts, and the heart-rate zones.
+            # For shading the pictures: the intensity bands in watts, and the heart-rate zones.
             "power_bands": [list(b) for b in intensity_bands(self.ftp, self.band_easy_w())],
             "hr_zones": self.hr_zones,
             "settings": {
