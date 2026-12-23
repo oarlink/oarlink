@@ -90,7 +90,7 @@ Updates of Raspberry Pi OS itself are yours to install: `sudo apt update && sudo
 | Backup of sessions, workouts and settings (no keys, tokens or PIN) | `sudo bash deploy/backup.sh` |
 | Hold Oarlink off without uninstalling | `sudo touch /etc/oarlink/disabled` |
 | Uninstall, keeping the settings | `sudo ~/oarlink-setup/bin/oarlink-setup --uninstall` (from a checkout: `sudo sh deploy/install.sh --uninstall`) |
-| Uninstall everything | the same with `--uninstall --purge` |
+| Uninstall, settings too | the same with `--uninstall --purge`. Your saved sessions stay in `/var/lib/oarlink` until you delete them |
 
 A **Wi-Fi watchdog** comes with the install (on with `--enable`): it pings the router once a minute and reconnects after two silent minutes, as a Pi can drop off a mesh network without noticing.
 

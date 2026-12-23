@@ -1,0 +1,54 @@
+# Installing Oarlink on a new system, updating the released version, and removing it (docs/install.md): in a
+# Debian trixie for ARM that systemd runs. No Bluetooth or ANT+ there: Oarlink runs and waits for them.
+# Once a month too, as Debian and PyPI change without Oarlink changing.
+name: Installation
+
+on:
+  push:
+    branches: [main]
+    paths: ["deploy/**", "pyproject.toml", "src/oarlink/setup_pi.py", "src/oarlink/system_files.py", "tests/debian/install.sh", ".github/workflows/install.yml"]
+  pull_request:
+    paths: ["deploy/**", "pyproject.toml", "src/oarlink/setup_pi.py", "src/oarlink/system_files.py", "tests/debian/install.sh", ".github/workflows/install.yml"]
+  schedule:
+    - cron: "52 5 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  debian:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        way: [pypi, upgrade, checkout]
+    steps:
+      - uses: actions/checkout@v7
+      - name: This checkout as a package, version 9.9.9
+        run: |
+          mkdir -p /tmp/wheels /tmp/tree
+          git archive HEAD | tar x -C /tmp/tree
+          sed -i 's/^version = ".*"/version = "9.9.9"/' /tmp/tree/pyproject.toml
+          sed -i 's/^__version__ = ".*"/__version__ = "9.9.9"/' /tmp/tree/src/oarlink/__init__.py
+          pipx run build --wheel --outdir /tmp/wheels /tmp/tree
+      - name: A Debian with what Raspberry Pi OS Lite has
+        run: |
+          docker build -q -t pi - <<'E'
+          FROM debian:trixie
+          RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends systemd systemd-sysv udev dbus polkitd \
+              python3 ca-certificates curl sudo usbutils procps iproute2 iputils-ping >/dev/null
+          RUN useradd -m pi && echo 'pi ALL=(ALL) NOPASSWD: ALL' >/etc/sudoers.d/pi && getent group gpio || groupadd -r gpio
+          RUN printf '[global]\nfind-links = /wheels\n' >/etc/pip.conf
+          CMD ["/sbin/init"]
+          E
+          docker run -d --name pi --privileged --tmpfs /run --tmpfs /run/lock -e container=docker \
+            -v "$PWD:/src:ro" -v /tmp/wheels:/wheels:ro pi
+          docker exec pi bash -c 'for i in $(seq 30); do s=$(systemctl is-system-running || true); case $s in running|degraded) break;; esac; sleep 1; done; echo "$s"; systemctl --failed --no-pager'
+      - run: docker exec -e CI=1 pi bash /src/tests/debian/install.sh ${{ matrix.way }}
+      - if: matrix.way != 'checkout'
+        run: |
+          docker restart pi
+          sleep 5
+          docker exec -e CI=1 pi bash /src/tests/debian/install.sh rebooted ${{ matrix.way }}

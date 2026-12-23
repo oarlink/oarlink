@@ -61,6 +61,7 @@ if [ "$UNINSTALL" -eq 1 ]; then
     else
         say "Oarlink removed; settings kept in $CONF (--purge removes them)."
     fi
+    [ ! -d /var/lib/oarlink ] || say "Your saved sessions are still in /var/lib/oarlink. To delete them for good: sudo rm -r /var/lib/oarlink"
     exit 0
 fi
 
