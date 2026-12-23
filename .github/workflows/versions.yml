@@ -1,0 +1,32 @@
+# Weekly: is the PM5 firmware number Oarlink copies still the newest (UPSTREAM.md)? Fails when Concept2
+# has a newer one, or when its page can no longer be read. (Vulnerable packages: ci.yml, audit.)
+name: Copied version numbers
+
+on:
+  schedule:
+    - cron: "27 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pm5-firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compare with Concept2's firmware timeline
+        env:
+          PAGE: https://www.concept2.com/support/monitors/pm5/firmware-timeline
+          FILE: src/oarlink/protocols/pm5.py
+        run: |
+          ours=$(sed -n 's/^FIRMWARE_REVISION = ".*-\([0-9.]*\)"$/\1/p' "$FILE")
+          curl -sSfL --retry 3 --max-time 60 -o page.html "$PAGE" || { echo "::error::$PAGE can't be read"; exit 1; }
+          newest=$(grep -oE '#rowerg-v2">[0-9.]+<' page.html | head -1 | sed 's/.*>\([0-9.]*\)<$/\1/' || true)
+          echo "Oarlink: ${ours:-not found}. Concept2, RowErg firmware from 150: ${newest:-not found}."
+          if [ -z "$ours" ] || [ -z "$newest" ]; then
+            echo "::error::A number was not found: $FILE or $PAGE has changed"; exit 1
+          fi
+          if [ "$ours" != "$newest" ]; then
+            echo "::error::Concept2 has PM5 firmware $newest, Oarlink reports $ours: change FIRMWARE_REVISION in $FILE"; exit 1
+          fi

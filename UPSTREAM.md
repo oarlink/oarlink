@@ -56,7 +56,8 @@ Libraries Oarlink pins, and what a new release would let it drop:
 The package versions Oarlink is tested with are in `deploy/constraints.txt`; they are renewed before a
 release, after a test on a Pi.
 
-Version numbers of others that Oarlink copies:
+Version numbers of others that Oarlink copies. `.github/workflows/versions.yml` compares them every week and
+fails when one is behind, as the weekly check itself can't reach these pages:
 
 | Number | In Oarlink | Look at |
 |---|---|---|
