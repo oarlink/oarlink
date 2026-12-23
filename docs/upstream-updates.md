@@ -2,6 +2,63 @@
 
 Weekly list of new upstream commits and what they mean for Oarlink. Nothing here is taken over automatically; the maintainer moves the commits in UPSTREAM.md after review.
 
+## 2026-12-23
+
+Summary: new commits in PiRowFlo (4), SmartRowBridge (6), the Rowing Data Standard (5) and qdomyos-zwift (about 40 in the paths of interest); none in Open Rowing Monitor (both branches), the WaterRower A1 logger, FortiusANT, PyRow and Py3Row. Relevant for Oarlink: 1 in PiRowFlo, 5 in SmartRowBridge (one feature), 4 in the Rowing Data Standard, 1 in qdomyos-zwift. No library has a PyPI release newer than the pinned one. Two sources could not be read (see below).
+
+### PiRowFlo (inonoob/pirowflo, master)
+
+Range checked: `d09632c..origin/master` (4 commits including 2 merges, 2026-12-21 to 2026-12-22; head `e70e9c2`). [Fact] Oarlink ports `src/adapters/ftms/rowerdata.py`, `ftmsreader.py` and the ANT+ files from here.
+
+- `dee3efc` Heart rate source choice (auto, rower, ant; order: the rower's Heart Rate service, then the heart rate in Rower Data, then ANT+), FTMS heart rate freeze fix (a rower that stops sending the heart rate in Rower Data, such as the SmartRow app's rebroadcast, no longer leaves the last value frozen: it counts as stale after 5 s), ANT+ stick read before the first stroke so a strap pairs early, scan fallback, rfkill. Oarlink files: `src/oarlink/sources/` (FTMS rower input) and `src/oarlink/protocols/antplus.py`. Proposal: investigate. [Fact] The freeze fix is in code derived from `ftmsreader.py`/`rowerdata.py`. [Not verified] Whether Oarlink's FTMS input keeps a stale heart rate from Rower Data when the rower stops sending it, and whether Oarlink reads its ANT+ stick before the first stroke. The rfkill and BlueZ parts: not needed ([Inference] Oarlink drives the dongle through Bumble).
+- `e70e9c2`, `e3be75a`, `8b33930`, `f037414`: test tidy-up, merges, README. Not needed.
+
+### SmartRowBridge (madooroy/SmartRowBridge, main)
+
+Range checked: `727622d..origin/main` (6 commits, all 2026-12-21; head `4cd6b20`). [Fact] Oarlink ports `coach.py` and the web card.
+
+- `1c9cfd3`, `acb6527`, `006a6c9`, `1eed679`, `4cd6b20` New in `coach.py`: `early_late()`, `judge_early_late()`, `early_late_findings()` and constants (`EARLY_LATE_*`, `FADE_*`): the row's minutes 3 to 18 against its last 15 minutes at matched power (peak force, rate, work per stroke, stall share, heart rate per watt, finish, length), for rows of 28 minutes or more, with a card in `web/index.html`, `tests/test_early_late.py`, `tools/early_late_check.py` and `tools/coach_replay.py`. Oarlink files: `src/oarlink/coach.py` (has `easy_drift` at line 1782, no `early_late`), `src/oarlink/web/coach.js`. Proposal: take over (mind Oarlink's own additions to ported files, see UPSTREAM.md). [Fact] Oarlink has no `early_late`. [Inference] It fits Oarlink's coach as it does upstream; the fix `acb6527` (compare against the Easy power, not the median) and the review fixes `006a6c9` should come with it, not the first commit alone.
+- `7a18bf2` `docs/form-targets.md`: one line on drive order (body opens as the legs are nearly straight). Oarlink file: none ported. Proposal: not needed, unless Oarlink copies the form targets ([Not verified]).
+
+### Open Rowing Monitor, main
+
+Range checked: `502d077..origin/main`. [Fact] No new commits (head `502d077`).
+
+### Open Rowing Monitor, development (0.9.8-In-Development)
+
+Range checked: `c670e08..origin/0.9.8-In-Development`. [Fact] No new commits (head `c670e08`). Oarlink's pull requests #268, #269 and #270 were not taken in: [Fact] the branch head is unchanged. [Not verified] Their state on GitHub (the GitHub API was not reachable for them in this run).
+
+### qdomyos-zwift (cagnulein/qdomyos-zwift, master)
+
+Range checked: `47bdddc..origin/master`, limited to the paths of UPSTREAM.md (about 40 commits, most merges of one branch). [Fact] No rower driver (`src/devices/*rower*/`), `echelonconnectsport` or `kettlerclassicbike` file changed. Changes in `bluetooth.cpp`, `deviceregistry.cpp` and `tst/Devices/`:
+
+- `df907cf5f` (2026-12-22) Detect more Sole/Spirit/Xterra (Dyaco) FTMS models, shared in `devices/dyacomodels.h`; for rowers `dyacoFtmsRowers()` matches the model name exactly or "MODEL - XXXX" (XXXX: 4 hex digits), registered in `deviceregistry.cpp` for the FTMS rower driver. Oarlink file: none specific; Oarlink's FTMS rower input is by service. Proposal: investigate. [Not verified] Whether Oarlink's name list or FTMS service scan already finds these Dyaco rowers (the rower list in `dyacomodels.h` was not read in full).
+- Kettler Racer S bike (`e2d34082c` to `e30b25965`, a long branch; `kettlerracersbike`, BLE alias found by the Kettler GATT service `638af000-7bde-3e25-ffc5-9de9b2a0197a`, CSC speed fix), FitPro treadmill/bike protocol (`88041a046`, `6d01575d6`, `bec474902`, `58c702af1`), Merach S29C (`b69c3ae01`), virtual FTMS treadmill Stop/Pause, treadmill tiles and target zone steps. Proposal: not needed (not rowers, and not the Kettler classic protocol Oarlink ported; [Inference] the Racer S is a separate driver).
+- DKN H2O AR TC174: [Fact] `default_dkn_h2o_ar_tc174` is still `false` in `src/qzsettings.h` and the setting is still used in `src/devices/bluetooth.cpp` (line 1379). Not standard yet; nothing to propose.
+
+### Rowing Data Standard (main)
+
+Range checked: `c16e66b..origin/main` (5 commits, 2026-11-16 to 2026-12-09; head `ec38f74`). [Fact] Version 1.0 was adopted on 8 December 2026; Oarlink follows 1.0-RC (`src/oarlink/fit.py` line 89 names v1.0-RC). Changes, with Oarlink's `RECORD_FIELDS`/`SESSION_FIELDS` as the reference:
+
+- `d599173` PeakForcePositionNorm (field 17): scale 100, unit %, raw still 0 to 10000. [Fact] Oarlink writes scale 1, unit "" (`fit.py` line 102). Proposal: take over (change scale to 100 and unit to "%"; the raw values stay the same). [Inference] Without it a reader applying the new definition shows 0 to 10000 instead of 0 to 100 %.
+- `d9cf2db` TimestampMs, record field 97 (UINT16, ms, 0 to 999, truncated, never rounded up), proposal 0002. [Fact] Oarlink has no field 97. Proposal: investigate. [Not verified] Whether Oarlink records stroke times better than a second (it writes one record per stroke).
+- `19ecd53` native `power` is the average over the whole stroke cycle (catch to catch or finish to finish), all stroke metrics over the same cycle; `cycle_length16` likewise. Oarlink file: `fit.py` (`power=row["power_w"]`, line 475). Proposal: investigate. [Not verified] Which cycle `power_w` covers in Oarlink and whether it matches the other stroke fields.
+- `ec38f74` Release 1.0 (text). Proposal: take over the version mention in `fit.py` and NOTICE after the maintainer's review. `a622540`: not needed.
+
+### WaterRower A1 logger, FortiusANT, PyRow, Py3Row
+
+[Fact] No new commits in any of them (heads `2c63159`, `0eee910`, `69dd5ad`, `3d614c9`).
+
+### Libraries
+
+- [Fact] Bumble: PyPI newest is still 0.0.236 (the pinned one). Git tags v0.0.237 (2026-11-10) and v0.0.238 (2026-12-11) exist, but are not on PyPI; neither contains PR #1058 (merged 17 Dec 2026, `4abdc35`) or PR #1061 (merged 22 Dec 2026, `5020365`). So still waiting for both. The GitHub API for the pull requests was refused by the network; the merge state is from the git log of the repository.
+- [Fact] openant: PyPI newest is 1.3.4 (the pinned one). The master branch has 4 commits after tag v1.3.4 (latest `2838953`, 2026-12-15, among them `f5fb6cf` Node.remove_channel: unassign a closed channel). [Not verified] Whether these concern Oarlink's temporary workaround. No release yet.
+- Constraints against PyPI, newer versions: anthropic 2.23.0 → 2.25.0; libusb-package 1.0.26.4 → 1.0.30.1. [Not verified] Vulnerabilities: api.osv.dev was refused by the network (403, no rule allows the host), so none are marked. All other packages in `deploy/constraints.txt` are at the newest PyPI version.
+
+### Copied version numbers
+
+- Firmware of a Concept2 PM5 (`FIRMWARE_REVISION`, now 178.067): [Not verified] The page https://www.concept2.com/support/monitors/pm5/firmware-timeline could not be read: the network refused the connection (agent proxy: HTTP 403, host not allowed). Not reported as unchanged. The maintainer should look at the "RowErgs" rows from 150.
+
 ## 2026-12-21
 
 Summary: 75 new commits in PiRowFlo master, 16 in qdomyos-zwift (paths of interest), none in SmartRowBridge and Open Rowing Monitor; 5 are relevant for Oarlink. No library has a newer release than the pinned one.
