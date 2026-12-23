@@ -235,3 +235,17 @@ def test_progress_has_the_time_per_zone_each_week(tmp_path):
     weeks = SessionViews(tmp_path).progress(weeks=2)["by_week"]
     zones = next(w for w in weeks if w["sessions"])["power_zones_s"]
     assert zones == {"Easy": 300, "Challenging": 297}  # 100 strokes of 3 s each, the last has no next
+
+
+def test_block_titles_are_headings_and_names_are_read_out():
+    """23 Dec 2026, trying screen readers: Sessions and Progress had no headings to jump between, and
+    the technique tiles' "off target" stood on plain divs, where a name is not read out."""
+    web = Path(recording.__file__).parent / "web"
+    page = (web / "coach.html").read_text(encoding="utf-8")
+    pages = page[page.index('<section id="session">') : page.index('<section id="classes">')]
+    titles = re.findall(r'<div class="(?:label|sesstitle)"[^>]*>', pages)
+    assert len(titles) > 5
+    assert [t for t in titles if 'role="heading"' not in t] == []
+    for file in [*web.glob("*.html"), *web.glob("*.js")]:
+        named = re.findall(r"<(?:div|span)\b[^>]*aria-label=[^>]*>", file.read_text(encoding="utf-8"))
+        assert [t for t in named if "role=" not in t] == [], file.name

@@ -75,7 +75,7 @@ and apart from Done. -->
   <main>
     <div class="wk" id="wk" hidden></div>
     <section id="message" class="on">
-      <div class="message"><img class="msg-logo" src="/logo-mark.svg" alt="Oarlink"><div class="value" id="msgTitle">Connecting…</div>
+      <div class="message"><img class="msg-logo" src="/logo-mark.svg" alt="Oarlink"><div class="value" id="msgTitle" role="heading" aria-level="1">Connecting…</div>
         <div class="label" id="msgText">Looking for Oarlink on this network</div></div>
     </section>
 
@@ -102,7 +102,7 @@ and apart from Done. -->
     </section>
 
     <section id="summary">
-      <div class="sumhead"><div class="label" id="sTitle">INTERVAL</div><div class="value" id="sHead"></div></div>
+      <div class="sumhead"><div class="label" id="sTitle" role="heading" aria-level="1">INTERVAL</div><div class="value" id="sHead"></div></div>
       <div class="tile curve"><canvas id="sCurve"></canvas></div>
       <div class="tiles3">
         <div class="tile"><div class="label" id="sFinishLabel">FINISH</div><div class="value" id="sFinish"></div>
@@ -113,19 +113,20 @@ and apart from Done. -->
       <div class="note" id="sNote"></div>
     </section>
 
+    <!-- The blocks' titles are headings for a screen reader too (WCAG 1.3.1): it jumps from one to the next. -->
     <section id="session">
       <div class="sessbar">
         <select id="sessPick" aria-label="Session"></select>
         <button id="toPictures">Pictures</button>
       </div>
-      <div><div class="sesstitle" id="ssTitle"></div><div class="sesssub" id="ssSub"></div></div>
+      <div><div class="sesstitle" role="heading" aria-level="1" id="ssTitle"></div><div class="sesssub" id="ssSub"></div></div>
       <div id="ssUploads" role="status" hidden><p id="ssUploadsText"></p><button type="button" id="ssAgain">Send again</button></div>
       <div class="stats" id="ssStats"></div>
-      <div class="tile" id="ssTimeTile" hidden><div class="label">OVER THE SESSION</div>
+      <div class="tile" id="ssTimeTile" hidden><div class="label" role="heading" aria-level="2">OVER THE SESSION</div>
         <canvas id="ssTime"></canvas><div class="hint" id="ssTimeKey"></div></div>
-      <div class="tile" id="ssLapsTile" hidden><div class="label">INTERVALS AND RESTS</div><div id="ssLaps"></div></div>
-      <div class="tile" id="ssShapeTile" hidden><div class="label">THE SHAPE OF YOUR STROKE</div><div id="ssShape"></div></div>
-      <div class="tile" id="ssCurvesTile" hidden><div class="label" id="ssCurvesLabel">YOUR STROKE, QUARTER BY QUARTER</div>
+      <div class="tile" id="ssLapsTile" hidden><div class="label" role="heading" aria-level="2">INTERVALS AND RESTS</div><div id="ssLaps"></div></div>
+      <div class="tile" id="ssShapeTile" hidden><div class="label" role="heading" aria-level="2">THE SHAPE OF YOUR STROKE</div><div id="ssShape"></div></div>
+      <div class="tile" id="ssCurvesTile" hidden><div class="label" role="heading" aria-level="2" id="ssCurvesLabel">YOUR STROKE, QUARTER BY QUARTER</div>
         <p id="ssCurvesText"></p>
         <div class="twocharts">
           <figure><canvas id="ssQuarters"></canvas>
@@ -134,8 +135,8 @@ and apart from Done. -->
             <div class="places" id="ssPlaces" role="group" aria-label="The place in the drive to follow"></div>
             <figcaption class="hint">Each dot is a stroke, the bars are the quarters' averages. Pick where in the drive to look: 0% is the catch, 100% the finish.</figcaption></figure>
         </div></div>
-      <div class="tile"><div class="label">WHAT THE COACH SAW</div><ul class="findings" id="ssFindings"></ul></div>
-      <div class="tile" id="ssClaudeTile" hidden><div class="label">CLAUDE'S VIEW (AI)</div><div class="claude" id="ssClaude"></div></div>
+      <div class="tile"><div class="label" role="heading" aria-level="2">WHAT THE COACH SAW</div><ul class="findings" id="ssFindings"></ul></div>
+      <div class="tile" id="ssClaudeTile" hidden><div class="label" role="heading" aria-level="2">CLAUDE'S VIEW (AI)</div><div class="claude" id="ssClaude"></div></div>
       <div class="cards" id="ssCards"></div>
       <div class="hint" id="ssHint"></div>
     </section>
@@ -158,14 +159,14 @@ and apart from Done. -->
           <option value="">All sessions</option>
         </select>
       </div>
-      <div class="sesstitle">Progress</div>
-      <div class="tile"><div class="label">OVER THIS PERIOD</div><ul class="findings" id="pFindings"></ul></div>
-      <div class="tile" id="pBestsTile" hidden><div class="label" id="pBestsLabel">BESTS SO FAR</div>
+      <div class="sesstitle" role="heading" aria-level="1">Progress</div>
+      <div class="tile"><div class="label" role="heading" aria-level="2">OVER THIS PERIOD</div><ul class="findings" id="pFindings"></ul></div>
+      <div class="tile" id="pBestsTile" hidden><div class="label" role="heading" aria-level="2" id="pBestsLabel">BESTS SO FAR</div>
         <div class="bests" id="pBests"></div></div>
-      <div class="tile" id="pZonesTile" hidden><div class="label">TIME PER POWER ZONE, EACH WEEK</div>
+      <div class="tile" id="pZonesTile" hidden><div class="label" role="heading" aria-level="2">TIME PER POWER ZONE, EACH WEEK</div>
         <div id="pZones"></div></div>
       <div class="charts" id="pCharts"></div>
-      <div class="tile plist"><div class="label">SESSIONS · tap one for its summary</div><div id="pList"></div></div>
+      <div class="tile plist"><div class="label" role="heading" aria-level="2">SESSIONS · tap one for its summary</div><div id="pList"></div></div>
     </section>
     <section id="classes">
       <div class="sessbar">
@@ -188,7 +189,7 @@ and apart from Done. -->
       <div class="cfilters">
         <span id="cLen"></span>
         <details class="dd" id="cWhoDD"><summary id="cWhoSum">All instructors</summary>
-          <div class="ddmenu" id="cWho" aria-label="Instructors"></div></details>
+          <div class="ddmenu" id="cWho" role="group" aria-label="Instructors"></div></details>
         <select id="cGroup" aria-label="Class type"></select>
         <select id="cSpm" aria-label="Stroke rate" hidden></select>
         <select id="cPart" aria-label="Part of the stroke" hidden>

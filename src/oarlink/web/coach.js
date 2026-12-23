@@ -121,6 +121,7 @@ function plotRhythm(g, x, y, w, h, rhythm) {
   g.fillText(`${drive.toFixed(1)} s · 1:${rhythm.ratio.toFixed(1)}`, x + w - 8, y + h / 2 + 1);
 }
 // The seat's technique, live (technique.py): each measure against its target, coloured by grade.
+// role="img": a plain div can't carry a name, so "off target" was never read out (23 Dec 2026).
 const TECH = [["rhythm", "RHYTHM", "%", "<"], ["legs_stopped", "LEGS STOPPED", "%", ">"], ["style", "STYLE", "%", "<"],
               ["legs_rhythm", "LEGS RHYTHM", "%", "<"], ["legs_speed", "LEGS M/S", "", ">"]];
 const techWhole = (tech) => !!tech && TECH.every(([k]) => tech.measures[k]);
@@ -128,12 +129,12 @@ function techTiles(tech, known = true) {
   return TECH.filter(([k]) => tech.measures[k]).map(([k, name, unit, sign]) => {
     const t = tech.measures[k];
     if (!known) {  // not measured lately: the tile keeps its place
-      return `<div aria-label="${name}: not measured now"><b>–</b>${name} <span class="aim">${sign}${t.target}</span></div>`;
+      return `<div role="img" aria-label="${name}: not measured now"><b>–</b>${name} <span class="aim">${sign}${t.target}</span></div>`;
     }
     // WCAG 1.4.1: the grade as a sign too, not only the colour of the edge (21 Dec 2026)
     const mark = { good: "\u2713", near: "~", off: "\u2717" }[t.grade] || "";
     const said = { good: "on target", near: "near the target", off: "off target" }[t.grade] || "";
-    return `<div class="${t.grade}" aria-label="${name}: ${t.value}${unit}, aim ${sign}${t.target}, ${said}">` +
+    return `<div class="${t.grade}" role="img" aria-label="${name}: ${t.value}${unit}, aim ${sign}${t.target}, ${said}">` +
       `<b>${t.value}${unit} <span class="mark" aria-hidden="true">${mark}</span></b>${name} <span class="aim">${sign}${t.target}</span></div>`;
   }).join("");
 }
@@ -581,7 +582,7 @@ function renderHistory(coach) {
     `<td style="color:${now ? C.dim : shapeColour(i)}">${now ? "…" : shape(i)}</td></tr>`;
   const rows = (live ? [row({ ...live, power_w: live.avg_power_w, stroke_rate_spm: null }, true)] : [])
     .concat(items.slice().reverse().map((i) => row(i, false)));
-  $("history").innerHTML = `<div class="label">INTERVALS${items.length ? " · tap for the last one" : ""}</div>` +
+  $("history").innerHTML = `<div class="label" role="heading" aria-level="2">INTERVALS${items.length ? " · tap for the last one" : ""}</div>` +
     (rows.length ? `<table class="laps"><thead><tr><th>#</th><th>time</th><th>W</th><th>/500</th><th>spm</th>` +
       (hr ? "<th>♥</th>" : "") + `<th>shape</th></tr></thead><tbody>${rows.join("")}</tbody></table>`
       : `<p class="hint">Each hard effort shows here, as you row it.</p>`);
@@ -1724,7 +1725,7 @@ function renderProgress(d) {
       legend: "how far heart rate falls in the minute after an effort (bpm, average of the row's efforts); higher = faster recovery",
       opts: { xs, series: [of("hr_recovery", { colour: C.red, line: true })], fmt: (v) => `${Math.round(v)}` } });
   $("pCharts").innerHTML = charts.map((c) =>
-    `<div class="tile chart"><div class="label">${c.title}</div><canvas id="${c.id}"></canvas><div class="legend">${c.legend}</div></div>`).join("");
+    `<div class="tile chart"><div class="label" role="heading" aria-level="2">${c.title}</div><canvas id="${c.id}"></canvas><div class="legend">${c.legend}</div></div>`).join("");
   for (const c of charts) drawChart($(c.id), c.opts);
   $("pList").innerHTML = ss.slice().reverse().map((p) =>
     `<div class="row" data-id="${p.id}"><span>${fmtWhen(p.started_at)}<div class="d">${fmtTime(p.rowing_s)} · ${p.intervals} interval${p.intervals === 1 ? "" : "s"}</div></span>
