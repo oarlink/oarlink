@@ -100,6 +100,15 @@
   const original = window.fillForm;
   window.fillForm = async function (...args) {
     const r = await original.apply(this, args);
+    // What the Pi says counts, not what stood here before. The list of links can come in first: with
+    // the form still empty, the rules then greyed these switches and remembered them as off, and the
+    // page showed "off" for something that was on (23 Dec 2026, David: the raw data).
+    for (const [id, can] of ENABLE) {
+      const input = $(id);
+      if (!input || !input.disabled) continue;
+      if (can()) input.disabled = false;
+      else if (input.checked) { input.dataset.was = "1"; input.checked = false; }
+    }
     apply();
     return r;
   };
