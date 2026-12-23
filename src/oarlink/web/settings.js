@@ -99,6 +99,19 @@ function radiosText(devices, places) {
   }).join("; ");
 }
 
+// The Pi itself (pi_health.py); what is wrong with it is also under Alerts, with what to do
+function piText(p) {
+  if (!p) return "–";
+  const size = (mb) => (mb >= 1000 ? `${(mb / 1000).toFixed(1)} GB` : `${mb} MB`);
+  return [
+    p.temperature_c != null && `${p.temperature_c} °C`,
+    p.free_mb != null && `${size(p.free_mb)} free on the SD card`,
+    p.memory_mb != null && `${size(p.memory_mb)} memory free`,
+    p.low_power != null && (p.low_power ? "too little power" : "power OK"),
+    p.hitches ? `held up ${p.hitches} time${p.hitches === 1 ? "" : "s"} in 10 min, at most ${p.longest_hitch_s} s` : "keeping up",
+  ].filter(Boolean).join(", ");
+}
+
 async function refresh() {
   try {
     const s = await api("/api/status");
@@ -136,6 +149,7 @@ async function refresh() {
     show("now-uploads", ups.join("; ") || "–");
     const cl = s.claude;  // only when Claude's reports are on
     show("now-claude", !cl ? "off" : cl.problem ? `not written: ${cl.problem}` : cl.last || "no session yet");
+    show("now-pi", piText(s.pi));
     $("claude-problem").hidden = !(cl && cl.problem);
     $("claude-problem").textContent = cl && cl.problem ? `The last report was not written: ${cl.problem}.` : "";
     showSettings();  // (also redraws the sections' states)

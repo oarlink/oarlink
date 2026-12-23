@@ -1117,6 +1117,11 @@ class Runtime:
             calendar = IntervalsIcu(_secrets_dir(args) / "intervals.json") if s.peloton.calendar else None
             background.append(PelotonJobs(peloton_paths(args, s), calendar=calendar).run)
 
+        from .pi_health import PiHealth
+
+        health = PiHealth(Path(s.sessions.directory).parent)
+        background.append(health.run)
+
         updater = None
         if s.web.enabled and not args.no_web:
             from . import system_files
@@ -1157,7 +1162,11 @@ class Runtime:
 
             def page_status() -> dict[str, Any]:
                 claude = reporter.current
-                return {**app.status_dict(), **({"claude": claude.status()} if claude is not None else {})}
+                return {
+                    **app.status_dict(),
+                    "pi": health.status(),
+                    **({"claude": claude.status()} if claude is not None else {}),
+                }
 
             web_server = WebServer(
                 page_status,
@@ -1183,6 +1192,7 @@ class Runtime:
                 },
                 problems=lambda: [
                     *self.problems,
+                    *health.problems(),
                     *(uploader.problems() if uploader is not None else []),
                     *(
                         [

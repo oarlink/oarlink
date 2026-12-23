@@ -1141,7 +1141,7 @@ class WebServer:
         from ..claude_report import read_report
         from ..workout_file import workout_file
 
-        if not recording.ID_PATTERN.match(session_id):
+        if not recording.ID_PATTERN.fullmatch(session_id):
             return self._json({"error": "no such session"}, 404)
         report = read_report(directory, session_id) or {}
         plan = report.get("next_workout")
@@ -1181,7 +1181,7 @@ class WebServer:
         from .. import recording
 
         session_id = str((await self._body(request)).get("session", ""))
-        if not recording.ID_PATTERN.match(session_id):
+        if not recording.ID_PATTERN.fullmatch(session_id):
             return self._json({"error": "no such session"}, 404)
         try:
             names = self.send_again(session_id) if self.send_again is not None else []

@@ -95,6 +95,8 @@ A **Wi-Fi watchdog** comes with the install (on with `--enable`): it pings the r
 
 **A hanging Oarlink** is restarted within a minute or two by systemd, and one that has grown far too large in memory restarts itself while nobody rows. `journalctl -u oarlink` says why.
 
+**The Pi itself**: Oarlink warns under **Alerts** when the SD card is almost full, when the Pi gets too little power or is too hot, and when it can't keep up. The current figures are under **Settings, Oarlink and the Pi, Live details**.
+
 **Updates without sudo's password**: `sudo sh deploy/allow_user.sh <user>` lets one user restart Oarlink and install a new wheel (put in `/var/tmp/oarlink-update`, then `sudo oarlink-update`) without typing a password. It is limited to those commands; read the script's header for what it gives away. `--undo <user>` takes it back.
 
 **WaterRower S4**: it stays on while its USB cable is in, even when Oarlink lets go of it, so its batteries run down. Pull the cable from the S4 after rowing.

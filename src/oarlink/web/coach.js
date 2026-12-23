@@ -3098,7 +3098,7 @@ function showAlerts(problems, batteries, rowing) {
   }));
   const more = document.createElement("p");
   more.className = "hint";
-  more.innerHTML = '<a href="/devices">Devices</a> shows what Oarlink is connected to.';
+  more.innerHTML = '<a href="/devices">Devices</a> shows what Oarlink is connected to, <a href="/settings#details">Settings</a> how the Pi is doing.';
   list.append(more);
   if (!items.length) closeAlerts();
 }

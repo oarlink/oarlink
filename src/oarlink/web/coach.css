@@ -408,7 +408,9 @@ header button, header a.btn { min-height: 44px; }
   #rowing.coached:has(#rTech:not([hidden])) #rCue { padding: 1px; }
 }
 /* WCAG 1.4.10 reflow (21 Dec 2026): the header fits 320 px; the place name shrinks to nothing first */
-@media (max-width: 360px) { header #where { min-width: 0; } header button { padding: 6px 8px; } }
+/* A phone, 23 Dec 2026: while rowing, with Alerts there too, four buttons share the line; Options fell off it */
+@media (max-width: 480px) { header #where { min-width: 0; } header button { padding: 6px 7px; } }
+@media (max-width: 360px) { header { gap: 4px; } header button { padding: 6px 5px; } }
 /* The light theme (21 Dec 2026, chosen per device: Menu, Theme). Text and marks at 4.5:1 or more
    on the tiles; the countdown stays black, a full-screen signal. */
 [data-theme="light"] {
