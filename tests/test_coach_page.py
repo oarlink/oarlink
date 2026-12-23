@@ -3,6 +3,7 @@ reads them (web.page_status, session_views.py), and the routes that serve them."
 
 import asyncio
 import json
+import re
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -15,6 +16,18 @@ from oarlink.outputs.coach import CoachOutput
 from oarlink.web import COACH_OFF, COACH_WAITING, page_status
 
 WALL = 1_800_000_000.0
+
+
+WEB = Path(session_views.__file__).parent / "web"
+
+
+@pytest.mark.parametrize("page", sorted(p.name for p in WEB.iterdir() if p.suffix in (".css", ".html")))
+def test_no_style_rule_is_tied_to_a_theme_by_accident(page: str) -> None:
+    """A theme's selector left before a comment tied the next rule to that theme: in the dark theme
+    the weeks' power zones lost their bars (23 Dec 2026). Twice in one selector matches nothing."""
+    text = (WEB / page).read_text(encoding="utf-8")
+    assert not re.findall(r"\[data-theme=[^\]]*\]\)?\s*/\*", text)
+    assert not re.findall(r"\[data-theme=[^{},]*\[data-theme=[^{},]*", text)
 
 
 def rowed_session(directory: Path) -> tuple[str, CoachOutput]:

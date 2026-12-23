@@ -1624,7 +1624,7 @@ function renderZones(weeks) {
     const parts = ZONES.filter((z) => w.power_zones_s[z]).map((z) =>
       `<i title="${z}: ${Math.round(w.power_zones_s[z] / 60)} min" style="width:${(w.power_zones_s[z] / most) * 100}%;background:${ZONE_COLOURS[z]}"></i>`).join("");
     const day = new Date(`${w.week}T12:00:00`).toLocaleDateString([], { day: "numeric", month: "short" });
-    const said = ZONES.filter((z) => w.power_zones_s[z]).map((z) => `${z} ${Math.round(w.power_zones_s[z] / 60)} min`).join(", ");
+    const said = ZONES.filter((z) => w.power_zones_s[z]).map((z) => `${z} ${Math.round(w.power_zones_s[z] / 60) || "under 1"} min`).join(", ");
     return `<button type="button" class="zrow" aria-expanded="false"><span class="zwk">${day}</span>` +
       `<span class="zbar" role="img" aria-label="${said}">${parts}</span>` +
       `<span class="zsum">${Math.round(total / 60)} min · ${total ? Math.round((easy / total) * 100) : 0}% easy</span></button>` +
