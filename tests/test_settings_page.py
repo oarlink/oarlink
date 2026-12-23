@@ -31,7 +31,9 @@ global.drawLinks = () => {};
 """
 
 STEPS = """
-const switches = () => ({ raw: $("raw-data").checked, claude: $("claude-on").checked, greyed: $("raw-data").disabled });
+const switches = () => ({
+  raw: $("raw-data").checked, claude: $("claude-on").checked, greyed: $("raw-data").disabled,
+});
 const fill = async (save, raw, claude) => {
   onPi = { "save-sessions": save, "raw-data": raw, "claude-on": claude };
   await fillForm();
