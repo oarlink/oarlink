@@ -249,3 +249,20 @@ def test_block_titles_are_headings_and_names_are_read_out():
     for file in [*web.glob("*.html"), *web.glob("*.js")]:
         named = re.findall(r"<(?:div|span)\b[^>]*aria-label=[^>]*>", file.read_text(encoding="utf-8"))
         assert [t for t in named if "role=" not in t] == [], file.name
+
+
+def test_the_cue_sits_in_the_banner_and_done_keeps_its_place():
+    """24 Dec 2026, David: a bar of its own for the cue took the curve's height, and at a pause the
+    Full screen and Alerts buttons came in and pushed Done to the right."""
+    html = (WEB / "coach.html").read_text(encoding="utf-8")
+    banner = html[html.index('id="rBanner"') : html.index('id="rBanner"') + 400].split("</div></div>")[0]
+    assert 'id="rCue"' in banner
+    buttons = [html.index(f'id="{b}"') for b in ("alertsBtn", "drillBtn", "doneBtn", "menuBtn")]
+    assert buttons == sorted(buttons)  # what comes and goes stands before what stays
+
+
+def test_the_intervals_come_with_the_first_one():
+    """24 Dec 2026, David: he seldom rows them; the empty table was a waste of the screen."""
+    js = (WEB / "coach.js").read_text(encoding="utf-8")
+    assert "if (live || items.length) lapsOf = now;" in js
+    assert 'classList.toggle("with-history", !!coach && lapsOf === now)' in js

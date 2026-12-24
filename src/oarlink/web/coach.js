@@ -32,10 +32,12 @@ if (!CanvasRenderingContext2D.prototype.roundRect) {  // Safari before 16.4, old
     this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath();
   };
 }
-const CUES = { finish: ["STRONGER FINISH", C.amber], legs: ["EARLIER PUSH", C.amber],
-               length: ["LONGER STROKES", C.amber], transition: ["BETTER TRANSITION", C.amber], good: ["LOOKS GOOD", C.green],
+// The colours are looked up at each use: the theme can change while the page is open.
+const CUES = { get finish() { return ["STRONGER FINISH", C.amber]; }, get legs() { return ["EARLIER PUSH", C.amber]; },
+               get length() { return ["LONGER STROKES", C.amber]; }, get transition() { return ["BETTER TRANSITION", C.amber]; },
+               get good() { return ["LOOKS GOOD", C.green]; },
                quiet: ["…", null] };  // STRONGER FINISH had its turn; the finish still fades, so not LOOKS GOOD
-const RATING = { good: C.green, ok: C.amber, short: C.red };
+const RATING = { get good() { return C.green; }, get ok() { return C.amber; }, get short() { return C.red; } };
 
 const $ = (id) => document.getElementById(id);
 let state = null, stateAt = 0, recallUntil = 0, closedIndex = null, failures = 0;
@@ -66,9 +68,9 @@ let scratchCanvas = null;
 // One stroke to scale, as on the screen (display/screens.py _rhythm_bar): the drive (blue) then the
 // recovery (grey), a tick where the drive would end at the aim (1:2), and the figures at the right.
 // As display/screens.py phase_segments: the stroke's parts with the seat sensor, catch to catch.
-const PHASE_COLOURS = { slack: "#285282", legs: C.blue, body: "#a0d2fa", parked: "#787878", slide: "#343434", early: C.amber };
+const PHASE_COLOURS = { slack: "#285282", get legs() { return C.blue; }, body: "#a0d2fa", parked: "#787878", slide: "#343434", get early() { return C.amber; } };
 const PHASE_NAMES = { slack: "slack", legs: "legs", body: "body", parked: "still", slide: "slide", early: "early" };
-const PHASE_TEXT = { slack: "#fff", legs: "#000", body: "#000", parked: "#000", slide: "#fff", early: "#000" };
+const PHASE_TEXT = { slack: "#fff", get legs() { return C.bg; }, body: "#000", parked: "#000", slide: "#fff", get early() { return C.bg; } };
 function phaseSegments(rhythm) {
   const ph = rhythm.phases || {}, drive = rhythm.drive_s, recovery = rhythm.recovery_s;
   let { legs, body, parked, slide, load } = ph;
@@ -111,12 +113,12 @@ function plotRhythm(g, x, y, w, h, rhythm) {
     const dw = w * drive / (drive + recovery);
     g.fillStyle = C.blue; g.beginPath(); g.roundRect(x, y, dw, h, r); g.fill();
     g.font = `${Math.round(h * 0.55)}px system-ui, sans-serif`; g.textAlign = "left"; g.textBaseline = "middle";
-    if (g.measureText("drive").width + 10 < dw) { g.fillStyle = "#000"; g.fillText("drive", x + 5, y + h / 2 + 1); }
+    if (g.measureText("drive").width + 10 < dw) { g.fillStyle = C.bg; g.fillText("drive", x + 5, y + h / 2 + 1); }
     if (dw + g.measureText("recovery").width * 2.6 < w) { g.fillStyle = C.fg; g.fillText("recovery", x + dw + 5, y + h / 2 + 1); }
   }
   const aim = x + w / (1 + (rhythm.aim ?? 2));
   g.strokeStyle = C.fg; g.lineWidth = 2; g.beginPath(); g.moveTo(aim, y - 2); g.lineTo(aim, y + h + 2); g.stroke();
-  g.font = `${Math.round(h * 0.62)}px system-ui, sans-serif`; g.fillStyle = segs ? C.fg : C.dim; g.textAlign = "right";
+  g.font = `${Math.round(h * 0.62)}px system-ui, sans-serif`; g.fillStyle = segs ? PHASE_TEXT.slide : C.dim; g.textAlign = "right";
   g.textBaseline = "middle";
   g.fillText(`${drive.toFixed(1)} s · 1:${rhythm.ratio.toFixed(1)}`, x + w - 8, y + h / 2 + 1);
 }
@@ -434,7 +436,11 @@ function renderRowing(st) {
 
   // The banner: what you are rowing now (a workout's step has its own bar above instead).
   const banner = $("rBanner");
-  hide(banner, (!coach && !ready) || !!wkr);
+  const cueOn = !!coach && cuesOn && !ready;  // the coach's cue sits in the banner (24 Dec 2026, David): more room for the curve
+  hide(banner, (!coach && !ready) || (!!wkr && !cueOn));
+  hide($("rState"), !!wkr);
+  hide($("rStateSub"), !!wkr);
+  if (wkr) banner.style.borderLeftColor = C.dim;
   hide($("rLast"), !ready || !freshSession());
   if ((coach || ready) && !wkr) {
     let text, sub = "", colour;
@@ -504,9 +510,9 @@ function renderRowing(st) {
   // The curve and the cue: the effort's, or Easy's (with its rhythm and technique), or Recovery's.
   $("rowing").classList.toggle("coached", !!coach);
   hide($("rCurveTile"), !coach);
-  // Under the curve only a cue or a note, not the banner's words again ("warming up", "RECOVERY")
+  // In the banner only a cue or a note, not the banner's words again ("warming up", "RECOVERY")
   const repeats = ready || (coach && !effort && (recovery || (!CUES[coach.cue] && (!coach.waiting || coach.waiting === "warming up"))));
-  hide($("rCue"), !coach || !cuesOn || ready);
+  hide($("rCue"), !cueOn);
   $("rCue").style.visibility = repeats ? "hidden" : "";  // its place stays, or the curve grows and shrinks
   const seat = seatParts(coach, !ready);
   hide($("rRhythm"), !seat.on);
@@ -566,11 +572,15 @@ function renderRowing(st) {
 
 // The laps: each effort as a row of a table (the newest on top), with what a rower looks at after an
 // interval: time, watts, pace, rate, heart rate and how the stroke held its shape. Tap: its summary.
+// The table comes with a row's first interval and then stays (24 Dec 2026, David: he seldom rows them,
+// and an empty table took a quarter of the screen from the curve).
+let lapsOf = null;
 function renderHistory(coach) {
   const items = (coach && coach.history) || [];
   const layout = $("layout");
-  layout.classList.toggle("with-history", !!coach);  // the table's place is kept from the start
-  const live = coach && coach.live;
+  const live = coach && coach.live, now = (state && state.session && state.session.session) || "";
+  if (live || items.length) lapsOf = now;
+  layout.classList.toggle("with-history", !!coach && lapsOf === now);
   const shape = (i) => i.rating === "unknown" ? "–" : i.balance !== null && i.balance !== undefined
     ? (i.balance >= 1 ? "late" : i.balance <= -1 ? "faded" : "good") : signed(i.finish_pct, "%");
   const hr = items.some((i) => i.hr_avg);  // the heart-rate column only with a strap
@@ -3011,7 +3021,8 @@ const fsEnabled = document.fullscreenEnabled || document.webkitFullscreenEnabled
 const standalone = window.matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
 function showFullButton() {
   put($("full"), fsElement() ? "Exit full screen" : "Full screen");
-  hide($("fullHint"), !fsEnabled || standalone || !!fsElement() || !!(state && state.rowing) || reviewing);
+  hide($("fullHint"), !fsEnabled || standalone || !!fsElement() || reviewing ||
+    !!(state && (state.rowing || (state.session && state.session.session))));  // not in a pause: it pushed Done aside
 }
 async function toggleFull() {
   try {
