@@ -1,4 +1,5 @@
 import hashlib
+import itertools
 
 from oarlink.metrics import Capabilities, Metrics, SessionState
 from oarlink.protocols import antplus
@@ -57,6 +58,21 @@ def test_page16_heart_rate_only_from_a_strap():
     assert antplus.page16(metrics(heart_rate_bpm=140, heart_rate_source="ble_strap"))[6:8] == [140, 0x35]
     assert antplus.page16(metrics(heart_rate_bpm=140, heart_rate_source="rower"))[6:8] == [0xFF, 0x34]
     assert antplus.page16(metrics())[6:8] == [0xFF, 0x34]
+
+
+def test_a_reset_does_not_step_the_rolling_counters_back():
+    """A watch adds up the differences: 332 -> 0 m would count as 180 m more."""
+    totals = antplus.RunningTotals()
+    rows = [(300.0, 80.0, 30), (332.0, 90.0, 33), (0.0, 0.0, 0), (4.0, 1.0, 0), (20.0, 5.0, 2), (0.0, 0.0, 0)]
+    pages = []
+    for distance, elapsed, strokes in rows:
+        m = totals.update(metrics(distance_m=distance, elapsed_s=elapsed, strokes=strokes))
+        pages.append((antplus.page16(m)[3], antplus.page16(m)[2], antplus.page22(m)[3]))
+    steps = [
+        ((d2 - d1) % 256, (e2 - e1) % 256, (s2 - s1) % 256)
+        for (d1, e1, s1), (d2, e2, s2) in itertools.pairwise(pages)
+    ]
+    assert steps == [(32, 40, 3), (0, 0, 0), (4, 4, 0), (16, 16, 2), (0, 0, 0)]
 
 
 def test_fe_state_follows_the_session():

@@ -34,6 +34,7 @@ class _RowerFE(AntPlusDevice):  # type: ignore[misc]  # untyped base
         self._latest = latest
         self.transmissions = 0
         self.fe_state = antplus.FeState()
+        self.totals = antplus.RunningTotals()
         super().__init__(
             node,
             antplus.FE_DEVICE_TYPE,
@@ -53,7 +54,7 @@ class _RowerFE(AntPlusDevice):  # type: ignore[misc]  # untyped base
         if m is None:
             return None
         self.transmissions += 1
-        return antplus.fe_page(m, self._page_count, self.fe_state.update(m))
+        return antplus.fe_page(self.totals.update(m), self._page_count, self.fe_state.update(m))
 
 
 class _HeartRateMonitor(AntPlusDevice):  # type: ignore[misc]

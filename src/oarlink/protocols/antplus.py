@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+from dataclasses import replace
 from pathlib import Path
 
 from ..metrics import Metrics, SessionState
@@ -91,6 +92,30 @@ class FeState:
         if self.paused_since is None:
             self.paused_since = m.time
         return FE_FINISHED if m.time - self.paused_since >= FE_FINISHED_AFTER_S else FE_IN_USE
+
+
+class RunningTotals:
+    """Distance, time and strokes that never step back. The pages carry rolling counters and a
+    watch adds up their differences, so a total that an app's reset puts back to 0 would read as
+    up to 255 m or strokes more. After a reset the count goes on from where it was."""
+
+    def __init__(self) -> None:
+        self._last = (0.0, 0.0, 0)
+        self._before = (0.0, 0.0, 0)
+
+    def update(self, m: Metrics) -> Metrics:
+        now = (m.distance_m, m.elapsed_s, m.strokes)
+        if any(n < last for n, last in zip(now, self._last, strict=True)):
+            distance, elapsed, strokes = self._before
+            self._before = (distance + self._last[0], elapsed + self._last[1], strokes + self._last[2])
+        self._last = now
+        distance, elapsed, strokes = self._before
+        return replace(
+            m,
+            distance_m=distance + m.distance_m,
+            elapsed_s=elapsed + m.elapsed_s,
+            strokes=strokes + m.strokes,
+        )
 
 
 def page16(m: Metrics, state: int = FE_IN_USE) -> list[int]:
