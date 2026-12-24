@@ -16,11 +16,11 @@ The coach is on by default and works from the force curve: a SmartRow pulley, a 
 
 ### Start in full screen on Android
 
-A page can only go to full screen from a tap. Installed as an app, Oarlink starts in it. Chrome installs apps from secure (https) addresses only, and Oarlink's own page is plain http on your home network, so you first tell Chrome to accept that one address:
+A page can only go to full screen from a tap. Installed as an app, Oarlink starts in it. On some tablets Android's bars stay until you tap the live page once. Chrome installs apps from secure (https) addresses only, and Oarlink's own page is plain http on your home network, so you first tell Chrome to accept that one address:
 
 1. Open `chrome://flags/#unsafely-treat-insecure-origin-as-secure` in Chrome.
 2. Fill in Oarlink's address as it stands in the address bar, such as `http://raspberrypi.local`, choose **Enabled** and tap **Relaunch**.
-3. Open Oarlink's page and choose **Add to home screen**, **Install** in Chrome's menu (⋮).
+3. Open Oarlink's page and choose **Add to home screen** in Chrome's menu (⋮), then **Install**, not **Create shortcut**: a shortcut opens with the address bar.
 
 The exception holds for that address only, and in Chrome on that device only. Leave it out on a device you also use on networks you don't trust. Swipe from the edge of the screen to see Android's bars.
 

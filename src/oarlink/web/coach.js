@@ -3020,14 +3020,23 @@ setInterval(drawPip, 500);
 // ------------------------------------------------------------------ full screen
 // Over plain http on a home network Chrome can't install the page as an app, so it opens with
 // the address bar; full screen hides it (and the status bar) until you leave it. Not offered
-// where the browser can't, or when the page already runs as an installed app.
+// where the browser can't, or when the page already runs as an installed app without bars.
+//
+// An installed app asks for full screen in its manifest, but on some Android devices Chrome leaves
+// the bars until a tap (24 Dec 2026: a Galaxy Tab S9). There the first tap asks for it again, unless
+// you left full screen yourself; and the button is there too.
 
 const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement;
 const fsEnabled = document.fullscreenEnabled || document.webkitFullscreenEnabled;
 const standalone = window.matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
+// An iPad's own bar stays in an app ("standalone" in navigator), and a computer's window is no screen
+const androidApp = standalone && !("standalone" in navigator) && window.matchMedia("(pointer: coarse)").matches;
+const barsLeft = () => androidApp && !fsElement() && window.innerHeight < screen.height - 8;
+let leftFull = false;
 function showFullButton() {
   put($("full"), fsElement() ? "Exit full screen" : "Full screen");
-  hide($("fullHint"), !fsEnabled || standalone || !!fsElement() || reviewing ||
+  hide($("full"), !fsEnabled || (standalone && !fsElement() && !barsLeft()));
+  hide($("fullHint"), !fsEnabled || (standalone && !barsLeft()) || !!fsElement() || reviewing ||
     !!(state && (state.rowing || (state.session && state.session.session))));  // not in a pause: it pushed Done aside
 }
 async function toggleFull() {
@@ -3039,13 +3048,17 @@ async function toggleFull() {
     }
   } catch (e) { /* refused (not from a tap, or not allowed here): nothing changes */ }
 }
-if (fsEnabled && !standalone) {
-  $("full").hidden = false;
+if (fsEnabled) {
   $("full").addEventListener("click", toggleFull);
   $("fullHint").addEventListener("click", toggleFull);
   showFullButton();
-  document.addEventListener("fullscreenchange", showFullButton);
+  document.addEventListener("fullscreenchange", () => { leftFull = !fsElement(); showFullButton(); });
   document.addEventListener("webkitfullscreenchange", showFullButton);
+  window.addEventListener("resize", showFullButton);
+  if (androidApp) document.addEventListener("click", (e) => {
+    // a link may open another page, which leaves full screen again; the buttons do it themselves
+    if (!leftFull && barsLeft() && !e.target.closest("a[href], #full, #fullHint")) toggleFull();
+  });
 }
 
 // ------------------------------------------------------------------ app install and screen awake
