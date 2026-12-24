@@ -3024,7 +3024,7 @@ setInterval(drawPip, 500);
 //
 // A page can't go to full screen by itself, only from a tap. So the choice is kept on the device: once
 // you tapped Full screen, the first tap anywhere brings it back each time the page opens, until you tap
-// Exit full screen. However it was opened: an app installed on a Galaxy Tab S9 (24 Dec 2026) kept its
+// Exit full screen. However it was opened: an app installed on a Galaxy Tab A9+ (24 Dec 2026) kept its
 // bars and didn't say it was an app.
 
 const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement;
