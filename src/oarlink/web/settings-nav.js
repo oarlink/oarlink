@@ -177,6 +177,7 @@
     smartrow: ["smartrow"],
     s4: ["s4"],
     waterrower_a1: ["waterrower_a1"],
+    fdf: ["fdf"],
     concept2: ["pm5", "pm_usb"],
     ftms: ["ftms"],
     brand: ["ble_rower", "domyos", "echelon", "sportstech", "sportsplus", "cardiofit", "fitplus", "fitshow", "pafers", "iconsole",

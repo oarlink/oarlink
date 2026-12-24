@@ -74,7 +74,7 @@ IDLE_RESTART_S = 300.0  # a restart Oarlink decides on itself waits until nobody
 ANT_BACK_CHECKS = 5  # seen this many times in a row before it counts as back
 
 SOURCES = (
-    "auto", "smartrow", "ftms", "pm5", "pm_usb", "s4", "flywheel", "waterrower_a1",
+    "auto", "smartrow", "ftms", "pm5", "pm_usb", "s4", "flywheel", "waterrower_a1", "fdf",
     *settings_mod.BRAND_KINDS, "kettler", "nordictrack", "replay",
 )  # fmt: skip
 RESTART_EXIT_CODE = 75  # systemd (Restart=always) starts Oarlink again
@@ -104,9 +104,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--replay", type=Path, help="capture to play back with --source replay")
     p.add_argument(
         "--replay-kind",
-        choices=("smartrow", "ftms", "s4", "flywheel", "waterrower_a1"),
+        choices=("smartrow", "ftms", "s4", "flywheel", "waterrower_a1", "fdf"),
         help="capture format (flywheel: an Open Rowing Monitor recording, with [flywheel] profile; "
-        "waterrower_a1: the paddle's pulses, from [flywheel] capture)",
+        "waterrower_a1: the paddle's pulses, from [flywheel] capture; fdf: a file of fdf-console-recorder)",
     )
     p.add_argument("--speed", type=float, default=1.0, help="replay speed")
     p.add_argument("--loop", action="store_true", help="replay over and over")
@@ -657,6 +657,10 @@ class Runtime:
                 from .sources.s4_usb import S4Source
 
                 return S4Source(capture=args.s4_capture)
+            if kind == "fdf":
+                from .sources.fdf_usb import FdfSource
+
+                return FdfSource()
             if central is None:
                 raise RuntimeError(f"a {kind} rower needs a second Bluetooth radio (USB dongle)")
             if kind in settings_mod.BRAND_KINDS:

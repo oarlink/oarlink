@@ -63,6 +63,7 @@
         <option value="s4">WaterRower S4/S5 monitor (USB)</option>
         <option value="waterrower_a1">WaterRower A1 monitor</option>
         <option value="concept2">Concept2</option>
+        <option value="fdf">First Degree Fitness monitor (USB)</option>
         <option value="ftms">WaterRower ComModule or another FTMS rower (Bluetooth)</option>
         <option value="brand">Domyos, Echelon, Merach, ProForm, SportPlus, Sportstech and more (Bluetooth)</option>
         <option value="flywheel">A sensor at the flywheel</option>
@@ -78,6 +79,7 @@
         <option value="waterrower_a1">WaterRower A1</option>
         <option value="pm5">Concept2 PM5 (RowErg, SkiErg, BikeErg)</option>
         <option value="pm_usb">Concept2 PM3, PM4 or PM5 (USB cable)</option>
+        <option value="fdf">First Degree Fitness (USB cable)</option>
         <option value="ftms">FTMS rower (e.g. ComModule)</option>
         <optgroup label="Rowers with their own Bluetooth protocol">
           <option value="ble_rower">Any of these that can be found (Domyos, Echelon, Sportstech, SportPlus, Merach, ProForm)</option>
@@ -101,6 +103,7 @@
       </select>
     </label>
     <p class="muted" id="a1-note" hidden>Not tried on an A1 yet. Its sensor cable goes to the Pi's GPIO 17, and may carry too much voltage for the Pi: <a href="https://github.com/oarlink/oarlink/blob/main/docs/rowers.md#waterrower-a1" target="_blank" rel="noopener">measure and wire it first</a>.</p>
+    <p class="muted" id="fdf-note" hidden>For a monitor with a USB cable, also the Life Fitness Row GX. Does yours have Bluetooth? Then choose the FTMS rower. Pull the cable from the Pi after rowing, to spare the monitor's batteries. <a href="https://github.com/oarlink/oarlink/blob/main/docs/rowers.md#first-degree-fitness" target="_blank" rel="noopener">More about this monitor</a>.</p>
     <p class="muted" id="flywheel-note" hidden>The sensor goes to the Pi's GPIO 17, and your rower's profile in settings.toml: <a href="https://github.com/oarlink/oarlink/blob/main/docs/rowers.md#a-rower-without-electronics" target="_blank" rel="noopener">how to connect it</a>.</p>
     <button type="button" id="forget">Look for another rower</button>
   </fieldset>

@@ -14,6 +14,9 @@ automatically. After a review, move the commit here forward.
 | qdomyos-zwift | [cagnulein/qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) `master` | `794e0653703022d1a2af37cbec436f21fb01580c` | 2026-12-24 |
 | Rowing Data Standard | [Rowing-Industry-Trade-Association/rowing-data-standard](https://github.com/Rowing-Industry-Trade-Association/rowing-data-standard) `main` | `ec38f74e19dae9e6b2d6ca6cf5d7df9dd738eb2c` (1.0) | 2026-12-23 |
 | WaterRower A1 logger | [andresol/waterrower-a1-logger](https://github.com/andresol/waterrower-a1-logger) `master` | `2c631597dbca850b4d1af2274aeedcfd307624bd` | 2026-12-23 |
+| splits (First Degree Fitness) | [dgloeckner/splits](https://github.com/dgloeckner/splits) `main` | `f2ac8169abcfddd08b6fbfffbc109760ecddacca` | 2026-12-24 |
+| fdf-console-monitor | [stefanjenkner/fdf-console-monitor](https://github.com/stefanjenkner/fdf-console-monitor) `main` | `e1af67609428cf166af1fc35b53fe0822bda4ba5` | 2026-12-24 |
+| fdf-console-recorder | [stefanjenkner/fdf-console-recorder](https://github.com/stefanjenkner/fdf-console-recorder) `main` | `addd2852af8ddc8c555223a7498b94f74448f64e` | 2026-12-24 |
 | FortiusANT | [WouterJD/FortiusANT](https://github.com/WouterJD/FortiusANT) `master` | `0eee91049ac7e0487ccdc77d5a351876347eb857` | 2026-12-23 |
 | PyRow | [wemakewaves/PyRow](https://github.com/wemakewaves/PyRow) `master` | `69dd5ada5d748564f82dc3bb28e1e4e815df2952` | 2026-12-23 |
 | Py3Row | [droogmic/Py3Row](https://github.com/droogmic/Py3Row) `master` | `3d614c90c1016cabce84d3f0dd33a35a0f39bfc9` | 2026-12-23 |
@@ -44,6 +47,9 @@ What to look for in new commits:
   `registry/field-ids.md`, against `RECORD_FIELDS` and `SESSION_FIELDS` in `src/oarlink/fit.py`;
 - the WaterRower A1 logger's distance per pulse, power formula and wiring (`models/rowSession.js`,
   `README.md`), against `src/oarlink/sources/waterrower_a1.py`;
+- the USB protocol of First Degree Fitness' monitors in splits (`specs/int/0001-ipm-serial-protocol.md`: the open
+  questions, such as the heart rate and a monitor that wakes up) and in the two fdf-console projects, against
+  `src/oarlink/protocols/fdf.py` and `sources/fdf_usb.py`;
 - FortiusANT's ANT+ messages (`pythoncode/antDongle.py`, `antFE.py`), against
   `src/oarlink/protocols/antplus.py`;
 - the USB commands of the Concept2 monitors in PyRow and Py3Row, against `src/oarlink/sources/pm_usb.py`;

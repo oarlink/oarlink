@@ -9,7 +9,8 @@ Capture formats:
 - S4: lines as `--s4-capture` writes them ("12.345 IDD055012C");
 - flywheel: an Open Rowing Monitor recording, one time between impulses per line ("0.0123"),
   through the flywheel physics with the given rower settings;
-- waterrower_a1: the same kind of file, with the pulses of a WaterRower A1's paddle.
+- waterrower_a1: the same kind of file, with the pulses of a WaterRower A1's paddle;
+- fdf: lines as fdf-console-recorder writes them ("1670790034841 A8000050000810519011106066304").
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from ..metrics import Capabilities
-from ..protocols import ftms, s4, smartrow
+from ..protocols import fdf, ftms, s4, smartrow
 from . import Emit
 
 _SMARTROW_LINE = re.compile(r"^\s*([\d.]+)\s+0x000C 1236\s+len=17\s+([0-9a-f ]+?)\s+\|")
@@ -45,6 +46,12 @@ def read_s4(path: Path) -> Iterator[tuple[float, bytes]]:
             yield float(t), text.encode("ascii", "replace")
         except ValueError:
             continue
+
+
+def read_fdf(path: Path) -> Iterator[tuple[float, bytes]]:
+    """(seconds, line) from fdf-console-recorder's file, which has milliseconds."""
+    for t, line in read_s4(path):
+        yield t / 1000, line
 
 
 def read_ftms(path: Path) -> Iterator[tuple[float, bytes]]:
@@ -87,7 +94,7 @@ class ReplaySource:
         capture_time: bool = False,
         rower_settings: Mapping[str, Any] | None = None,
     ) -> None:
-        if kind not in ("smartrow", "ftms", "s4", "flywheel", "waterrower_a1"):
+        if kind not in ("smartrow", "ftms", "s4", "flywheel", "waterrower_a1", "fdf"):
             raise ValueError(f"unknown capture kind {kind!r}")
         if kind == "flywheel" and rower_settings is None:
             raise ValueError("a flywheel recording needs the rower's settings")
@@ -102,6 +109,7 @@ class ReplaySource:
         self._ftms = ftms.FtmsDecoder()
         self._smartrow = smartrow.SmartRowDecoder()
         self._s4 = s4.S4Decoder()
+        self._fdf = fdf.FdfDecoder()
 
     @property
     def capabilities(self) -> Capabilities:
@@ -109,6 +117,8 @@ class ReplaySource:
             return smartrow.CAPABILITIES
         if self.kind == "s4":
             return s4.CAPABILITIES
+        if self.kind == "fdf":
+            return fdf.CAPABILITIES
         if self.kind == "flywheel":
             from .flywheel_gpio import CAPABILITIES
 
@@ -135,7 +145,7 @@ class ReplaySource:
             await self._run_flywheel(emit, clock)
             return
         while True:
-            reader = {"smartrow": read_smartrow, "ftms": read_ftms, "s4": read_s4}[self.kind]
+            reader = {"smartrow": read_smartrow, "ftms": read_ftms, "s4": read_s4, "fdf": read_fdf}[self.kind]
             records = list(reader(self.path))
             if not records:
                 raise ValueError(f"no records in {self.path}")
@@ -146,7 +156,10 @@ class ReplaySource:
                 if delay > 0:
                     await asyncio.sleep(delay)
                 now = t if self.capture_time else clock()
-                if self.kind in ("smartrow", "s4"):
+                if self.kind == "fdf":
+                    for reading in self._fdf.feed(raw, now):
+                        emit(reading)
+                elif self.kind in ("smartrow", "s4"):
                     decoder = self._smartrow if self.kind == "smartrow" else self._s4
                     for msg in decoder.feed(raw, now):
                         emit(msg)

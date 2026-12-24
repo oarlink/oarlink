@@ -33,6 +33,7 @@ KIND_NAMES = {
     "ftms": "Bluetooth rower",
     "flywheel": "Flywheel sensor",
     "waterrower_a1": "WaterRower A1",
+    "fdf": "First Degree Fitness",
 }
 
 # What gets a rower to show up, on every page that waits for one: Live, Devices and the first setup
@@ -41,6 +42,7 @@ WAKE = {
     "s4": "Press a key on the monitor to wake it",
     "pm5": "Press a button on the monitor, or pull the handle once",
     "pm_usb": "Press a button on the monitor, or pull the handle once",
+    "fdf": "Turn on the monitor, with its USB cable in the Pi",
 }
 WAKE_ANY = "Pull the handle once, or turn on the rower's monitor"
 

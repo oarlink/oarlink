@@ -11,7 +11,7 @@
   const on = (id) => Boolean($(id) && $(id).checked);
   const val = (id) => ($(id) ? $(id).value : "");
   const kind = () => val("source-kind");
-  const NO_BLUETOOTH = ["s4", "pm_usb", "flywheel", "waterrower_a1"];  // rowers on a cable or a GPIO pin
+  const NO_BLUETOOTH = ["s4", "pm_usb", "flywheel", "waterrower_a1", "fdf"];  // rowers on a cable or a GPIO pin
   const NOT_BLE = [...NO_BLUETOOTH, "kettler", "nordictrack"];  // and the two read another way
   const CURVE = ["auto", "smartrow", "pm5", "pm_usb", "flywheel"];
   const seatPod = () => on("coach-on") && val("coach-seat-kind") === "pod";
@@ -71,6 +71,7 @@
     }
     // a rower to wire to the Pi: how, before anyone does
     $("a1-note").hidden = kind() !== "waterrower_a1";
+    $("fdf-note").hidden = kind() !== "fdf";
     $("flywheel-note").hidden = kind() !== "flywheel";
     $("forget").hidden = NO_BLUETOOTH.includes(kind());  // on a wire there is one rower: none to look for
     // the coach without a force curve stays quiet: say so where it is turned on

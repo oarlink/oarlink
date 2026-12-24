@@ -13,7 +13,8 @@ behind (CH340/CH9102, CP210x, FTDI, PL2303, by USB vendor), so never the WaterRo
 Microchip device) and the like; a port is opened without raising DTR and RTS, which would restart
 an Arduino-like board on it (Linux may still pulse DTR as it opens a port); and a port that sends
 no TF-Luna frames is left alone until it is unplugged. (SmartRowBridge's auto tried every port in
-/dev/serial/by-id; reported there as finding S9.)
+/dev/serial/by-id; reported there as finding S9.) A port a rower's monitor is on (serial_ports.py)
+is not opened at all.
 Nothing else in the bridge depends on it; if it is missing or fails, the bridge carries on.
 
 Each session's readings are saved beside its strokes as <id>.seat.csv (SeatWriter): one line
@@ -34,6 +35,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol
 
+from . import serial_ports
+
 log = logging.getLogger(__name__)
 
 BAUD = 115200
@@ -45,6 +48,7 @@ BUFFER_READINGS = 90_000  # ~15 min at 100 readings/s: covers a session's first 
 PROBE_S = 1.5  # how long a port is listened to before deciding it is not a TF-Luna
 PROBE_FRAMES = 3  # good frames needed in that time
 RETRY_S = 10.0  # look for the lidar again this often while it isn't there
+OWNER = "seat sensor"
 LEAD_S = 5.0  # readings kept from before a session's first stroke
 SEAT_KEEP = 100  # newest seat files kept (~3 MB per 30 min each)
 # USB vendors of the USB-to-serial chips a TF-Luna is wired to: WCH (CH340, CH341, CH9102), Silicon
@@ -189,9 +193,12 @@ class SeatSensor:
         while not self._stop.is_set():
             found = None
             for port in self._candidates():
+                if not serial_ports.claim(port, OWNER):
+                    continue  # the rower's: looked at again if it lets go
                 found = self._probe(port)
                 if found:
                     break
+                serial_ports.release(port, OWNER)
                 if self.setting.lower() == "auto":
                     self._ignored.add(port)
                     log.info("Seat sensor: %s is not a TF-Luna lidar; left alone", port)
@@ -219,6 +226,7 @@ class SeatSensor:
                     ser.close()
                 except Exception:
                     pass
+                serial_ports.release(port, OWNER)
             self._stop.wait(1.0)
 
     def _read(self, ser, parser: FrameParser) -> None:

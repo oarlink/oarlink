@@ -11,6 +11,7 @@ Oarlink reads one rower at a time. Choose it under **Settings, Rower**: first th
 | [WaterRower A1 monitor](#waterrower-a1) | its sensor cable, on the Pi's GPIO | no |
 | [Concept2 PM5](#concept2) | Bluetooth | yes |
 | [Concept2 PM3, PM4 or PM5](#concept2) | USB cable | yes |
+| [First Degree Fitness monitor](#first-degree-fitness), also on the Life Fitness Row GX | USB cable | no |
 | [A Bluetooth FTMS rower](#bluetooth-ftms-rowers) (such as the WaterRower ComModule) | Bluetooth | no |
 | [Rowers with their own protocol](#rowers-with-their-own-protocol) | Bluetooth (Kettler: classic Bluetooth; NordicTrack: its tablet) | no |
 | [A rower without electronics](#a-rower-without-electronics) | a sensor at the flywheel, on the Pi's GPIO | yes |
@@ -40,6 +41,16 @@ The pin, the edge and the debounce are those of [a flywheel sensor](#a-rower-wit
 **PM5 over Bluetooth** (RowErg, SkiErg, BikeErg): Oarlink reads the PM5's own numbers (time, distance, strokes, pace, power, calories, the heart rate of a strap paired with the PM5) and the force curve after each drive. Nothing is written to the PM5 but how often it reports: workouts are set on the PM5 or by an app. Whether a PM5 lets an app on a phone stay connected while Oarlink reads it is not known yet; Concept2 apps can take their data from Oarlink's own PM5 instead.
 
 **PM3, PM4 or PM5 on its USB cable**: Oarlink asks the PM ten times a second for the same numbers and the force curve (CSAFE, as Concept2 describes it). The installer adds a udev rule for it; plug the PM in again after installing if it was already in.
+
+## First Degree Fitness
+
+**Not tried on a real monitor yet.** For the water rowers whose monitor has a USB cable, such as the NEON plus, and for the Life Fitness Row GX, which has the same monitor. The newer monitors have Bluetooth instead: choose the FTMS rower for those.
+
+1. Plug the monitor's USB cable into the Pi and choose **First Degree Fitness monitor (USB)** under **Settings, Rower**. Oarlink doesn't find this one by itself, as its cable doesn't say what is on it.
+2. Turn the monitor on. Oarlink asks for it every five seconds, so the order doesn't matter.
+3. Pull the cable from the Pi after rowing. The monitor runs on batteries, and it is not known whether Oarlink's asking keeps it awake.
+
+The monitor sends one message per stroke: distance, pace, stroke rate and power. Oarlink counts the strokes, keeps the time, and works out the calories with the formula the monitor uses too. The coach stays quiet, as there is no force curve. A heart rate strap on the monitor is not read: connect it to Oarlink instead.
 
 ## Bluetooth FTMS rowers
 
@@ -110,6 +121,7 @@ sudo systemctl restart oarlink
 | Concept2 PM3, PM4, PM5 on USB | tried against Concept2's examples | a report with the PM's model and firmware |
 | Rowers with their own protocol | checked against qdomyos-zwift's tests and captures | a report with the make and model |
 | SportPlus with a Cardiofit console | built on [Rudero](https://github.com/sr258/rudero)'s description, checked against its recordings | a report, and whether the level stays as you set it on the console |
+| First Degree Fitness on USB | built on [splits](https://github.com/dgloeckner/splits)' description, checked against a recorded row of a NEON plus | a report with the model, whether it connects again after the monitor was off, and the log: run Oarlink with `-v` for every message |
 | Xebex | known by name, after [xesync](https://github.com/INTARYNX/xesync) | whether the distance matches the monitor's beyond 255 m |
 | A rower with a flywheel sensor | tested with Open Rowing Monitor's recordings of 13 rowers | a report, and a recording of the pulses (`[flywheel] capture`) |
 

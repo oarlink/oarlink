@@ -39,7 +39,7 @@ Most rowing machines talk to one app at a time, and each app wants its own conne
 
 | | |
 |---|---|
-| **Rowers** | WaterRower S4 monitor (USB), A1 monitor (its sensor cable) and ComModule · SmartRow pulley · Concept2 PM5 (Bluetooth) and PM3, PM4 or PM5 (USB) · any Bluetooth FTMS rower · Domyos, Echelon, Sportstech, SportPlus, Merach, FitShow, Pafers, iConsole, ProForm, NordicTrack, Kettler · a rower without electronics, with a sensor at its flywheel. [Details](https://github.com/oarlink/oarlink/blob/main/docs/rowers.md) |
+| **Rowers** | WaterRower S4 monitor (USB), A1 monitor (its sensor cable) and ComModule · SmartRow pulley · Concept2 PM5 (Bluetooth) and PM3, PM4 or PM5 (USB) · First Degree Fitness monitors with USB · any Bluetooth FTMS rower · Domyos, Echelon, Sportstech, SportPlus, Merach, FitShow, Pafers, iConsole, ProForm, NordicTrack, Kettler · a rower without electronics, with a sensor at its flywheel. [Details](https://github.com/oarlink/oarlink/blob/main/docs/rowers.md) |
 | **Apps and watches** | ErgData, ErgZone and other apps for a Concept2 · Zwift, Kinomap, EXR and other apps for a Bluetooth rower · Garmin over ANT+ · bike apps and watches (FTMS bike, Cycling Power, Speed and Cadence) · the SmartRow and Quiske apps beside Oarlink · Home Assistant over MQTT. [Details](https://github.com/oarlink/oarlink/blob/main/docs/apps.md) |
 | **Sensors** (optional) | heart rate from an ANT+ or Bluetooth strap, with HRV · room temperature · a seat sensor (lidar or Quiske pod). [Details](https://github.com/oarlink/oarlink/blob/main/docs/sensors.md) |
 | **Services** (optional) | intervals.icu · Strava · Claude's report on each session · Peloton's row classes. [Details](https://github.com/oarlink/oarlink/blob/main/docs/sessions.md) |
