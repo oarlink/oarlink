@@ -2,7 +2,7 @@
 
 New here? Start with the [Quick start](../README.md#quick-start).
 
-| | |
+| Page | What is in it |
 |---|---|
 | [Install and upkeep](install.md) | what you need, installing, the first setup, updates, backups, uninstalling |
 | [Rowers](rowers.md) | each rower, how it is found, a rower without electronics, and what is tried |
