@@ -147,3 +147,27 @@ def test_with_the_smartrow_app_attached_the_app_drives_the_pulley():
     assert (forwarded.handle, forwarded.data) == (0x0E, b"\rca63\r")
     assert answer == b"\rca63\r"  # the app let go: Oarlink answers again
     assert [h for h, _ in to_app] == [0x10, 0x10]
+
+
+def test_the_stream_goes_on_when_the_app_polls_too_seldom():
+    """24 Dec 2026: Rower.IQ polls every 4 to 7 s, and the pulley streams for 2.4 s after a poll."""
+    from oarlink.pulley import PulleyBridge
+
+    async def go():
+        bridge = PulleyBridge()
+        attached = [True]
+        bridge.app_attached = lambda: attached[0]
+        src = SmartRowSource("hci0", bridge=bridge)
+        now = asyncio.get_running_loop().time
+        seen = [src._may_poll(now() + 9)]  # the app has not started the stream: not Oarlink's to do
+        bridge.from_app(0x0E, b"\rV@\r")
+        seen.append(src._may_poll(now() + 9))
+        bridge.from_app(0x0E, b"$")
+        seen += [src._may_poll(now() + 0.5), src._may_poll(now() + 1.1)]
+        attached[0] = False
+        seen.append(src._may_poll(now()))
+        attached[0] = True  # the next app
+        seen.append(src._may_poll(now() + 9))
+        return seen
+
+    assert asyncio.run(go()) == [False, False, False, True, True, False]

@@ -15,8 +15,10 @@ session manager absorbs the pulley's restart from 0, so the totals keep counting
 With the pulley copy for the SmartRow app (phase 5, after SmartRowBridge's central.py and
 bridge.py): at the first connection the pulley's GATT table is described for the copy,
 every notification goes to the copy untouched, and the app's writes come back untouched.
-While the app is attached it drives the pulley, so Oarlink sends no init, polls or KEYLOCK
-answers of its own and does not let the pulley rest; Oarlink keeps decoding what it hears.
+While the app is attached it drives the pulley, so Oarlink sends no init or KEYLOCK answers of its
+own and does not let the pulley rest; Oarlink keeps decoding what it hears. Only the polls go on
+once the app itself polls: the pulley streams for 2.4 s after a "$" (measured 24 Dec 2026), and
+Rower.IQ on a Garmin sends one every 4 to 7 s, which left gaps of up to 5 s.
 """
 
 from __future__ import annotations
@@ -105,6 +107,8 @@ class SmartRowSource:
         self._initialised_once = False
         self._challenge_requested = False
         self._last_packet = 0.0
+        self._app_polls = False  # the attached app has started the stream (sent its first "$")
+        self._app_wrote = 0.0
 
     @property
     def capabilities(self) -> Capabilities:
@@ -246,6 +250,8 @@ class SmartRowSource:
     def _forward_write(self, handle: int, data: bytes) -> None:
         """A write from the SmartRow app, to the pulley as it came."""
         self._writes.put_nowait(_Forward(handle, data, self._write_response.get(handle, True)))
+        self._app_polls = self._app_polls or data == proto.POLL_COMMAND
+        self._app_wrote = asyncio.get_running_loop().time()
 
     async def _write_loop(self) -> None:
         """Writes go out strictly in order."""
@@ -268,8 +274,16 @@ class SmartRowSource:
     async def _poll_loop(self) -> None:
         while True:
             await asyncio.sleep(POLL_INTERVAL_S)
-            if self.connected and self.driving:
+            if self.connected and self._may_poll(asyncio.get_running_loop().time()):
                 self._send(proto.POLL_COMMAND)
+
+    def _may_poll(self, now: float) -> bool:
+        """Always without an app. With one: only once it polls itself, and not within a second of
+        something it wrote, so nothing comes between the bytes of a command of its own."""
+        if self.driving:
+            self._app_polls = False  # the next app starts the stream itself again
+            return True
+        return self._app_polls and now - self._app_wrote >= POLL_INTERVAL_S
 
     def _start_streaming(self, first: bool) -> None:
         self._challenge_requested = False
