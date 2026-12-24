@@ -202,6 +202,10 @@ def test_the_smartrow_copy_is_listed_before_it_can_be_offered():
     assert row["name"] == "SmartRow" and "awake" in row["state"]
     st["outputs"]["ble"]["devices"].append({"label": "copy of the pulley", "name": "SmartRow", "apps": 0})
     assert names(st).count("copy of the pulley") == 1  # offered now: once, with its own state
+    st["outputs"]["ble"]["devices"] = []  # the only thing on the radio (24 Dec 2026)
+    assert names(st).count("copy of the pulley") == 1
+    st["outputs"]["ble"]["sets"] = False  # the built-in radio can't offer it
+    assert "copy of the pulley" not in names(st)
     other = status(source={"name": "WaterRower S4 (chosen automatically)", "connected": True})
     assert "copy of the pulley" not in names(other)  # another rower: there is no pulley to copy
     s.outputs.smartrow_copy = False

@@ -18,7 +18,7 @@ from . import radio
 from .settings import BRAND_KINDS, Settings
 
 ROWING = ("ftms", "pm5")  # the rowing apps' devices: on the first dongle while it has room
-COPIES = ("smartrow_copy", "pod_copy")  # pulley_copy, pod_copy: on a radio with another device
+COPIES = ("smartrow_copy", "pod_copy")  # pulley_copy, pod_copy: only a dongle can offer them
 LABELS = {
     "ftms": "FTMS rower",
     "pm5": "PM5",
@@ -49,9 +49,9 @@ def wanted_for_apps(s: Settings, kind: str | None = None) -> list[str]:
         out.append("bike")
     if o.heart_rate_sensor and (o.ftms or o.pm5):
         out.append("hr_sensor")
-    if out and o.smartrow_copy and kind in ("auto", "smartrow"):
+    if o.smartrow_copy and kind in ("auto", "smartrow"):
         out.append("smartrow_copy")
-    if out and o.seat_pod_copy and s.coach.enabled and s.coach.seat_sensor == "pod":
+    if o.seat_pod_copy and s.coach.enabled and s.coach.seat_sensor == "pod":
         out.append("pod_copy")
     return out
 
@@ -77,6 +77,8 @@ def layout(s: Settings, adapters: list[radio.Adapter], kind: str | None = None) 
     r = s.radio
     plan = radio.plan(adapters, r.central, r.peripheral, r.second_peripheral, source_specs(s))
     apps = wanted_for_apps(s, kind)
+    if all(k in COPIES for k in apps) and not any(a.usb for a in (plan.peripheral, plan.second) if a):
+        apps = []  # only copies and no dongle: nothing the built-in radio could offer
     if plan.peripheral is None:
         return Layout(plan, [], apps)
     if plan.shared and not apps:
@@ -102,8 +104,9 @@ def place(apps: list[str], radios: list[radio.Adapter]) -> tuple[Groups, list[st
     before, so a watch that paired finds its device where it was: the rowing apps' devices on the
     first dongle, the cycling profiles and the heart rate sensor on the second (17 Dec 2026: the
     rowing apps keep the first dongle's room), the copies on the last. A full dongle sends a device
-    to the other one. A copy only goes where another device is: a dongle with only copies on it
-    would not start. What fits nowhere is returned as unplaced."""
+    to the other one. A copy goes beside another device while there is room, so one dongle does for
+    most; else on a dongle of its own (24 Dec 2026, David: the SmartRow app's copy without FTMS or
+    PM5). What fits nowhere is returned as unplaced."""
     groups: Groups = [(a, []) for a in radios]
     room = {a.name: radio.APP_PLACES_DONGLE if a.usb else radio.APP_PLACES_BUILT_IN for a in radios}
     unplaced: list[str] = []
@@ -111,9 +114,9 @@ def place(apps: list[str], radios: list[radio.Adapter]) -> tuple[Groups, list[st
     others = [k for k in apps if k not in ROWING and k not in COPIES]
     copies = [k for k in apps if k in COPIES]
 
-    def put(key: str, order: Groups, need_company: bool = False) -> None:
+    def put(key: str, order: Groups) -> None:
         for a, g in order:
-            if len(g) < room[a.name] and (not need_company or any(k not in COPIES for k in g)):
+            if len(g) < room[a.name]:
                 g.append(key)
                 return
         unplaced.append(key)
@@ -123,7 +126,7 @@ def place(apps: list[str], radios: list[radio.Adapter]) -> tuple[Groups, list[st
     for k in others:
         put(k, groups[::-1] if rowing else groups)
     for k in copies:
-        put(k, groups[::-1], need_company=True)
+        put(k, [x for x in groups[::-1] if x[1]] + [x for x in groups if not x[1]])
     return groups, unplaced
 
 

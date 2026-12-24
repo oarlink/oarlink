@@ -46,6 +46,8 @@ log = logging.getLogger(__name__)
 ADVERTISING_INTERVAL_MS = 100  # Bumble's default (1 s) makes phones slow to find it
 POWER_ON_S = 15.0  # a radio that hasn't answered its reset by then won't (21 Dec 2026)
 MAX_CONNECTIONS = 3  # the UB500 holds about three (SmartRowBridge, 4 Dec 2026)
+# the radio itself while it has no device to offer yet (random static, after the heart rate sensor)
+WAITING_ADDRESS = "F2:C0:57:00:00:18"
 
 
 class Persona(Protocol):
@@ -97,11 +99,10 @@ class BleOutput:
         """`personas` are offered from the start; add_persona adds one later (the copy).
         With one legacy advertisement only the first persona is offered. `use_sets` None:
         sets when the radio has extended advertising (tests force it either way).
+        None at all: the radio waits for the copies, which come once their original is found.
         `on_lost`: called once when the radio stops answering (the dongle reset or unplugged)."""
         if transport is None and hci_source is None:
             raise ValueError("BleOutput needs a transport or an HCI source and sink")
-        if not personas:
-            raise ValueError("BleOutput needs a persona")
         self.transport_spec = transport
         self.max_connections = max_connections
         self.use_sets = use_sets
@@ -131,8 +132,9 @@ class BleOutput:
             guard_hci_socket(source)
         if isinstance(getattr(source, "terminated", None), asyncio.Future):
             self.spawn(self._watch(source.terminated))
-        first = self._initial[0]
-        self.device = Device.with_hci(first.name, hci.Address(first.address), source, sink)
+        first = self._initial[0] if self._initial else None
+        name, address = (first.name, first.address) if first else ("Oarlink", WAITING_ADDRESS)
+        self.device = Device.with_hci(name, hci.Address(address), source, sink)
         if self.keys_file:
             # Bonds kept across restarts (SmartRowBridge b407af2): watches such as a Garmin pair
             # with their sensors, and with keys in memory only a restart left the watch holding a
@@ -167,7 +169,7 @@ class BleOutput:
             )
             for persona in self._initial:
                 await self.add_persona(persona)
-        else:
+        elif first is not None:
             if len(self._initial) > 1:
                 log.warning("This radio has no extended advertising: only %s is offered", first.label)
             await self._add(first)
@@ -303,7 +305,7 @@ class BleOutput:
         if self.sets:
             await self._update_sets()
             return
-        want = len(self.connections()) < self.max_connections
+        want = bool(self.personas) and len(self.connections()) < self.max_connections
         try:
             if want and not device.is_advertising:
                 adv, scan_rsp = self.personas[0].advertisement()

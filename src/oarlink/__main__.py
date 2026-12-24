@@ -792,7 +792,7 @@ class Runtime:
         hub = hub_for("rower")
 
         o = s.outputs
-        use_ble = (o.ftms or o.pm5 or o.cps or o.csc or o.ftms_bike) and plan.peripheral is not None
+        use_ble = plan.peripheral is not None and any(keys for _, keys in lay.groups)
         smartrow = (args.source or s.source.kind) in ("auto", "smartrow")
         pod_copy_wanted = use_ble and o.seat_pod_copy and s.coach.seat_sensor == "pod"
         log.info(

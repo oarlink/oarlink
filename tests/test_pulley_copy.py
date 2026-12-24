@@ -120,3 +120,39 @@ def test_advertisement_and_bridge():
     bridge.on_snapshot(late.append)
     assert seen == [SNAPSHOT] and late == [SNAPSHOT]
     assert SNAPSHOT.char(NOTIFY).uuid.startswith("00001236") and SNAPSHOT.char(1) is None
+
+
+async def copy_alone():
+    link = SetsLink()
+    bridge = PulleyBridge()
+    bridge.to_pulley = lambda handle, data: None
+    c = Controller("oarlink", link=link)
+    out = BleOutput([], hci_source=c, hci_sink=c)
+    pulley_copy.offer(out, bridge)
+    await out.start()  # nothing to offer until the pulley is found
+    await asyncio.sleep(0.3)
+    assert out.personas == [] and out.status()["devices"] == [] and out.status()["sets"]
+    bridge.pulley_described(SNAPSHOT)
+    await asyncio.sleep(0.5)
+    assert [p.label for p in out.personas] == ["copy of the pulley"]
+    app = await central(link, "smartrow-app", "F0:00:00:00:00:01", pulley_copy.DEFAULT_ADDRESS)
+    assert UUID.from_16_bits(0x1234) in uuids(app)
+    assert out.status()["devices"][0]["apps"] == 1
+    await out.stop()
+
+
+def test_the_copy_alone():
+    """24 Dec 2026, David: the copy asked for FTMS or PM5 beside it."""
+    asyncio.run(copy_alone())
+
+
+async def nothing_on_a_radio_without_sets():
+    c = Controller("oarlink", link=SetsLink())
+    out = BleOutput([], hci_source=c, hci_sink=c, use_sets=False)
+    await out.start()
+    assert out.personas == [] and not out.device.is_advertising
+    await out.stop()
+
+
+def test_a_radio_without_sets_and_nothing_to_offer_stays_quiet():
+    asyncio.run(nothing_on_a_radio_without_sets())

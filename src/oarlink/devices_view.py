@@ -201,8 +201,10 @@ def room_tile(status: dict[str, Any], s: Settings, batteries: list[dict[str, Any
 
 def _copy_to_come(status: dict[str, Any], s: Settings, ble: dict[str, Any]) -> bool:
     """The copy of the pulley is on, but not offered yet: no SmartRow has connected so far."""
-    if not s.outputs.smartrow_copy or s.source.kind not in ("auto", "smartrow") or not ble.get("devices"):
+    if not s.outputs.smartrow_copy or s.source.kind not in ("auto", "smartrow") or "devices" not in ble:
         return False
+    if ble.get("sets") is False:
+        return False  # the built-in radio can't offer a copy
     if any("pulley" in str(d.get("label")) or "SmartRow" in str(d.get("label")) for d in ble["devices"]):
         return False  # there, or listed as without a place
     source = status.get("source") or {}

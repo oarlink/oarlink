@@ -18,12 +18,14 @@
   const linked = (id) => /^linked/.test($(id).textContent);
   const dongles = () => (window.radioAdapters || []).filter((a) => /^Dongle/.test(a.label)).length;
 
+  const canCopy = () => window.radioAdapters === undefined || dongles() > 0;  // the built-in radio can't offer a copy
+
   // [the input, when it can apply]: hidden otherwise
   const SHOW = [
     ["ble-beside-ant", () => on("ant-strap") && on("ble-strap")],
     ["heart_rate_sensor", () => (on("ftms") || on("pm5")) && (on("ant-strap") || on("ble-strap"))],
-    ["smartrow_copy", () => ["auto", "smartrow"].includes(kind()) && (on("ftms") || on("pm5"))],
-    ["seat_pod_copy", () => seatPod() && (on("ftms") || on("pm5"))],
+    ["smartrow_copy", () => ["auto", "smartrow"].includes(kind()) && canCopy()],
+    ["seat_pod_copy", () => seatPod() && canCopy()],
     ["one-radio-profile", () => window.radioAdapters === undefined || dongles() === 0],
     ["coach-seat-kind", () => on("coach-on")],
     ["coach-technique", () => on("coach-on") && val("coach-seat-kind") !== "off"],

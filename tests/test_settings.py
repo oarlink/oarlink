@@ -34,6 +34,16 @@ def test_what_cannot_apply_is_not_kept():
     assert t.heart_rate.ant_strap and not t.heart_rate.ble_strap  # the choices themselves stay
 
 
+def test_the_copies_stay_on_without_ftms_or_pm5():
+    """24 Dec 2026, David: with FTMS and PM5 off the switch for the SmartRow app was gone."""
+    s = settings.Settings()
+    s.outputs.ftms = s.outputs.pm5 = False
+    s.outputs.smartrow_copy = s.outputs.seat_pod_copy = True
+    s.coach.enabled, s.coach.seat_sensor = True, "pod"
+    t = settings.tidy(s)
+    assert t.outputs.smartrow_copy and t.outputs.seat_pod_copy
+
+
 def test_unknown_keys_are_ignored(tmp_path, caplog):
     path = tmp_path / "s.toml"
     path.write_text('[source]\nkind = "s4"\ncolour = "red"\n[extra]\nx = 1\n')

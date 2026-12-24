@@ -375,8 +375,8 @@ def tidy(s: Settings) -> Settings:
     o = s.outputs
     for_apps = o.ftms or o.pm5
     o.heart_rate_sensor = o.heart_rate_sensor and for_apps and (hr.ant_strap or hr.ble_strap)
-    o.smartrow_copy = o.smartrow_copy and for_apps and s.source.kind in ("auto", "smartrow")
-    o.seat_pod_copy = o.seat_pod_copy and for_apps and s.coach.enabled and s.coach.seat_sensor == "pod"
+    o.smartrow_copy = o.smartrow_copy and s.source.kind in ("auto", "smartrow")
+    o.seat_pod_copy = o.seat_pod_copy and s.coach.enabled and s.coach.seat_sensor == "pod"
     if not s.sessions.save:  # uploads and Claude's report work on saved sessions
         s.uploads.intervals = s.uploads.strava = False
         s.claude.enabled = False

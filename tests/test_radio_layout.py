@@ -105,7 +105,7 @@ def test_where_it_fits_the_places_stay_as_before() -> None:
     ]
 
 
-def test_a_copy_never_sits_alone_on_a_dongle() -> None:
+def test_a_copy_goes_beside_another_device_while_there_is_room() -> None:
     lay = radio_layout.layout(settings(ftms=True, pm5=True, smartrow_copy=True), ALL, "smartrow")
     assert [(a.name, keys) for a, keys in lay.groups] == [("hci2", ["ftms", "pm5", "smartrow_copy"])]
     assert lay.plan.second is None
@@ -115,6 +115,27 @@ def test_a_copy_never_sits_alone_on_a_dongle() -> None:
     lay = radio_layout.layout(s, [BUILTIN, DONGLE], "smartrow")
     assert lay.groups[0][1] == ["ftms", "pm5", "bike"]
     assert lay.unplaced == ["hr_sensor", "smartrow_copy", "pod_copy"]
+
+
+def test_a_copy_needs_no_other_device() -> None:
+    """24 Dec 2026, David: the SmartRow app's copy disappeared with FTMS and PM5 off."""
+    alone = settings(ftms=False, pm5=False, smartrow_copy=True)
+    lay = radio_layout.layout(alone, ALL, "smartrow")
+    assert [(a.name, keys) for a, keys in lay.groups] == [("hci2", ["smartrow_copy"])]
+    assert lay.unplaced == [] and lay.plan.second is None
+    full = settings(ftms=True, pm5=True, smartrow_copy=True)
+    full.coach.enabled, full.coach.seat_sensor, full.outputs.seat_pod_copy = True, "pod", True
+    lay = radio_layout.layout(full, ALL, "smartrow")
+    assert [(a.name, keys) for a, keys in lay.groups] == [
+        ("hci2", ["ftms", "pm5", "smartrow_copy"]),
+        ("hci1", ["pod_copy"]),
+    ]
+
+
+def test_the_built_in_radio_is_left_alone_for_a_copy_it_cannot_offer() -> None:
+    lay = radio_layout.layout(settings(ftms=False, pm5=False, smartrow_copy=True), [BUILTIN], "smartrow")
+    assert not any(keys for _, keys in lay.groups) and lay.unplaced == []
+    assert lay.plan.peripheral is None and lay.plan.source("rower") == BUILTIN
 
 
 def test_an_auto_rower_is_counted_but_said() -> None:
