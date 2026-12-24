@@ -11,12 +11,15 @@ Some devices offer more than one Fitness Machine service with Rower Data (the Sm
 that only ever sends zeros and one with the real data): all are subscribed, and the first that sends
 a non-zero value is used from then on. After PiRowFlo 1b8779c (GPL-3.0, Dec 2026).
 
-Nothing is written to the rower's control point: the ComModule only sends.
+A rower that sends no Rower Data in the first seconds is told to start, once, on its control point: some
+are said to wait for that (qdomyos-zwift tells every rower). One that sends by itself, as the ComModule
+does, is never written to.
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import re
 from collections.abc import Callable
@@ -28,14 +31,18 @@ from bleak.backends.scanner import AdvertisementData
 
 from ..metrics import Capabilities, Sample
 from ..protocols import ftms, heartrate
+from ..waiting import within
 from . import Emit
-from .ble_link import BleLink
+from .ble_link import BleLink, describe
 from .scan import ScanHub
 
 log = logging.getLogger(__name__)
 
 SERVICE_UUID = "00001826-0000-1000-8000-00805f9b34fb"
 ROWER_DATA_UUID = "00002ad1-0000-1000-8000-00805f9b34fb"
+CONTROL_POINT_UUID = "00002ad9-0000-1000-8000-00805f9b34fb"
+SILENT_S = 5.0  # without Rower Data for this long after subscribing: tell the rower to start
+REQUEST_CONTROL, START_OR_RESUME = b"\x00", b"\x07"
 
 
 # FTMS rowers that may leave the FTMS service out of their advertisement, by the start of their
@@ -63,6 +70,33 @@ def is_ftms_rower(device: BLEDevice, adv: AdvertisementData) -> bool:
     return name.startswith(FTMS_ROWER_NAMES) or DYACO_ROWER.fullmatch(name.strip()) is not None
 
 
+async def start_if_silent(client: BleakClient, heard: asyncio.Event) -> None:
+    """Tell a rower that sends nothing to start (FTMS 4.16.2: ask for control, then start or resume)."""
+    with contextlib.suppress(TimeoutError):
+        await within(heard.wait(), SILENT_S)
+        return
+    point = next(
+        (
+            c
+            for s in client.services
+            if s.uuid.lower() == SERVICE_UUID
+            for c in s.characteristics
+            if c.uuid.lower() == CONTROL_POINT_UUID
+        ),
+        None,
+    )
+    if point is None or not client.is_connected:
+        return
+    log.info("No Rower Data yet: telling the rower to start")
+    try:
+        # it must be listened to, or the rower refuses what is written to it
+        await client.start_notify(point, lambda _c, d: log.info("The rower answers %s", bytes(d).hex(" ")))
+        for message in (REQUEST_CONTROL, START_OR_RESUME):
+            await client.write_gatt_char(point, message, response=True)
+    except Exception as exc:  # it may still send by itself, once you row
+        log.info("The rower doesn't take a start command (%s)", describe(exc))
+
+
 class FtmsSource:
     def __init__(
         self,
@@ -79,6 +113,7 @@ class FtmsSource:
         self.heart_rate_errors = 0
         self.rower_chars = 0  # Rower Data characteristics on the connected rower
         self._active: int | None = None  # the handle of the one passed on; None: not chosen yet
+        self._starting: asyncio.Task[None] | None = None  # (a task nobody holds can disappear)
 
     @property
     def capabilities(self) -> Capabilities:
@@ -123,14 +158,19 @@ class FtmsSource:
                     "The rower has %d Rower Data characteristics: using the first that sends data", len(chars)
                 )
             targets: list[Any] = list(chars) or [ROWER_DATA_UUID]  # (none listed: by uuid, as before)
+            heard = asyncio.Event()
+
+            def on_data(char: Any, data: bytearray) -> None:
+                heard.set()
+                self.on_rower_data(emit, bytes(data), getattr(char, "handle", None))
+
             for c in targets:
-                await client.start_notify(
-                    c, lambda ch, d: self.on_rower_data(emit, bytes(d), getattr(ch, "handle", None))
-                )
+                await client.start_notify(c, on_data)
             if client.services.get_characteristic(heartrate.MEASUREMENT_UUID) is not None:
                 await client.start_notify(
                     heartrate.MEASUREMENT_UUID, lambda _c, d: self.on_heart_rate(emit, bytes(d))
                 )
                 log.info("The rower relays heart rate too")
+            self._starting = asyncio.get_running_loop().create_task(start_if_silent(client, heard))
 
         await self.link.run(subscribe)

@@ -12,7 +12,7 @@ Oarlink reads one rower at a time. Choose it under **Settings, Rower**: first th
 | [SmartRow pulley](#smartrow) | Bluetooth | yes |
 | [Concept2 PM5](#concept2) | Bluetooth | yes |
 | [Concept2 PM3, PM4 or PM5](#concept2) | USB cable | yes |
-| [Other brands](#other-brands): Domyos, Echelon, First Degree Fitness, FitShow, iConsole, Kettler, Merach, NordicTrack, Pafers, ProForm, SportPlus, Sportstech | most over Bluetooth | no |
+| [Other brands](#other-brands): Domyos, Echelon, First Degree Fitness, FitShow, iConsole, Kettler, Merach, NordicTrack, Pafers, ProForm, Skandika Venn, SportPlus, Sportstech | most over Bluetooth | no |
 | [Any other Bluetooth rower](#any-other-bluetooth-rower) (FTMS) | Bluetooth | no |
 | [A rower without electronics](#a-rower-without-electronics) | a sensor at the flywheel, on the Pi's GPIO | yes |
 
@@ -62,11 +62,12 @@ These speak a protocol of their maker's. In Settings, choose **Another brand** a
 | NordicTrack with an iFit tablet | its tablet, over your network | iFit's log | in Settings: the tablet's IP address with ADB debugging on (`sudo apt install adb`), or the QZ Companion app on the tablet |
 | Pafers | Bluetooth | `PAFERS_` (shared with treadmills) | in Settings |
 | ProForm and NordicTrack on iFit Bluetooth | Bluetooth | `I_RW` | automatically (the usual model); the Sport RL, 750R and Sport RL PFRW48120 in Settings |
+| Skandika Venn (SF-265x) | Bluetooth | `Rower(...)` | automatically |
 | SportPlus | Bluetooth | `CARE...`, `VMAX...` | automatically |
 | SportPlus with a Cardiofit console, as the SP-MR-009 | Bluetooth | `Cardiofit` (shared with bikes and treadmills) | in Settings |
 | Sportstech | Bluetooth | `EW-ST-` | automatically |
 
-Oarlink reads them as [qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) does, ported from it. The Cardiofit console follows [Rudero](https://github.com/sr258/rudero)'s description, and First Degree Fitness those of [splits](https://github.com/dgloeckner/splits) and [fdf-console-monitor](https://github.com/stefanjenkner/fdf-console-monitor).
+Oarlink reads them as [qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) does, ported from it. The Cardiofit console follows [Rudero](https://github.com/sr258/rudero)'s description, the Skandika Venn that of [skandika-venn-app](https://github.com/pickle-dev-fr/skandika-venn-app), and First Degree Fitness those of [splits](https://github.com/dgloeckner/splits) and [fdf-console-monitor](https://github.com/stefanjenkner/fdf-console-monitor).
 
 These rowers send fewer numbers than a SmartRow or a Concept2. Where one leaves out distance, strokes or calories, Oarlink counts them from speed, stroke rate and power, and works out power from pace (or pace from power) the way Concept2 does. Oarlink sets no resistance, with one exception: a SportPlus with a Cardiofit console and a motor for its resistance is told a level with every message, so it starts at level 9 and then keeps to the level you choose on the console. Newer Echelon rowers ask for the answer to a challenge before they send anything; Oarlink answers it as qdomyos-zwift does (found by Christian Emerson).
 
@@ -128,6 +129,7 @@ sudo systemctl restart oarlink
 | The other brands | checked against qdomyos-zwift's tests and captures | a report with the make and model |
 | First Degree Fitness on USB | built on [splits](https://github.com/dgloeckner/splits)' description, checked against a recorded row of a NEON plus | a report with the model, whether it connects again after the monitor was off, and the log: run Oarlink with `-v` for every message |
 | SportPlus with a Cardiofit console | built on [Rudero](https://github.com/sr258/rudero)'s description, checked against its recordings | a report, and whether the level stays as you set it on the console |
+| Skandika Venn | built on [skandika-venn-app](https://github.com/pickle-dev-fr/skandika-venn-app)'s description, checked against its recorded messages | a report, and whether distance and strokes match the console's |
 | Any other Bluetooth FTMS rower, also those known by name | built on the FTMS standard, which the ComModule follows; most names come from qdomyos-zwift | a report with the make and model, and whether Oarlink found it by itself |
 | Xebex | known by name, after [xesync](https://github.com/INTARYNX/xesync) | whether the distance matches the monitor's beyond 255 m |
 | A rower with a flywheel sensor | tested with Open Rowing Monitor's recordings of 13 rowers | a report, and a recording of the pulses (`[flywheel] capture`) |

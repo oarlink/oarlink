@@ -5,8 +5,8 @@ Each module describes one maker's protocol: how its rower is recognised (name, s
 characteristics to write and to listen to, what to send at the start and to keep it talking, and
 how its messages become Oarlink's Samples. sources/brand_ble.py connects to them all the same
 way. The ports follow qdomyos-zwift's src/devices/<maker>rower (cagnulein/qdomyos-zwift, commit
-1c7c3bf, 20 Dec 2026), except cardiofit.py, which follows Rudero's description. None has been tried by
-Oarlink on a real rower yet.
+1c7c3bf, 20 Dec 2026), except cardiofit.py and skandika.py, which follow the descriptions of Rudero and
+skandika-venn-app. None has been tried by Oarlink on a real rower yet.
 
 What these rowers do not send, Oarlink works out as qdomyos-zwift does: distance from speed over
 time, and power from pace with Concept2's relation (watts = 2.8 / (pace per 500 m / 500)^3).
@@ -14,6 +14,7 @@ time, and power from pace with Concept2's relation (watts = 2.8 / (pace per 500 
 
 from __future__ import annotations
 
+from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -92,6 +93,30 @@ class Energy:
             self.kcal += (4 * max(power_w, 0.0) * dt + 350 * dt) / 4200
         self.last = time
         return self.kcal
+
+
+@dataclass
+class SteppedPace:
+    """Pace from a distance that comes in steps of 10 m or so: over the last 20 seconds. There is none in
+    the first seconds, as a step right after the start would look like a sprint."""
+
+    over_s: float = 20.0
+    after_s: float = 5.0
+    distance: float | None = None
+    steps: deque[tuple[float, float]] = field(default_factory=deque)  # when it went up, and to what
+
+    def add(self, distance: float, moving: bool, time: float) -> float:
+        before, self.distance = self.distance, distance
+        if not moving or before is None or distance < before:  # standing still, or set to 0
+            self.steps.clear()
+        elif distance > before:
+            self.steps.append((time, distance))
+        while len(self.steps) > 2 and self.steps[1][0] <= time - self.over_s:
+            self.steps.popleft()
+        if not self.steps or self.steps[-1][0] - self.steps[0][0] < self.after_s:
+            return 0.0
+        (since, start), (until, end) = self.steps[0], self.steps[-1]
+        return 500 * (until - since) / (end - start)
 
 
 @dataclass(frozen=True)
@@ -178,6 +203,7 @@ def registry() -> list[Protocol]:
         iconsole,
         pafers,
         proform,
+        skandika,
         sportsplus,
         sportstech,
     )
@@ -189,6 +215,7 @@ def registry() -> list[Protocol]:
         sportsplus.PROTOCOL,
         fitplus.PROTOCOL,
         proform.PROTOCOL,
+        skandika.PROTOCOL,
         fitshow.PROTOCOL,
         pafers.PROTOCOL,
         iconsole.PROTOCOL,

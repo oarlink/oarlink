@@ -24,12 +24,15 @@ from ..protocols import ftms
 from ..rowers import Decoder, Found, Protocol, registry
 from . import Emit
 from .ble_link import BleLink, describe
+from .ftms_ble import SERVICE_UUID, start_if_silent
 from .scan import ScanHub
 
 log = logging.getLogger(__name__)
 
 ROWER_DATA = "00002ad1-0000-1000-8000-00805f9b34fb"
 TICK_S = 0.1
+# "Rower(1234)" could be anyone's name: one that says it speaks FTMS is read that way
+FTMS_FIRST = frozenset({"skandika"})
 
 
 def protocol_for(
@@ -37,7 +40,10 @@ def protocol_for(
 ) -> Protocol | None:
     """The protocol of this device: among `protocols`, or among those safe to find automatically."""
     name = adv.local_name or device.name or ""
-    for protocol in protocols if protocols is not None else [p for p in registry() if p.auto]:
+    if protocols is None:
+        says_ftms = SERVICE_UUID in (u.lower() for u in adv.service_uuids)
+        protocols = [p for p in registry() if p.auto and not (says_ftms and p.id in FTMS_FIRST)]
+    for protocol in protocols:
         if protocol.matches(name, list(adv.service_uuids)):
             return protocol
     return None
@@ -67,6 +73,7 @@ class BrandRowerSource:
         self.write_char: str | None = None
         self.write_response = True
         self.ftms: ftms.FtmsDecoder | None = None
+        self._starting: asyncio.Task[None] | None = None  # (a task nobody holds can disappear)
 
     def _matches(self, device: BLEDevice, adv: AdvertisementData) -> bool:
         protocol = protocol_for(device, adv, self.protocols)
@@ -106,13 +113,16 @@ class BrandRowerSource:
             log.info("%s offers FTMS instead of its own service: read as an FTMS rower", protocol.label)
             self.ftms = ftms.FtmsDecoder()
             decoder_ftms = self.ftms
+            heard = asyncio.Event()
 
             def on_rower_data(_c: Any, data: bytearray) -> None:
+                heard.set()
                 sample = decoder_ftms.feed(bytes(data), loop.time())
                 if sample is not None:
                     emit(sample)
 
             await client.start_notify(ROWER_DATA, on_rower_data)
+            self._starting = loop.create_task(start_if_silent(client, heard))
             return
         decoder = protocol.decoder()
         self.decoder = decoder

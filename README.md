@@ -39,7 +39,7 @@ Most rowing machines talk to one app at a time, and each app wants its own conne
 
 | | |
 |---|---|
-| **Rowers** | WaterRower S4 monitor (USB), A1 monitor (its sensor cable) and ComModule · SmartRow pulley · Concept2 PM5 (Bluetooth) and PM3, PM4 or PM5 (USB) · Domyos, Echelon, First Degree Fitness, FitShow, iConsole, Kettler, Merach, NordicTrack, Pafers, ProForm, SportPlus, Sportstech · any other Bluetooth rower (FTMS) · a rower without electronics, with a sensor at its flywheel. [Details](https://github.com/oarlink/oarlink/blob/main/docs/rowers.md) |
+| **Rowers** | WaterRower S4 monitor (USB), A1 monitor (its sensor cable) and ComModule · SmartRow pulley · Concept2 PM5 (Bluetooth) and PM3, PM4 or PM5 (USB) · Domyos, Echelon, First Degree Fitness, FitShow, iConsole, Kettler, Merach, NordicTrack, Pafers, ProForm, Skandika Venn, SportPlus, Sportstech · any other Bluetooth rower (FTMS) · a rower without electronics, with a sensor at its flywheel. [Details](https://github.com/oarlink/oarlink/blob/main/docs/rowers.md) |
 | **Apps and watches** | ErgData, ErgZone and other apps for a Concept2 · Zwift, Kinomap, EXR and other apps for a Bluetooth rower · Garmin over ANT+ · bike apps and watches (FTMS bike, Cycling Power, Speed and Cadence) · the SmartRow and Quiske apps beside Oarlink · Home Assistant over MQTT. [Details](https://github.com/oarlink/oarlink/blob/main/docs/apps.md) |
 | **Sensors** (optional) | heart rate from an ANT+ or Bluetooth strap, with HRV · room temperature · a seat sensor (lidar or Quiske pod). [Details](https://github.com/oarlink/oarlink/blob/main/docs/sensors.md) |
 | **Services** (optional) | intervals.icu · Strava · Claude's report on each session · Peloton's row classes. [Details](https://github.com/oarlink/oarlink/blob/main/docs/sessions.md) |
@@ -114,6 +114,7 @@ Written new from what these projects found out:
 - [PyRow](https://github.com/wemakewaves/PyRow) and [Py3Row](https://github.com/droogmic/Py3Row): a Concept2 PM over USB
 - [splits](https://github.com/dgloeckner/splits), [fdf-console-monitor](https://github.com/stefanjenkner/fdf-console-monitor) and [fdf-console-recorder](https://github.com/stefanjenkner/fdf-console-recorder): First Degree Fitness monitors
 - [Rudero](https://github.com/sr258/rudero): SportPlus rowers with a Cardiofit console
+- [skandika-venn-app](https://github.com/pickle-dev-fr/skandika-venn-app): what a Skandika Venn sends
 - [rad-rower](https://github.com/fmairesse/rad-rower): how a ProForm Sport RL counts and pauses
 - [waterrower-a1-logger](https://github.com/andresol/waterrower-a1-logger): the figures for a WaterRower A1
 - [xesync](https://github.com/INTARYNX/xesync): how to recognise a Xebex

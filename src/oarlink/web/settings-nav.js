@@ -182,7 +182,7 @@
     // on the alphabet, after the one that looks for them
     brand: ["ble_rower", "domyos", "echelon", "fdf", "fitshow", "iconsole", "kettler", "fitplus",
       "nordictrack", "pafers", "proform", "proform_750r", "proform_sport_rl", "proform_pfrw48120",
-      "sportsplus", "cardiofit", "sportstech"],
+      "skandika", "sportsplus", "cardiofit", "sportstech"],
     ftms: ["ftms"],
     flywheel: ["flywheel"],
   };

@@ -25,10 +25,8 @@ right after the start would look like a sprint.
 
 from __future__ import annotations
 
-from collections import deque
-
 from ..metrics import Counter, Live, Sample
-from . import BASIC, Decoder, Elapsed, Message, Protocol, power_from_pace, uuid16
+from . import BASIC, Decoder, Elapsed, Message, Protocol, SteppedPace, power_from_pace, uuid16
 
 WHAT_ARE_YOU = bytes([0x40, 0x00, 0x9A, 0x46, 0x20])  # with a weight of 70 kg, which nothing here uses
 STATUS, INFO = 0x20, 0x40
@@ -39,8 +37,6 @@ FIRST_LEVEL = 9
 RATE = 0x10  # flag: a stroke rate, not the strokes so far
 STATE_CHANGED, LEVEL_CHANGED = 0x80, 0x40
 STEP_M, STEP_MILE_M = 10.0, 16.09344
-PACE_OVER_S = 20.0
-PACE_AFTER_S = 5.0
 
 
 def bcd(data: bytes) -> int | None:
@@ -60,8 +56,7 @@ class CardiofitDecoder(Decoder):
         self.rate = 0.0
         self.strokes: int | None = None
         self.elapsed = Elapsed()
-        self.distance: float | None = None
-        self.steps: deque[tuple[float, float]] = deque()  # when the distance went up, and to what
+        self.pace = SteppedPace()
 
     @property
     def rower(self) -> bool:
@@ -121,7 +116,7 @@ class CardiofitDecoder(Decoder):
         elif number is not None:
             self.strokes = number
         distance = (bcd(frame[4:6]) or 0) * self.step_m
-        pace = self._pace(distance, time)
+        pace = self.pace.add(distance, self.rate > 0, time)
         counters = {
             Counter.DISTANCE_M: distance,
             Counter.ELAPSED_S: self.elapsed.add(self.rate > 0, time),
@@ -136,19 +131,6 @@ class CardiofitDecoder(Decoder):
         }
         hr = frame[8]
         return Sample(time, counters=counters, live=live, heart_rate_bpm=hr if 25 <= hr <= 250 else None)
-
-    def _pace(self, distance: float, time: float) -> float:
-        before, self.distance = self.distance, distance
-        if self.rate <= 0 or before is None or distance < before:  # standing still, or set to 0
-            self.steps.clear()
-        elif distance > before:
-            self.steps.append((time, distance))
-        while len(self.steps) > 2 and self.steps[1][0] <= time - PACE_OVER_S:
-            self.steps.popleft()
-        if not self.steps or self.steps[-1][0] - self.steps[0][0] < PACE_AFTER_S:
-            return 0.0
-        (since, start), (until, end) = self.steps[0], self.steps[-1]
-        return 500 * (until - since) / (end - start)
 
 
 PROTOCOL = Protocol(

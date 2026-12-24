@@ -65,7 +65,7 @@ function fill(s) {
 }
 
 const BRAND_NOTES = {  // what else a brand needs before it works
-  ble_rower: "Oarlink finds a Domyos, Echelon, Merach, ProForm, SportPlus or Sportstech by itself. Is yours another one? Choose it above.",
+  ble_rower: "Oarlink finds a Domyos, Echelon, Merach, ProForm, Skandika Venn, SportPlus or Sportstech by itself. Is yours another one? Choose it above.",
   fdf: "For a monitor with a USB cable. Does yours have Bluetooth? Then choose Any other Bluetooth rower.",
   kettler: "Pair it with the Pi first (bluetoothctl: pair, trust), which also shows its address.",
   nordictrack: "Needs the QZ Companion app on its tablet, or the tablet's IP address, under Oarlink and the Pi, Advanced in Settings.",

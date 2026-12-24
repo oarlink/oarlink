@@ -74,8 +74,8 @@ What to look for in new commits:
   `src/oarlink/protocols/s4.py`; not used yet (GPL-3.0-or-later);
 - what skillrow finds out about the SkillRow's own service, against `src/oarlink/sources/ftms_ble.py`; facts
   only, as it has no licence;
-- the Skandika Venn's protocol in skandika-venn-app (`Protocole.kt`); facts only, as it has no licence. Not used
-  yet.
+- the Skandika Venn's protocol in skandika-venn-app (`Protocole.kt`), against `src/oarlink/rowers/skandika.py`;
+  facts only, as it has no licence.
 
 New projects, which following the list above never finds: every Monday `.github/workflows/new-projects.yml`
 searches GitHub (`.github/scripts/new_projects.py`): words in names, descriptions and READMEs (`SEARCHES`), and
