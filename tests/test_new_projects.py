@@ -90,8 +90,52 @@ def test_search_asks_again_and_then_gives_up(np, monkeypatch):
         np.search("rower ftms", SINCE)
 
 
-def test_main_writes_the_file(np, monkeypatch, tmp_path):
-    monkeypatch.setattr(np, "search", lambda query, since: [repo("a/b")])
-    monkeypatch.setattr(sys, "argv", ["new_projects.py", str(tmp_path / "list.md")])
+def test_code_search_names_each_repository_once_and_no_forks(np, monkeypatch):
+    def hit(name, fork=False):
+        return {"repository": {"full_name": name, "fork": fork}}
+
+    pages = [[hit("a/b")] * 99 + [hit("c/fork", fork=True)], [hit("a/b"), hit("d/e")]]
+    waits, asked = [], []
+    monkeypatch.setattr(np, "ask", lambda path: asked.append(path) or {"items": pages[len(asked) - 1]})
+    monkeypatch.setattr(np.time, "sleep", waits.append)
+    assert np.search_code('rower "2ad1"') == {"a/b", "d/e"}
+    assert len(asked) == 2 and "page=2" in asked[1]
+    assert waits == [np.CODE_WAIT_S] * 2
+
+
+def test_code_finds_only_new_projects_pushed_to_lately(np, monkeypatch):
+    def answer(pushed, **more):
+        node = {"pushedAt": pushed, "description": "Row", "stargazerCount": 4}
+        return {**node, "licenseInfo": {"spdxId": "MIT"}, "primaryLanguage": None, **more}
+
+    bodies = []
+
+    def ask(path, body):
+        bodies.append((path, body["query"]))
+        # in the order of the names: late/one, old/two, gone/three is sorted first
+        return {
+            "data": {"r0": None, "r1": answer("2026-12-20T08:00:00Z"), "r2": answer("2024-01-01T00:00:00Z")}
+        }
+
+    monkeypatch.setattr(np, "ask", ask)
+    monkeypatch.setattr(np, "CODE_SEARCHES", ("x",))
+    monkeypatch.setattr(np, "search_code", lambda query: {"late/one", "old/two", "gone/three", "Known/One"})
+    found = np.in_code({"known/one"}, SINCE)
+    assert [r["full_name"] for r in found["code: x"]] == ["late/one"]
+    assert len(bodies) == 1 and bodies[0][0] == "graphql" and "Known" not in bodies[0][1]
+    assert "| https://github.com/late/one | MIT | - | 4 | code: x | Row |" in np.report(
+        np.new(found, set()), SINCE, TODAY
+    )
+    assert len(np.in_code({"known/one"}, None)["code: x"]) == 2
+
+
+@pytest.mark.parametrize("option", [[], ["--all"]])
+def test_main_writes_the_file(np, monkeypatch, tmp_path, option):
+    asked = []
+    monkeypatch.setattr(np, "search", lambda query, since: asked.append(since) or [repo("a/b")])
+    monkeypatch.setattr(np, "in_code", lambda names, since: {"code: x": [repo("c/d")]})
+    monkeypatch.setattr(sys, "argv", ["new_projects.py", *option, str(tmp_path / "list.md")])
     np.main()
-    assert "https://github.com/a/b" in (tmp_path / "list.md").read_text(encoding="utf-8")
+    text = (tmp_path / "list.md").read_text(encoding="utf-8")
+    assert "https://github.com/a/b" in text and "https://github.com/c/d" in text
+    assert (asked[0] is None) == bool(option) == ("pushed to since" not in text)

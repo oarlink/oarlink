@@ -25,6 +25,9 @@ automatically. After a review, move the commit here forward.
 | Py3Row | [droogmic/Py3Row](https://github.com/droogmic/Py3Row) `master` | `3d614c90c1016cabce84d3f0dd33a35a0f39bfc9` | 2026-12-23 |
 | SmartRow-Monitor (RemoErg) | [lsantome/SmartRow-Monitor](https://github.com/lsantome/SmartRow-Monitor) `main` | `d47cbb02cd8527b92b116ca37fa0050d4de08558` | 2026-12-24 |
 | pm5-force-logger | [jonstraveladventures/pm5-force-logger](https://github.com/jonstraveladventures/pm5-force-logger) `main` | `faa6062b1369291fc7662af62c931327a494194c` | 2026-12-24 |
+| Rowbox (force curve from the S4) | [intecsys/rowbox](https://github.com/intecsys/rowbox) `main` | `287f2d1f46aa7acb361aede1a41994a64474eab7` | 2026-12-24 |
+| skillrow (Technogym SkillRow) | [tigerstrake/skillrow](https://github.com/tigerstrake/skillrow) `main` | `ab9c58e5541dc282053d6e09e6dce37e2c3b0d26` | 2026-12-24 |
+| skandika-venn-app (Skandika Venn) | [pickle-dev-fr/skandika-venn-app](https://github.com/pickle-dev-fr/skandika-venn-app) `main` | `eebb072f2deffa4f3c6312e3240acb89c2d67cf6` | 2026-12-24 |
 
 What to look for in new commits:
 
@@ -66,11 +69,20 @@ What to look for in new commits:
 - the SmartRow Power Handle's protocol in SmartRow-Monitor (`docs/PROTOCOLO.md`, the captures in
   `tests/fixtures/`), against `src/oarlink/sources/ftms_ble.py` and `auto.py`; no code taken (MIT);
 - what pm5-force-logger learns about the PM5's Bluetooth data ("Notes on the PM5's Bluetooth data" in its
-  `README.md`), against `src/oarlink/protocols/pm5_reader.py`; no code taken (MIT).
+  `README.md`), against `src/oarlink/protocols/pm5_reader.py`; no code taken (MIT);
+- how Rowbox makes a force curve from the S4's pulses (`rowstroke.py`, `docs/s4-notes.md`), against
+  `src/oarlink/protocols/s4.py`; not used yet (GPL-3.0-or-later);
+- what skillrow finds out about the SkillRow's own service, against `src/oarlink/sources/ftms_ble.py`; facts
+  only, as it has no licence;
+- the Skandika Venn's protocol in skandika-venn-app (`Protocole.kt`); facts only, as it has no licence. Not used
+  yet.
 
 New projects, which following the list above never finds: every Monday `.github/workflows/new-projects.yml`
-searches GitHub's repositories (`SEARCHES` in `.github/scripts/new_projects.py`) and puts the ones that neither
-this file nor `docs/upstream-updates.md` names on the branch `new-projects`, in `new-projects.md`. The weekly
+searches GitHub (`.github/scripts/new_projects.py`): words in names, descriptions and READMEs (`SEARCHES`), and
+in the code what a protocol can't do without, such as a service's number (`CODE_SEARCHES`). The repositories
+pushed to in the last 15 days that neither this file nor `docs/upstream-updates.md` names go to the branch
+`new-projects`, in `new-projects.md`. With `--all` the script leaves out the 15 days. A useful project that
+came up some other way shows a missing search: add it. Other sites than GitHub are not searched. The weekly
 check judges them and names every one in its report, also those of no use: named is known, so it doesn't come
 back. Look closer at a project that may know something about a rower, monitor, sensor, app or watch that
 Oarlink doesn't, and propose a row above for it; its licence decides whether code can be taken. Descriptions
