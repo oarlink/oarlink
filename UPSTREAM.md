@@ -7,16 +7,18 @@ automatically. After a review, move the commit here forward.
 
 | Project | Repository and branch | Reviewed up to | Date |
 |---|---|---|---|
-| PiRowFlo | [inonoob/pirowflo](https://github.com/inonoob/pirowflo) `master` | `e70e9c21d5beda9c1e824db24e896b51fcb079d9` | 2026-12-23 |
+| PiRowFlo | [inonoob/pirowflo](https://github.com/inonoob/pirowflo) `master` | `fee5d012a71c5b5efdbfd9bdd61b3ef1da8852e1` | 2026-12-24 |
 | SmartRowBridge | [madooroy/SmartRowBridge](https://github.com/madooroy/SmartRowBridge) `main` | `4cd6b208741c43c6fb21d6850d3490a4767cb460` | 2026-12-23 |
 | Open Rowing Monitor | [JaapvanEkris/openrowingmonitor](https://github.com/JaapvanEkris/openrowingmonitor) `main` | `502d077acaf86812051f1686f0f75dfb7685a036` | 2026-05-08 |
 | Open Rowing Monitor, development | [JaapvanEkris/openrowingmonitor](https://github.com/JaapvanEkris/openrowingmonitor) `0.9.8-In-Development` | `c670e08ca42243d3eefd36271b9d38fcc5a9bbcd` | 2026-12-12 |
-| qdomyos-zwift | [cagnulein/qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) `master` | `814a87b579e9371b71fb7790376e7bba74a18a67` | 2026-12-23 |
+| qdomyos-zwift | [cagnulein/qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) `master` | `794e0653703022d1a2af37cbec436f21fb01580c` | 2026-12-24 |
 | Rowing Data Standard | [Rowing-Industry-Trade-Association/rowing-data-standard](https://github.com/Rowing-Industry-Trade-Association/rowing-data-standard) `main` | `ec38f74e19dae9e6b2d6ca6cf5d7df9dd738eb2c` (1.0) | 2026-12-23 |
 | WaterRower A1 logger | [andresol/waterrower-a1-logger](https://github.com/andresol/waterrower-a1-logger) `master` | `2c631597dbca850b4d1af2274aeedcfd307624bd` | 2026-12-23 |
 | FortiusANT | [WouterJD/FortiusANT](https://github.com/WouterJD/FortiusANT) `master` | `0eee91049ac7e0487ccdc77d5a351876347eb857` | 2026-12-23 |
 | PyRow | [wemakewaves/PyRow](https://github.com/wemakewaves/PyRow) `master` | `69dd5ada5d748564f82dc3bb28e1e4e815df2952` | 2026-12-23 |
 | Py3Row | [droogmic/Py3Row](https://github.com/droogmic/Py3Row) `master` | `3d614c90c1016cabce84d3f0dd33a35a0f39bfc9` | 2026-12-23 |
+| SmartRow-Monitor (RemoErg) | [lsantome/SmartRow-Monitor](https://github.com/lsantome/SmartRow-Monitor) `main` | `d47cbb02cd8527b92b116ca37fa0050d4de08558` | 2026-12-24 |
+| pm5-force-logger | [jonstraveladventures/pm5-force-logger](https://github.com/jonstraveladventures/pm5-force-logger) `main` | `faa6062b1369291fc7662af62c931327a494194c` | 2026-12-24 |
 
 What to look for in new commits:
 
@@ -44,7 +46,18 @@ What to look for in new commits:
   `README.md`), against `src/oarlink/sources/waterrower_a1.py`;
 - FortiusANT's ANT+ messages (`pythoncode/antDongle.py`, `antFE.py`), against
   `src/oarlink/protocols/antplus.py`;
-- the USB commands of the Concept2 monitors in PyRow and Py3Row, against `src/oarlink/sources/pm_usb.py`.
+- the USB commands of the Concept2 monitors in PyRow and Py3Row, against `src/oarlink/sources/pm_usb.py`;
+- the SmartRow Power Handle's protocol in SmartRow-Monitor (`docs/PROTOCOLO.md`, the captures in
+  `tests/fixtures/`), against `src/oarlink/sources/ftms_ble.py` and `auto.py`; no code taken (MIT);
+- what pm5-force-logger learns about the PM5's Bluetooth data ("Notes on the PM5's Bluetooth data" in its
+  `README.md`), against `src/oarlink/protocols/pm5_reader.py`; no code taken (MIT).
+
+New projects, which following the list above never finds: before each release, search GitHub's repositories,
+sorted by last update, for `smartrow`, `waterrower`, `rowing ftms`, `rowing machine bluetooth`,
+`rowing concept2 pm5`, `rowing force curve`, `domyos rower`, `echelon rower`, `openrowingmonitor` and the topics
+`waterrower`, `smartrow`, `indoor-rowing` and `rowing`. A project gets a row above when it knows something about
+a rower, monitor, sensor or watch that Oarlink doesn't; its licence decides whether code can be taken. What was
+found, and what not to look at again, is in `docs/upstream-updates.md`.
 
 Libraries Oarlink pins, and what a new release would let it drop:
 

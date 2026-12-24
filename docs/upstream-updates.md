@@ -2,6 +2,43 @@
 
 Weekly list of new upstream commits and what they mean for Oarlink. Nothing here is taken over automatically; the maintainer moves the commits in UPSTREAM.md after review.
 
+## 2026-12-24
+
+Before release 0.2.0: the projects of UPSTREAM.md again, and for the first time a search for new ones.
+
+Summary: new commits in PiRowFlo (3 and 3 merges) and qdomyos-zwift (26); none in the other projects. Nothing in them has to be in 0.2.0. The search found two projects to follow; one of them shows how the SmartRow Power Handle works.
+
+### PiRowFlo (inonoob/pirowflo, master)
+
+Range checked: `e70e9c2..fee5d01`.
+
+- `41a7216`, `f7364a5`, `bb9db7e` New web page, comparing trainings, FIT developer fields, workouts. Not needed: Oarlink has its own.
+- In `bb9db7e`, `src/adapters/ant/antfe.py`: the last distance goes out three times before the state FINISHED, because a Garmin watch stops counting metres once it hears FINISHED. Oarlink file: `src/oarlink/protocols/antplus.py` (`FeState`). Proposal: investigate, after the release. [Fact] Oarlink sends FINISHED after a pause of two minutes, so long after the last metre, or at once on a reset. [Inference] Only ending a session within half a second of the last metre could cost a metre or two on the watch.
+- In `f7364a5`, a SmartRow and an S4 count nothing until the user taps Ready, and a workout programmed on the S4 is left alone. Not needed: [Fact] Oarlink starts at the first stroke and doesn't reset an S4 when it connects.
+
+### qdomyos-zwift (cagnulein/qdomyos-zwift, master)
+
+Range checked: `814a87b..794e065`. [Fact] Continuing a workout after a crash, settings texts, the Tacx NEO 2T's name; in the rower drivers only the counters for continued workouts. Not needed. The DKN H2O AR TC174 is still off by default.
+
+### No new commits
+
+SmartRowBridge, Open Rowing Monitor (both branches), Rowing Data Standard, WaterRower A1 logger, FortiusANT, PyRow, Py3Row.
+
+### New projects
+
+To follow (rows added in UPSTREAM.md):
+
+- [lsantome/SmartRow-Monitor](https://github.com/lsantome/SmartRow-Monitor) (MIT): the **SmartRow Power Handle**, with its protocol and a capture of 137 s. [Fact, from that project] It is called `SmartRowFTMS 01`, offers FTMS (Rower Data, about ten a second, no elapsed time) and the pulley's service 0x1234 beside it. That service answers `SR-HANDLE V8.05` and sends no records after the handshake Oarlink knows. No force curve over FTMS; the field "MET" isn't one. [Fact] Oarlink's FTMS decoder reads the whole capture: 32 strokes, 313 m, the power of each stroke. [Not verified] Whether the handle advertises 0x1234 as well: then **Find it myself** (`is_smartrow` in `auto.py`) takes it for a pulley, and no data comes. Proposal: take over, by its name.
+- [jonstraveladventures/pm5-force-logger](https://github.com/jonstraveladventures/pm5-force-logger) (MIT): what a real PM5 sends. [Fact, from that project] A newer force curve on 0x0043, one point per reading and against distance; the documented one on 0x003D is sampled in time, with readings repeated and zeros at the start; the first-generation PM5 sends neither. Oarlink file: `src/oarlink/protocols/pm5_reader.py`, which reads 0x003D only. Proposal: investigate after the release, with someone who has a PM5.
+
+Useful for one thing, not followed: [john-occasionally-blogs/VirtualPM5](https://github.com/john-occasionally-blogs/VirtualPM5) (Apache-2.0), a PM5 emulator made from captures, to compare Oarlink's PM5 with; [WouterStemgee/rowbridge](https://github.com/WouterStemgee/rowbridge) (GPL-3.0), a Domyos 500B, whose console gives very low watts; [lanrat/rowlink](https://github.com/lanrat/rowlink) (GPL-3.0), a Yosuda, whose pace and power jump by a factor of two; [speedycars/skandika-ble2ftms-gateway](https://github.com/speedycars/skandika-ble2ftms-gateway) (MIT), a Skandika Nemo III with the TC174 module.
+
+Seen, not followed (judged by the description or README only): andreaseger/rowing-bridge, urruck/linux-smartrow-waterrower, phbaer/waterrower-local-ble, tbressler/waterrower-core (named for the S4 and S5, only tested on an S4), kjaebker/BuoyCast, rockcat/rower-ftms, dustin-gamble/wake, orange1fruit/ftms2ant, hubwerk/smartfitness-bridge, tijmenvangulik/ErgometerJS, rupertgermann/rowing-tracker.
+
+### Libraries
+
+[Fact] Bumble and openant: no release newer than the pinned one. Newer versions of other packages: anthropic 2.25.0, httpcore2 and httpx2 2.18.2, pyee 16.1.2, libusb-package 1.0.30.1. [Fact] api.osv.dev knows no vulnerability in any of the 45 pinned versions, so 0.2.0 keeps the versions tested on the Pi.
+
 ## 2026-12-23
 
 Summary: new commits in PiRowFlo (4), SmartRowBridge (6), the Rowing Data Standard (5) and qdomyos-zwift (about 40 in the paths of interest); none in Open Rowing Monitor (both branches), the WaterRower A1 logger, FortiusANT, PyRow and Py3Row. Relevant for Oarlink: 1 in PiRowFlo, 5 in SmartRowBridge (one feature), 4 in the Rowing Data Standard, 1 in qdomyos-zwift. No library has a PyPI release newer than the pinned one. Two sources could not be read (see below).
