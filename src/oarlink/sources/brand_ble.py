@@ -65,6 +65,7 @@ class BrandRowerSource:
         )
         self.decoder: Decoder | None = None
         self.write_char: str | None = None
+        self.write_response = True
         self.ftms: ftms.FtmsDecoder | None = None
 
     def _matches(self, device: BLEDevice, adv: AdvertisementData) -> bool:
@@ -117,6 +118,7 @@ class BrandRowerSource:
         self.decoder = decoder
         writes = [w for w in (protocol.write, protocol.write_alt) if w]
         self.write_char = next((w for w in writes if services.get_characteristic(w)), protocol.write)
+        self.write_response = self._confirmed(services, protocol)
         for char in protocol.notify:
             if services.get_characteristic(char) is None:
                 log.debug("%s: no characteristic %s", protocol.label, char)
@@ -142,11 +144,20 @@ class BrandRowerSource:
 
         return handle
 
+    def _confirmed(self, services: Any, protocol: Protocol) -> bool:
+        """Whether to write with the rower's confirmation: BlueZ sends either way whatever the rower
+        offers, and a rower drops the kind it doesn't take without a word (the ProForm Sport RL only
+        takes confirmed writes)."""
+        char = services.get_characteristic(self.write_char) if self.write_char else None
+        offered = getattr(char, "properties", ())
+        confirmed, without = "write" in offered, "write-without-response" in offered
+        return confirmed if confirmed != without else protocol.write_response
+
     async def _write(self, client: BleakClient, protocol: Protocol, message: bytes) -> None:
         if self.write_char is None:
             return
         try:
-            await client.write_gatt_char(self.write_char, message, response=protocol.write_response)
+            await client.write_gatt_char(self.write_char, message, response=self.write_response)
         except Exception as exc:
             log.debug("%s: write failed (%s)", protocol.label, describe(exc))
             raise

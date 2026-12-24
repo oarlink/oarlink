@@ -13,11 +13,17 @@ than the usual one are chosen in Settings, as in qdomyos-zwift:
 
 Records, 20 bytes (little endian):
 - FF 11 with bytes 2-9 zero: stroke rate [12], pace per 500 m in seconds [13:15];
-- 00 12 01 04 02 then 2E, 30 or 31: power in W [12:14], distance in m [14:16];
+- 00 12 01 04 02 then 2E, 30 or 31: power in W [12:14], distance in m [14:16]. In a pause the distance
+  can read 0, and goes on from where it was;
 - on the 750R and PFRW48120 also longer answers over 3 or 4 fragments (FE 02 <length> <count>,
   then 00 12 / 01 12 / FF <n> with 18 bytes each), with a checksum: 50 bytes from 01 04 02 2E 14
   2E 02 02 carry the strokes [46:48] and stroke rate [48]; 33 bytes from 01 04 02 1D 14 1D 02 02
   the pace per 500 m [27:29].
+
+On the Sport RL, from fmairesse/rad-rower's notes (docs/agents/protocole-ble.md, commit 3ef650c; no
+licence, so the facts only), made with that rower and captures of iFit: FF 11 also has the rower's own
+stroke count [10:12], and the 50 bytes, asked for with this cycle, the state [25]: 1 idle, 2 rowing,
+3 paused, 4 ended. The other models may differ.
 """
 
 from __future__ import annotations
@@ -188,7 +194,11 @@ class LongAnswer:
         if len(body) != length or len(body) < 2 or sum(body[4:-1]) & 0xFF != body[-1]:
             return None
         if len(body) == 50 and body.startswith(bytes.fromhex("0104022e142e0202")):
-            return {"strokes": float(int.from_bytes(body[46:48], "little")), "rate": float(body[48])}
+            return {
+                "strokes": float(int.from_bytes(body[46:48], "little")),
+                "rate": float(body[48]),
+                "state": float(body[25]),
+            }
         if len(body) == 33 and body.startswith(bytes.fromhex("0104021d141d0202")):
             pace = int.from_bytes(body[27:29], "little")
             return {"pace": float(pace)}
@@ -198,6 +208,7 @@ class LongAnswer:
 class ProFormDecoder(Decoder):
     polls: tuple[bytes, ...] = POLL_USUAL
     long_answers = False
+    sport_rl = False
 
     def __init__(self) -> None:
         self.turn = 0
@@ -206,6 +217,7 @@ class ProFormDecoder(Decoder):
         self.power = 0.0
         self.distance = 0.0
         self.console_strokes: float | None = None
+        self.paused = False
         self.long = LongAnswer()
         self.strokes = StrokeCounter()
         self.elapsed = Elapsed()
@@ -228,7 +240,15 @@ class ProFormDecoder(Decoder):
                 if "strokes" in answer:
                     self.console_strokes = answer["strokes"]
                 changed = True
+        elif self.sport_rl:
+            answer = self.long.feed(data)
+            if answer is not None and "state" in answer:
+                self.paused = answer["state"] in (3, 4)
+                changed = True
         if data[0] == 0xFF and data[1] == 0x11 and not any(data[2:10]):
+            if self.sport_rl:
+                count = float(int.from_bytes(data[10:12], "little"))
+                self.console_strokes = count or self.console_strokes  # 0 after a count: not a new total
             rate = data[12]
             pace = int.from_bytes(data[13:15], "little")
             if rate == 0 and pace > 0:
@@ -241,12 +261,14 @@ class ProFormDecoder(Decoder):
             and data[12:20] != b"\xff" * 8
         ):
             self.power = float(int.from_bytes(data[12:14], "little"))
-            self.distance = float(int.from_bytes(data[14:16], "little"))
+            # 0 in a pause; a new row counts up from 1 again, which the session takes as a restart
+            self.distance = float(int.from_bytes(data[14:16], "little")) or self.distance
             changed = True
         if not changed:
             return []
-        moving = self.rate > 0
-        counted = self.strokes.add(self.rate, time)
+        moving = self.rate > 0 and not self.paused
+        live_rate = self.rate if moving else 0.0
+        counted = self.strokes.add(live_rate, time)
         return [
             Sample(
                 time,
@@ -257,12 +279,16 @@ class ProFormDecoder(Decoder):
                     Counter.ENERGY_KCAL: self.energy.add(self.power, moving, time),
                 },
                 live={
-                    Live.STROKE_RATE_SPM: self.rate,
+                    Live.STROKE_RATE_SPM: live_rate,
                     Live.PACE_S_PER_500M: self.pace if moving else 0.0,
                     Live.POWER_W: self.power if moving else 0.0,
                 },
             )
         ]
+
+
+class ProFormSportRLDecoder(ProFormDecoder):
+    sport_rl = True
 
 
 class ProForm750RDecoder(ProFormDecoder):
@@ -284,7 +310,12 @@ PROTOCOL = Protocol(
     poll_s=0.2,
 )
 SPORT_RL = replace(
-    PROTOCOL, id="proform_sport_rl", label="ProForm Sport RL rower", init=INIT_SPORT_RL, auto=False
+    PROTOCOL,
+    id="proform_sport_rl",
+    label="ProForm Sport RL rower",
+    init=INIT_SPORT_RL,
+    decoder=ProFormSportRLDecoder,
+    auto=False,
 )
 ROWER_750R = replace(
     PROTOCOL,

@@ -66,6 +66,7 @@ PROTOCOL = Protocol(
     notify=(uuid16(0xFFF1),),
     decoder=FitPlusDecoder,
     capabilities=BASIC,
+    write_response=False,
     init=INIT,
     poll_s=0.2,
 )

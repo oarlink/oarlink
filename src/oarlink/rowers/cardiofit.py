@@ -158,7 +158,6 @@ PROTOCOL = Protocol(
     service=uuid16(0xFFF0),
     write=uuid16(0xFFF1),
     write_alt=uuid16(0xFFF2),
-    write_response=True,
     notify=(uuid16(0xFFF1),),
     decoder=CardiofitDecoder,
     capabilities=BASIC,

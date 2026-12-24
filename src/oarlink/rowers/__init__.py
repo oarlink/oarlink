@@ -138,7 +138,9 @@ class Protocol:
     init: tuple[bytes, ...] = ()
     poll_s: float = 0.0  # 0: no polling
     init_gap_s: float = 0.05  # between start-up messages
-    write_response: bool = False  # the rower's characteristic only takes writes it confirms
+    # Writes the rower confirms, as qdomyos-zwift sends them; False: rather without, where the rower
+    # offers both. A rower that offers one of the two gets that one.
+    write_response: bool = True
     # False: only when chosen in Settings (the name is shared with bikes or treadmills, as "FS-")
     auto: bool = True
     services_in_adv: tuple[str, ...] = ()  # also recognised by one of these in the advertisement

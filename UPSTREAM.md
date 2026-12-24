@@ -19,6 +19,7 @@ automatically. After a review, move the commit here forward.
 | fdf-console-recorder | [stefanjenkner/fdf-console-recorder](https://github.com/stefanjenkner/fdf-console-recorder) `main` | `addd2852af8ddc8c555223a7498b94f74448f64e` | 2026-12-24 |
 | Rudero (SportPlus with a Cardiofit console) | [sr258/rudero](https://github.com/sr258/rudero) `main` | `c63a644c15e6bd28174f577565fe81bef6f76a75` | 2026-12-24 |
 | xesync (Xebex) | [INTARYNX/xesync](https://github.com/INTARYNX/xesync) `main` | `3a7c61e4e6cf695a462226ef373da2e5b418b541` | 2026-12-24 |
+| rad-rower (ProForm Sport RL) | [fmairesse/rad-rower](https://github.com/fmairesse/rad-rower) `master` | `3ef650c4fc7fe49e60d3fde429e48afd5596c80e` | 2026-12-24 |
 | FortiusANT | [WouterJD/FortiusANT](https://github.com/WouterJD/FortiusANT) `master` | `0eee91049ac7e0487ccdc77d5a351876347eb857` | 2026-12-23 |
 | PyRow | [wemakewaves/PyRow](https://github.com/wemakewaves/PyRow) `master` | `69dd5ada5d748564f82dc3bb28e1e4e815df2952` | 2026-12-23 |
 | Py3Row | [droogmic/Py3Row](https://github.com/droogmic/Py3Row) `master` | `3d614c90c1016cabce84d3f0dd33a35a0f39bfc9` | 2026-12-23 |
@@ -56,6 +57,9 @@ What to look for in new commits:
   `src/oarlink/rowers/cardiofit.py`; the description only, no code taken (EUPL-1.2);
 - in xesync, what a Xebex sends (distances above 255 m) and the names it goes by, against
   `src/oarlink/sources/ftms_ble.py`;
+- what rad-rower finds out about the ProForm Sport RL (`docs/agents/protocole-ble.md`, in French), against
+  `src/oarlink/rowers/proform.py`; facts only, as it has no licence. Not used yet: the rower's own time [21:23],
+  calories [34:38] / 100000 and heart rate [17] in the 50-byte answer;
 - FortiusANT's ANT+ messages (`pythoncode/antDongle.py`, `antFE.py`), against
   `src/oarlink/protocols/antplus.py`;
 - the USB commands of the Concept2 monitors in PyRow and Py3Row, against `src/oarlink/sources/pm_usb.py`;

@@ -90,6 +90,7 @@ PROTOCOL = Protocol(
     notify=(uuid16(0xFFF1),),
     decoder=FitShowDecoder,
     capabilities=BASIC,
+    write_response=False,
     init=INIT,
     init_gap_s=0.5,
     poll_s=0.5,

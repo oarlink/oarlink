@@ -25,6 +25,7 @@ from oarlink.rowers import (
     sportsplus,
     sportstech,
 )
+from oarlink.session import SessionManager
 from oarlink.settings import BRAND_KINDS, from_dict
 from oarlink.sources.nordictrack_ifit import IFitLog
 
@@ -274,6 +275,57 @@ def test_proform_frames_and_the_750r_long_answers():
     assert [la.feed(f) for f in broken][-1] is None  # checksum wrong
 
 
+def rl_power(watts, metres, state):
+    """The Sport RL's 50-byte answer in its four fragments."""
+    body = bytearray(50)
+    body[:8] = bytes.fromhex("0104022e142e0202")
+    body[10:12], body[12:14] = watts.to_bytes(2, "little"), metres.to_bytes(2, "little")
+    body[25] = state
+    body[-1] = sum(body[4:-1]) & 0xFF
+    parts = [bytes([i, 0x12]) + bytes(body[18 * i : 18 * i + 18]) for i in range(2)]
+    return [bytes([0xFE, 2, 50, 4]) + bytes(16), *parts, bytes([0xFF, 14]) + bytes(body[36:]) + bytes(4)]
+
+
+def rl_stroke(count, rate, pace):
+    return bytes(
+        [0xFF, 0x11, *bytes(8), *count.to_bytes(2, "little"), rate, *pace.to_bytes(2, "little")]
+    ) + bytes(5)
+
+
+@pytest.mark.parametrize("model", ["proform", "proform_sport_rl"])
+@pytest.mark.parametrize("new_row", [False, True])
+def test_proform_distance_survives_a_pause(model, new_row):
+    """In a pause the distance reads 0; then it goes on, or a new row starts at 0."""
+    protocol = by_id(model)
+    d, session, t = protocol.decoder(), SessionManager(protocol.capabilities), 0.0
+    after = range(4, 24, 4) if new_row else range(244, 264, 4)
+    for metres in (*range(4, 244, 4), *[0] * 5, *after):
+        watts, state = (150, 2) if metres else (0, 3)
+        for frame in (*rl_power(watts, metres, state), rl_stroke(max(metres, 1) // 10, 24, 125)):
+            t += 0.2
+            for sample in d.feed("c", frame, t):
+                session.on_sample(sample)
+    # the total starts at what the rower shows first
+    assert session.counters[Counter.DISTANCE_M].total == pytest.approx(260)
+
+
+def test_proform_sport_rl_counts_its_own_strokes_and_stands_still_in_a_pause():
+    d = by_id("proform_sport_rl").decoder()
+    out = []
+    for frame in (*rl_power(150, 100, 2), rl_stroke(293, 24, 125)):
+        out += d.feed("c", frame, 1.0)
+    assert last(out, "counters", Counter.STROKES) == 293
+    assert last(out, "live", Live.STROKE_RATE_SPM) == 24 and last(out, "live", Live.POWER_W) == 150
+    before = last(out, "counters", Counter.ELAPSED_S)
+    out = []
+    for t in range(2, 6):  # the last stroke's rate keeps coming
+        for frame in (*rl_power(0, 0, 3), rl_stroke(293, 24, 125)):
+            out += d.feed("c", frame, float(t))
+    assert last(out, "live", Live.STROKE_RATE_SPM) == last(out, "live", Live.PACE_S_PER_500M) == 0
+    assert last(out, "counters", Counter.STROKES) == 293
+    assert last(out, "counters", Counter.ELAPSED_S) <= before + 1
+
+
 # --------------------------------------------------------------------------- Kettler Coach S
 
 
@@ -422,6 +474,27 @@ def test_bluetooth_source_starts_a_rower_and_falls_back_to_ftms():
         assert ROWER_DATA in client.notify and ftms_rower.ftms is not None
 
     asyncio.run(main())
+
+
+@pytest.mark.parametrize(
+    ("offered", "kind", "confirmed"),
+    [
+        (["read", "write"], "proform_sport_rl", True),
+        (["write-without-response"], "proform", False),
+        (["write", "write-without-response"], "domyos", True),
+        (["write", "write-without-response"], "fitshow", False),
+        (["write"], "fitshow", True),
+        ([], "echelon", True),
+    ],
+)
+def test_writes_as_the_rower_offers(offered, kind, confirmed):
+    from oarlink.sources.brand_ble import BrandRowerSource
+
+    protocol = by_id(kind)
+    services = SimpleNamespace(get_characteristic=lambda _: SimpleNamespace(properties=offered))
+    source = BrandRowerSource("hci0", protocols=[protocol])
+    source.write_char = protocol.write
+    assert source._confirmed(services, protocol) is confirmed
 
 
 def test_automatic_choice_takes_a_brand_rower():

@@ -114,6 +114,7 @@ Written new from what these projects found out:
 - [PyRow](https://github.com/wemakewaves/PyRow) and [Py3Row](https://github.com/droogmic/Py3Row): a Concept2 PM over USB
 - [splits](https://github.com/dgloeckner/splits), [fdf-console-monitor](https://github.com/stefanjenkner/fdf-console-monitor) and [fdf-console-recorder](https://github.com/stefanjenkner/fdf-console-recorder): First Degree Fitness monitors
 - [Rudero](https://github.com/sr258/rudero): SportPlus rowers with a Cardiofit console
+- [rad-rower](https://github.com/fmairesse/rad-rower): how a ProForm Sport RL counts and pauses
 - [waterrower-a1-logger](https://github.com/andresol/waterrower-a1-logger): the figures for a WaterRower A1
 - [xesync](https://github.com/INTARYNX/xesync): how to recognise a Xebex
 - the [Rowing Data Standard](https://github.com/Rowing-Industry-Trade-Association/rowing-data-standard): the rowing fields in FIT files
