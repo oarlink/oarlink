@@ -166,10 +166,12 @@ SESSION_RUNNING = (
 FIXED = {("web", "pin_hash"), ("sessions", "directory")}
 
 # The coach page as an installable app (it needs https or Chrome's flag for that; see coach.js).
+# Full screen from its icon, without the status bar; where there is no such thing (an iPad, a
+# computer) the browser takes "standalone" by itself.
 MANIFEST = {
     "name": "Oarlink",
     "short_name": "Oarlink",
-    "display": "standalone",
+    "display": "fullscreen",
     "background_color": "#000000",
     "theme_color": "#000000",
     "start_url": "/",

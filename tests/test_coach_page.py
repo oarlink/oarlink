@@ -175,6 +175,7 @@ def test_routes(tmp_path):
             assert 'src="/settings.js"' in await (await client.get("/settings")).text()
             manifest = await (await client.get("/manifest.webmanifest")).json(content_type=None)
             assert manifest["start_url"] == "/"
+            assert manifest["display"] == "fullscreen"  # the installed app starts without any bars
             st = await (await client.get("/status.json")).json()
             assert st["coach"]["mode"] == "steady" and st["stage"] == "connected"
             (entry,) = await (await client.get("/sessions.json")).json()
