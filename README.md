@@ -100,7 +100,27 @@ Bug reports, hardware reports and pull requests are welcome. See [CONTRIBUTING.m
 
 ## Credits
 
-Oarlink stands on the work of others, ported or rewritten with thanks: [SmartRowBridge](https://github.com/madooroy/SmartRowBridge) (the SmartRow protocol, the coach and the web page), [PiRowFlo](https://github.com/inonoob/pirowflo) (the FTMS input and the ANT+ outputs, after [FortiusANT](https://github.com/WouterJD/FortiusANT)), [Open Rowing Monitor](https://github.com/JaapvanEkris/openrowingmonitor) (the flywheel physics, the rower profiles and the PM5 interface), [qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) (the rowers with their own protocol), [waterrower-a1-logger](https://github.com/andresol/waterrower-a1-logger) (the figures for a WaterRower A1) and [PyRow](https://github.com/wemakewaves/PyRow) with [Py3Row](https://github.com/droogmic/Py3Row) (a Concept2 PM over USB). Libraries: [Bumble](https://github.com/google/bumble), [bleak](https://github.com/hbldh/bleak), [openant](https://github.com/Tigge/openant), [aiohttp](https://github.com/aio-libs/aiohttp), [segno](https://github.com/heuer/segno), [pyserial](https://github.com/pyserial/pyserial), [libgpiod](https://git.kernel.org/pub/scm/libs/libgpiod/libgpiod.git) and [anthropic](https://github.com/anthropics/anthropic-sdk-python). [NOTICE.md](https://github.com/oarlink/oarlink/blob/main/NOTICE.md) lists where each part comes from, file by file.
+Oarlink stands on the work of others, with thanks.
+
+Ported or rewritten from:
+
+- [SmartRowBridge](https://github.com/madooroy/SmartRowBridge): the SmartRow protocol, the coach, the web page and the Peloton classes
+- [PiRowFlo](https://github.com/inonoob/pirowflo): the FTMS input and the ANT+ outputs, after [FortiusANT](https://github.com/WouterJD/FortiusANT)
+- [Open Rowing Monitor](https://github.com/JaapvanEkris/openrowingmonitor): the flywheel physics, the rower profiles and the PM5 interface
+- [qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift): most rowers with a protocol of their own
+
+Written new from what these projects found out:
+
+- [PyRow](https://github.com/wemakewaves/PyRow) and [Py3Row](https://github.com/droogmic/Py3Row): a Concept2 PM over USB
+- [splits](https://github.com/dgloeckner/splits), [fdf-console-monitor](https://github.com/stefanjenkner/fdf-console-monitor) and [fdf-console-recorder](https://github.com/stefanjenkner/fdf-console-recorder): First Degree Fitness monitors
+- [Rudero](https://github.com/sr258/rudero): SportPlus rowers with a Cardiofit console
+- [waterrower-a1-logger](https://github.com/andresol/waterrower-a1-logger): the figures for a WaterRower A1
+- [xesync](https://github.com/INTARYNX/xesync): how to recognise a Xebex
+- the [Rowing Data Standard](https://github.com/Rowing-Industry-Trade-Association/rowing-data-standard): the rowing fields in FIT files
+
+Libraries: [Bumble](https://github.com/google/bumble), [bleak](https://github.com/hbldh/bleak), [openant](https://github.com/Tigge/openant), [aiohttp](https://github.com/aio-libs/aiohttp), [segno](https://github.com/heuer/segno), [pyserial](https://github.com/pyserial/pyserial), [libgpiod](https://git.kernel.org/pub/scm/libs/libgpiod/libgpiod.git) and [anthropic](https://github.com/anthropics/anthropic-sdk-python).
+
+[NOTICE.md](https://github.com/oarlink/oarlink/blob/main/NOTICE.md) lists where each part comes from, file by file.
 
 ## Licence
 

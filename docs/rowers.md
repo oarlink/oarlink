@@ -66,7 +66,7 @@ These speak a protocol of their maker's. In Settings, choose **Another brand** a
 | SportPlus with a Cardiofit console, as the SP-MR-009 | Bluetooth | `Cardiofit` (shared with bikes and treadmills) | in Settings |
 | Sportstech | Bluetooth | `EW-ST-` | automatically |
 
-Oarlink reads them as [qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) does, ported from it; First Degree Fitness and the Cardiofit console come from other projects' descriptions.
+Oarlink reads them as [qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) does, ported from it. The Cardiofit console follows [Rudero](https://github.com/sr258/rudero)'s description, and First Degree Fitness those of [splits](https://github.com/dgloeckner/splits) and [fdf-console-monitor](https://github.com/stefanjenkner/fdf-console-monitor).
 
 These rowers send fewer numbers than a SmartRow or a Concept2. Where one leaves out distance, strokes or calories, Oarlink counts them from speed, stroke rate and power, and works out power from pace (or pace from power) the way Concept2 does. Oarlink sets no resistance, with one exception: a SportPlus with a Cardiofit console and a motor for its resistance is told a level with every message, so it starts at level 9 and then keeps to the level you choose on the console. Newer Echelon rowers ask for the answer to a challenge before they send anything; Oarlink answers it as qdomyos-zwift does (found by Christian Emerson).
 

@@ -2,7 +2,7 @@
 
 Oarlink is licensed under the GNU General Public License v3.0 only (GPL-3.0-only); see `LICENSE`.
 
-It is assembled from parts of three GPL-3.0 projects, partly taken over and partly rewritten. Each source file says where it comes from. Where a part follows a published specification, the table links to it.
+It is assembled from parts of four GPL-3.0 projects (SmartRowBridge, PiRowFlo, Open Rowing Monitor and qdomyos-zwift), partly taken over and partly rewritten, and from what other projects and published specifications describe. Each source file says where it comes from. Where a part follows a published specification, the table links to it.
 
 | Part | Source | Licence | How |
 |---|---|---|---|
@@ -17,6 +17,7 @@ It is assembled from parts of three GPL-3.0 projects, partly taken over and part
 | Rhythm, stroke phases, ladders and W' balance, seat sensor, planned workouts | madooroy/SmartRowBridge `rhythm.py`, `phases.py`, `steps.py`, `seat.py`, `workout.py` | GPL-3.0 | ported (workout files read without fit-tool) |
 | Technique by the seat (rhythm, legs rhythm, legs stopped, style, legs speed; their targets by stroke rate and level) | the Quiske Rowing app's Virtual Coach (Quiske Ltd): the measures and order of learning from "The Quiske Guide to measuring Rowing Technique" (June 2022); the target lines and margins from the app's Concept2 profile, read from the Android app | measures and numbers only, no code | written new (`technique.py`) |
 | A Quiske pod (MbientLab MetaWear board) on the seat as seat sensor: its accelerometer commands, and the seat's position from its acceleration | MbientLab's public description of the MetaWear protocol (accelerometer module, BMI160 registers); the way of working the position out is Oarlink's own | specification, no code | written new (`seat_pod.py`) |
+| A WitMotion motion sensor, kept raw beside a session: its packets and commands | WitMotion's own description of its Bluetooth 5.0 protocol, and its Python SDK | specification, no code | written new (`sources/witmotion_ble.py`) |
 | Coach's report (upload description), activity laps, TCX file | madooroy/SmartRowBridge `intervals.py` (`effort_line`, `coach_line`, `note_for`), `activity.py`, `tcxfile.py` | GPL-3.0 | ported |
 | SmartRowBridge's tests of the coach, rhythm, phases, seat sensor and workouts (`tests/test_srb_*.py`) | madooroy/SmartRowBridge `tests/` | GPL-3.0 | ported, the tests of its bridge left out |
 | Coach page (live rowing and the coach, saved sessions, progress, pictures for Strava, floating window), and its service worker; bests so far and steadiness; fitting a phone's width | madooroy/SmartRowBridge `web/index.html`, `web/sw.js`; the session list and progress from `sessions.py` (bests and steadiness from commit 2ae3c23, the phone's width from e5cf63b, Dec 2026) | GPL-3.0 | ported (split into `web/coach.*`; `session_views.py` for the data) |
@@ -53,6 +54,9 @@ Test captures:
 - `tests/data/smartrow_sniff2.log`: from madooroy/SmartRowBridge `captures/sniff2.log` (GPL-3.0).
 - `tests/test_bests.py`: from madooroy/SmartRowBridge `tests/test_bests.py` (GPL-3.0, commit 2ae3c23).
 - `tests/data/orm/*.csv`: flywheel recordings from JaapvanEkris/openrowingmonitor `recordings/` (GPL-3.0, commit 502d077); the expected results in `tests/test_flywheel.py` from its `app/engine/Rower.test.js`.
-- `tests/data/fdf_neon_plus_2022-12-11.txt`: a row on a First Degree Fitness NEON plus, from [stefanjenkner/fdf-console-recorder](https://github.com/stefanjenkner/fdf-console-recorder) `samples/1670790032608.txt` (MIT, Copyright (c) 2023 Stefan Jenkner, commit addd285).
+- `tests/data/fdf_neon_plus_2022-12-11.txt`: a row on a First Degree Fitness NEON plus, from [stefanjenkner/fdf-console-recorder](https://github.com/stefanjenkner/fdf-console-recorder) `samples/1670790032608.txt` (MIT, Copyright (c) 2023 Stefan Jenkner, commit addd285; its licence in `tests/data/fdf_neon_plus_LICENSE.txt`).
 - `tests/data/commodule_2026-12-09.log`: Rower Data notifications of a WaterRower ComModule, recorded by the Oarlink author.
 - `tests/data/quiske_seat_2026-12-13.csv`: 30 s of a Quiske pod's accelerometer on a rowing seat, recorded by the Oarlink author.
+- `tests/data/pod_seat_2026-12-22.csv`, `pod_front_pause_2026-12-22.csv`, `pod_front_pause_2026-12-23.csv`: the same pod while rowing, recorded by the Oarlink author.
+- `tests/data/smartrow_no_flags_2026-12-22.csv`: messages of a SmartRow without the drive flag, recorded by the Oarlink author.
+- `tests/data/waterrower_a1_from_s4_2026-12.csv`: the pulses an A1 would have given, worked out from the Oarlink author's own S4 recording.

@@ -17,6 +17,8 @@ automatically. After a review, move the commit here forward.
 | splits (First Degree Fitness) | [dgloeckner/splits](https://github.com/dgloeckner/splits) `main` | `f2ac8169abcfddd08b6fbfffbc109760ecddacca` | 2026-12-24 |
 | fdf-console-monitor | [stefanjenkner/fdf-console-monitor](https://github.com/stefanjenkner/fdf-console-monitor) `main` | `e1af67609428cf166af1fc35b53fe0822bda4ba5` | 2026-12-24 |
 | fdf-console-recorder | [stefanjenkner/fdf-console-recorder](https://github.com/stefanjenkner/fdf-console-recorder) `main` | `addd2852af8ddc8c555223a7498b94f74448f64e` | 2026-12-24 |
+| Rudero (SportPlus with a Cardiofit console) | [sr258/rudero](https://github.com/sr258/rudero) `main` | `c63a644c15e6bd28174f577565fe81bef6f76a75` | 2026-12-24 |
+| xesync (Xebex) | [INTARYNX/xesync](https://github.com/INTARYNX/xesync) `main` | `3a7c61e4e6cf695a462226ef373da2e5b418b541` | 2026-12-24 |
 | FortiusANT | [WouterJD/FortiusANT](https://github.com/WouterJD/FortiusANT) `master` | `0eee91049ac7e0487ccdc77d5a351876347eb857` | 2026-12-23 |
 | PyRow | [wemakewaves/PyRow](https://github.com/wemakewaves/PyRow) `master` | `69dd5ada5d748564f82dc3bb28e1e4e815df2952` | 2026-12-23 |
 | Py3Row | [droogmic/Py3Row](https://github.com/droogmic/Py3Row) `master` | `3d614c90c1016cabce84d3f0dd33a35a0f39bfc9` | 2026-12-23 |
@@ -50,6 +52,10 @@ What to look for in new commits:
 - the USB protocol of First Degree Fitness' monitors in splits (`specs/int/0001-ipm-serial-protocol.md`: the open
   questions, such as the heart rate and a monitor that wakes up) and in the two fdf-console projects, against
   `src/oarlink/protocols/fdf.py` and `sources/fdf_usb.py`;
+- the protocol of the Cardiofit console in Rudero (`docs/cardiofit-protocol.md` and the captures), against
+  `src/oarlink/rowers/cardiofit.py`; the description only, no code taken (EUPL-1.2);
+- in xesync, what a Xebex sends (distances above 255 m) and the names it goes by, against
+  `src/oarlink/sources/ftms_ble.py`;
 - FortiusANT's ANT+ messages (`pythoncode/antDongle.py`, `antFE.py`), against
   `src/oarlink/protocols/antplus.py`;
 - the USB commands of the Concept2 monitors in PyRow and Py3Row, against `src/oarlink/sources/pm_usb.py`;
