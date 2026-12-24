@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Writing to a page that follows the row: only what differs from what is there. A page looks several
 // times a second; writing the same words again shows nothing new, but tells a screen reader each time
-// that the page changed (23 Dec 2026, with TalkBack: the buttons on Live and Devices could not be
-// pressed, and Devices was read out by itself).
+// that the page changed (23 Dec 2026, with TalkBack: Devices was read out by itself).
 "use strict";
 
 const drawnHtml = new WeakMap();  // element -> the HTML it was given: innerHTML reads back differently
