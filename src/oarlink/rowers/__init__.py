@@ -5,7 +5,8 @@ Each module describes one maker's protocol: how its rower is recognised (name, s
 characteristics to write and to listen to, what to send at the start and to keep it talking, and
 how its messages become Oarlink's Samples. sources/brand_ble.py connects to them all the same
 way. The ports follow qdomyos-zwift's src/devices/<maker>rower (cagnulein/qdomyos-zwift, commit
-1c7c3bf, 20 Dec 2026); none has been tried by Oarlink on a real rower yet.
+1c7c3bf, 20 Dec 2026), except cardiofit.py, which follows Rudero's description. None has been tried by
+Oarlink on a real rower yet.
 
 What these rowers do not send, Oarlink works out as qdomyos-zwift does: distance from speed over
 time, and power from pace with Concept2's relation (watts = 2.8 / (pace per 500 m / 500)^3).
@@ -137,6 +138,7 @@ class Protocol:
     init: tuple[bytes, ...] = ()
     poll_s: float = 0.0  # 0: no polling
     init_gap_s: float = 0.05  # between start-up messages
+    write_response: bool = False  # the rower's characteristic only takes writes it confirms
     # False: only when chosen in Settings (the name is shared with bikes or treadmills, as "FS-")
     auto: bool = True
     services_in_adv: tuple[str, ...] = ()  # also recognised by one of these in the advertisement
@@ -165,7 +167,18 @@ BASIC = Capabilities(
 
 def registry() -> list[Protocol]:
     """Every protocol, in the order they are tried."""
-    from . import domyos, echelon, fitplus, fitshow, iconsole, pafers, proform, sportsplus, sportstech
+    from . import (
+        cardiofit,
+        domyos,
+        echelon,
+        fitplus,
+        fitshow,
+        iconsole,
+        pafers,
+        proform,
+        sportsplus,
+        sportstech,
+    )
 
     return [
         domyos.PROTOCOL,
@@ -180,6 +193,7 @@ def registry() -> list[Protocol]:
         proform.SPORT_RL,
         proform.ROWER_750R,
         proform.PFRW48120,
+        cardiofit.PROTOCOL,
     ]
 
 

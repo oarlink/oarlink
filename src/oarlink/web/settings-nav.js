@@ -179,7 +179,7 @@
     waterrower_a1: ["waterrower_a1"],
     concept2: ["pm5", "pm_usb"],
     ftms: ["ftms"],
-    brand: ["ble_rower", "domyos", "echelon", "sportstech", "sportsplus", "fitplus", "fitshow", "pafers", "iconsole",
+    brand: ["ble_rower", "domyos", "echelon", "sportstech", "sportsplus", "cardiofit", "fitplus", "fitshow", "pafers", "iconsole",
       "proform", "proform_sport_rl", "proform_750r", "proform_pfrw48120"],
     flywheel: ["flywheel"],
     other: ["kettler", "nordictrack"],

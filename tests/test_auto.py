@@ -183,6 +183,8 @@ def test_an_ftms_rower_known_by_its_name():
 
     named = SimpleNamespace(service_uuids=[], service_data={}, local_name="KS-HT-WMX-Ultra")
     assert is_ftms_rower(dev("KS:01"), named)
+    xebex = SimpleNamespace(service_uuids=[], service_data={}, local_name="XEBEX-AR2-1")
+    assert is_ftms_rower(dev("XE:01"), xebex)
     other = SimpleNamespace(service_uuids=[], service_data={}, local_name="KS-H1 bike")
     assert not is_ftms_rower(dev("KS:02"), other)
     bike = adv(FTMS, sd={FTMS: bytes.fromhex("012000")})  # FTMS, but a bike

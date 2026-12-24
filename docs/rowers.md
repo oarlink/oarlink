@@ -43,7 +43,7 @@ The pin, the edge and the debounce are those of [a flywheel sensor](#a-rower-wit
 
 ## Bluetooth FTMS rowers
 
-Any rower that apps see as a Bluetooth "FTMS rower", such as the WaterRower ComModule. Some FTMS rowers don't say so in their advertisement (KingSmith, Yosuda, Merach, Yesoul, Kayakpro, Sportstech PROwer, some from Sole, Spirit and Xterra, and others): Oarlink knows them by name.
+Any rower that apps see as a Bluetooth "FTMS rower", such as the WaterRower ComModule. Some FTMS rowers don't say so in their advertisement (KingSmith, Yosuda, Merach, Yesoul, Kayakpro, Sportstech PROwer, Xebex, some from Sole, Spirit and Xterra, and others): Oarlink knows them by name.
 
 ## Rowers with their own protocol
 
@@ -55,6 +55,7 @@ Many rowers speak a protocol of their maker's. Oarlink reads the ones [qdomyos-z
 | Echelon | `ECH-ROW`, `ROWSPORT`, `ROW-7S-`, `ROW-S` | automatically |
 | Sportstech | `EW-ST-` | automatically |
 | Sports Plus | `CARE...`, `VMAX...` | automatically |
+| SportPlus with a Cardiofit console, as the SP-MR-009 | `Cardiofit` (shared with bikes and treadmills) | in Settings |
 | Merach R28, R02 (FitPlus) | `MRK-R28-`, `MRK-R02-`, `XWROW-` | automatically |
 | ProForm and NordicTrack on iFit Bluetooth | `I_RW` | automatically (the usual model); the Sport RL, 750R and Sport RL PFRW48120 in Settings |
 | FitShow | `FS-` (shared with bikes and treadmills) | in Settings |
@@ -63,7 +64,7 @@ Many rowers speak a protocol of their maker's. Oarlink reads the ones [qdomyos-z
 | Kettler Coach S (classic Bluetooth) | its address | in Settings: pair it with the Pi once (`bluetoothctl`: pair, trust), and put its address under Advanced |
 | NordicTrack with an iFit tablet | iFit's log | in Settings: the tablet's IP address with ADB debugging on (`sudo apt install adb`), or the QZ Companion app on the tablet |
 
-These rowers send fewer numbers than a SmartRow or a Concept2. Where one leaves out distance, strokes or calories, Oarlink counts them from speed, stroke rate and power, and works out power from pace (or pace from power) the way Concept2 does. Oarlink never changes a rower's resistance. Newer Echelon rowers ask for the answer to a challenge before they send anything; Oarlink answers it as qdomyos-zwift does (found by Christian Emerson).
+These rowers send fewer numbers than a SmartRow or a Concept2. Where one leaves out distance, strokes or calories, Oarlink counts them from speed, stroke rate and power, and works out power from pace (or pace from power) the way Concept2 does. Oarlink sets no resistance, with one exception: a SportPlus with a Cardiofit console and a motor for its resistance is told a level with every message, so it starts at level 9 and then keeps to the level you choose on the console. Newer Echelon rowers ask for the answer to a challenge before they send anything; Oarlink answers it as qdomyos-zwift does (found by Christian Emerson).
 
 ## A rower without electronics
 
@@ -102,12 +103,14 @@ sudo systemctl restart oarlink
 | Rower | State | What helps most |
 |---|---|---|
 | SmartRow, WaterRower S4, ComModule | rowed on a real WaterRower | |
-| Any other Bluetooth FTMS rower, also those known by name | built on the FTMS standard, which the ComModule follows; the names come from qdomyos-zwift | a report with the make and model, and whether Oarlink found it by itself |
+| Any other Bluetooth FTMS rower, also those known by name | built on the FTMS standard, which the ComModule follows; most names come from qdomyos-zwift | a report with the make and model, and whether Oarlink found it by itself |
 | WaterRower S5 | built on WaterRower's protocol, tried with an imitated S5 | whether distance, pace and power match the monitor, and the log with its firmware |
 | WaterRower A1 | tried with pulses made from a WaterRower S4's recording | the voltage on the sensor's cable, and whether distance and strokes match the A1's own; with a recording of the pulses (`[flywheel] capture`) |
 | Concept2 PM5 over Bluetooth | built on Concept2's definition, tried against Oarlink's own PM5 | a report with the PM5's firmware version (Oarlink logs it), and a recording: open [pm5-dump](https://ergarcade.github.io/pm5-dump) in Chrome, connect it to your PM5, select all messages, row a few minutes with some harder strokes, and attach the JSON file |
 | Concept2 PM3, PM4, PM5 on USB | tried against Concept2's examples | a report with the PM's model and firmware |
 | Rowers with their own protocol | checked against qdomyos-zwift's tests and captures | a report with the make and model |
+| SportPlus with a Cardiofit console | built on [Rudero](https://github.com/sr258/rudero)'s description, checked against its recordings | a report, and whether the level stays as you set it on the console |
+| Xebex | known by name, after [xesync](https://github.com/INTARYNX/xesync) | whether the distance matches the monitor's beyond 255 m |
 | A rower with a flywheel sensor | tested with Open Rowing Monitor's recordings of 13 rowers | a report, and a recording of the pulses (`[flywheel] capture`) |
 
 [Open a hardware report](https://github.com/oarlink/oarlink/issues/new?template=hardware-report.yml) with the log from `journalctl -u oarlink`.

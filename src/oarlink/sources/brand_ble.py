@@ -146,7 +146,7 @@ class BrandRowerSource:
         if self.write_char is None:
             return
         try:
-            await client.write_gatt_char(self.write_char, message, response=False)
+            await client.write_gatt_char(self.write_char, message, response=protocol.write_response)
         except Exception as exc:
             log.debug("%s: write failed (%s)", protocol.label, describe(exc))
             raise

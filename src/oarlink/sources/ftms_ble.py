@@ -46,6 +46,7 @@ FTMS_ROWER_NAMES = (
     "KS-MST-RW01", "I-ROWER", "FIT-RW-", "YS_R1PLUS", "YS_R1_", "MRK-CRYDN-", "MRK-R06-", "MRK-R15-",
     "MRK-R11S-", "YOROTO-RW-", "SF-RW", "SMARTROWER", "NORDLYS", "ROWER ", "COACH 2", "ROGUE CONSOLE ",
     "DFIT-L-R", "AIRBORNE-",
+    "XEBEX",  # after INTARYNX/xesync
 )  # fmt: skip
 # Dyaco's rowers (Sole, Spirit, Xterra), likewise (devices/dyacomodels.h): the whole name, as "SR500" or
 # "SR500 - 1A2B", because names this short are the start of other devices' names too.

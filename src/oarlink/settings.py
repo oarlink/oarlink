@@ -24,7 +24,7 @@ DEFAULT_PATH = Path("/etc/oarlink/settings.toml")
 BRAND_KINDS = (
     "ble_rower",  # any rower with its own Bluetooth protocol that can be found automatically
     "domyos", "echelon", "sportstech", "sportsplus", "fitplus", "proform", "fitshow", "pafers", "iconsole",
-    "proform_sport_rl", "proform_750r", "proform_pfrw48120",
+    "proform_sport_rl", "proform_750r", "proform_pfrw48120", "cardiofit",
 )  # fmt: skip
 SOURCE_KINDS = (
     "auto", "s4", "smartrow", "ftms", "pm5", "pm_usb", "flywheel", "waterrower_a1", *BRAND_KINDS, "kettler",

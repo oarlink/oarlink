@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "oarlink"
-version = "0.1.3"
+version = "0.2.0"
 description = "Your rowing machine in every app: a Raspberry Pi that reads your rower, coaches you, and passes it on to apps, watches and platforms over Bluetooth and ANT+"
 readme = "README.md"
 license = "GPL-3.0-only"
