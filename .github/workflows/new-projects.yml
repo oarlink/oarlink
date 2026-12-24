@@ -1,0 +1,34 @@
+# Weekly: search GitHub for rowing projects UPSTREAM.md doesn't know yet. The list replaces the one on the
+# branch new-projects (one file, no history), where the weekly upstream check reads and judges it.
+name: New projects
+
+on:
+  schedule:
+    - cron: "41 4 * * 1"  # hours before the upstream check, as GitHub may start it late
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: new-projects
+
+jobs:
+  search:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # for the branch new-projects only
+    steps:
+      - uses: actions/checkout@v7
+      - name: Search
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/new_projects.py "$RUNNER_TEMP/new-projects.md"
+      - name: Put the list on its branch
+        run: |
+          git switch --orphan new-projects
+          cp "$RUNNER_TEMP/new-projects.md" .
+          git add new-projects.md
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "New projects, $(date -u +%F)"
+          git push --force origin new-projects
