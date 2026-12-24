@@ -13,6 +13,7 @@ Oarlink reads one rower at a time. Choose it under **Settings, Rower**: first th
 | [Concept2 PM5](#concept2) | Bluetooth | yes |
 | [Concept2 PM3, PM4 or PM5](#concept2) | USB cable | yes |
 | [Other brands](#other-brands): Domyos, Echelon, First Degree Fitness, FitShow, iConsole, Kettler, Merach, NordicTrack, Pafers, ProForm, Skandika Venn, SportPlus, Sportstech | most over Bluetooth | no |
+| [Technogym SkillRow](#technogym-skillrow) | Bluetooth | its shape, without newtons |
 | [Any other Bluetooth rower](#any-other-bluetooth-rower) (FTMS) | Bluetooth | no |
 | [A rower without electronics](#a-rower-without-electronics) | a sensor at the flywheel, on the Pi's GPIO | yes |
 
@@ -81,6 +82,10 @@ These rowers send fewer numbers than a SmartRow or a Concept2. Where one leaves 
 
 The monitor sends one message per stroke: distance, pace, stroke rate and power. Oarlink counts the strokes, keeps the time, and works out the calories with the formula the monitor uses too. The coach stays quiet, as there is no force curve. A heart rate strap on the monitor is not read: connect it to Oarlink instead.
 
+## Technogym SkillRow
+
+**Not tried on a SkillRow yet.** It is an [FTMS rower](#any-other-bluetooth-rower), so **Find it myself** finds it. It also sends the force of each stroke, in a form [skillrow](https://github.com/tigerstrake/skillrow) describes. What those numbers are in newtons isn't known, so Oarlink shows the curve without a unit: the coach judges its shape and compares your strokes, but there is no peak force, no force per kg, no force in the FIT file and no curve on the PM5 that apps see. The SkillRow gives no stroke length, so the coach says nothing about that. If you have one, [tell us](https://github.com/oarlink/oarlink/issues/new?template=hardware-report.yml) what you see.
+
 ## Any other Bluetooth rower
 
 Any rower that apps see as a Bluetooth "FTMS rower", such as the WaterRower ComModule. Some FTMS rowers don't say so in their advertisement (KingSmith, Yosuda, Merach, Yesoul, Kayakpro, Sportstech PROwer, Xebex, some from Sole, Spirit and Xterra, and others): Oarlink knows them by name.
@@ -130,6 +135,7 @@ sudo systemctl restart oarlink
 | First Degree Fitness on USB | built on [splits](https://github.com/dgloeckner/splits)' description, checked against a recorded row of a NEON plus | a report with the model, whether it connects again after the monitor was off, and the log: run Oarlink with `-v` for every message |
 | SportPlus with a Cardiofit console | built on [Rudero](https://github.com/sr258/rudero)'s description, checked against its recordings | a report, and whether the level stays as you set it on the console |
 | Skandika Venn | built on [skandika-venn-app](https://github.com/pickle-dev-fr/skandika-venn-app)'s description, checked against its recorded messages | a report, and whether distance and strokes match the console's |
+| Technogym SkillRow's force curve | built on [skillrow](https://github.com/tigerstrake/skillrow)'s description | a report with a session file |
 | Any other Bluetooth FTMS rower, also those known by name | built on the FTMS standard, which the ComModule follows; most names come from qdomyos-zwift | a report with the make and model, and whether Oarlink found it by itself |
 | Xebex | known by name, after [xesync](https://github.com/INTARYNX/xesync) | whether the distance matches the monitor's beyond 255 m |
 | A rower with a flywheel sensor | tested with Open Rowing Monitor's recordings of 13 rowers | a report, and a recording of the pulses (`[flywheel] capture`) |

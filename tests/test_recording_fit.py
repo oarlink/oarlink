@@ -266,12 +266,17 @@ def test_a_smartrows_figures_of_one_row_are_of_one_stroke():
         "stroke_times": {"1": [1.1, 2.3]},
     }
     rows = fit.whole_strokes(record)
-    assert [r.get("force_n") for r in rows] == [None, [0, 10, 0], [0, 20, 0], [0, 30, 0]]
+    assert [r["force_n"][:3] if r.get("force_n") else None for r in rows] == [
+        None,
+        [0, 10, 0],
+        [0, 20, 0],
+        [0, 30, 0],
+    ]
     assert "drive_s" not in rows[1] and rows[2]["drive_s"] == 1.1 and "drive_s" not in rows[3]
     assert rows[2]["cycle_m"] == pytest.approx(4.0 * 60 / 18)  # 2:05 is 4 m/s, over the stroke's own time
     assert [r["power_w"] for r in rows] == [100, 101, 102, 103]
     other = fit.whole_strokes({**record, "source": "Concept2 PM5"})
-    assert other[1]["force_n"] == [0, 20, 0] and "cycle_m" not in other[1]
+    assert other[1]["force_n"][:3] == [0, 20, 0] and "cycle_m" not in other[1]
 
 
 def test_the_drives_times_of_a_pulley_that_counts_during_the_drive(tmp_path):

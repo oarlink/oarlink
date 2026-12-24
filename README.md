@@ -115,6 +115,7 @@ Written new from what these projects found out:
 - [splits](https://github.com/dgloeckner/splits), [fdf-console-monitor](https://github.com/stefanjenkner/fdf-console-monitor) and [fdf-console-recorder](https://github.com/stefanjenkner/fdf-console-recorder): First Degree Fitness monitors
 - [Rudero](https://github.com/sr258/rudero): SportPlus rowers with a Cardiofit console
 - [skandika-venn-app](https://github.com/pickle-dev-fr/skandika-venn-app): what a Skandika Venn sends
+- [skillrow](https://github.com/tigerstrake/skillrow): how a Technogym SkillRow sends its force curve
 - [rad-rower](https://github.com/fmairesse/rad-rower): how a ProForm Sport RL counts and pauses
 - [waterrower-a1-logger](https://github.com/andresol/waterrower-a1-logger): the figures for a WaterRower A1
 - [xesync](https://github.com/INTARYNX/xesync): how to recognise a Xebex

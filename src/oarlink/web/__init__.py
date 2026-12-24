@@ -197,7 +197,7 @@ HELD = {
     "strap": ("heart_rate", "strap_address"),
     "seat_pod": ("coach", "seat_pod_address"),
 }
-COACH_WAITING = "the coach waits for a force curve (SmartRow, Concept2 or a flywheel sensor)"
+COACH_WAITING = "the coach waits for a force curve (SmartRow, Concept2, SkillRow or a flywheel sensor)"
 
 
 def page_status(
@@ -741,7 +741,10 @@ class WebServer:
                 return False, None
             if view.get("drill"):
                 return True, None  # drills change the stroke on purpose
-            return True, curves.for_page(views.strokes(session_id) or [], view.get("intervals") or [])
+            data = curves.for_page(views.strokes(session_id) or [], view.get("intervals") or [])
+            if data is not None and view.get("force_relative"):
+                data["force_relative"] = True
+            return True, data
 
         found, data = await asyncio.to_thread(work)
         return self._json(data) if found else self._json({"error": "not found"}, 404)

@@ -146,6 +146,23 @@ def test_a_code_search_without_an_answer_costs_only_itself(np, monkeypatch):
     assert "Not searched this time, as GitHub didn't answer: code: busy.\n" in text and "a/b" in text
 
 
+def test_a_refused_code_search_gets_a_second_round(np, monkeypatch):
+    asked = []
+
+    def search_code(query):
+        asked.append(query)
+        if asked == ["busy"]:
+            raise urllib.error.URLError("busy")
+        return {"a/b"}
+
+    monkeypatch.setattr(np, "CODE_SEARCHES", ("busy", "fine"))
+    monkeypatch.setattr(np, "search_code", search_code)
+    monkeypatch.setattr(np, "details", lambda names, since: {n: repo(n) for n in names})
+    found, failed = np.in_code(set(), SINCE)
+    assert asked == ["busy", "fine", "busy"] and failed == []
+    assert set(found) == {"code: busy", "code: fine"}
+
+
 @pytest.mark.parametrize(
     ("headers", "seconds"),
     [

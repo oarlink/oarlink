@@ -230,16 +230,22 @@ class SessionIndex:
             "session_id": session_id,
             "position_pct": position_pct,
             "strokes": len(series),
-            "unit": "newton",
+            "unit": self._unit(session_id),
             "quarters_mean_n": [round(q, 1) if q is not None else None for q in quarters],
             "series": _thin(series),
         }
+
+    def _unit(self, session_id: str) -> str:
+        relative = (self.views.record(session_id) or {}).get("force_relative")
+        return (
+            "none: the rower gives force without a unit; compare within the session" if relative else "newton"
+        )
 
     def curves_by_quarter(
         self, session_id: str, points: int = curves.POINTS, rowing: str = "all"
     ) -> dict[str, Any]:
         """Four mean force curves, one per quarter of the session's strokes (rowing="easy": of its Easy
-        rowing), each `points` long from the catch to the finish, in newton (curves.py)."""
+        rowing), each `points` long from the catch to the finish, in `unit` (curves.py)."""
         if rowing not in ("all", "easy"):
             raise ValueError("rowing must be all or easy")
         rows = [{**dict(r), "force_n": json.loads(r["force"] or "[]")} for r in self._stroke_rows(session_id)]
@@ -254,7 +260,7 @@ class SessionIndex:
             "session_id": session_id,
             "rowing": rowing,
             "points": points,
-            "unit": "newton",
+            "unit": self._unit(session_id),
             "quarters": curves.quarters(chosen, points),
         }
 

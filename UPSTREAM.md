@@ -71,9 +71,10 @@ What to look for in new commits:
 - what pm5-force-logger learns about the PM5's Bluetooth data ("Notes on the PM5's Bluetooth data" in its
   `README.md`), against `src/oarlink/protocols/pm5_reader.py`; no code taken (MIT);
 - how Rowbox makes a force curve from the S4's pulses (`rowstroke.py`, `docs/s4-notes.md`), against
-  `src/oarlink/protocols/s4.py`; not used yet (GPL-3.0-or-later);
-- what skillrow finds out about the SkillRow's own service, against `src/oarlink/sources/ftms_ble.py`; facts
-  only, as it has no licence;
+  `src/oarlink/protocols/s4.py`; not used (GPL-3.0-or-later): on the author's WaterRower its curve peaks at 17 %
+  of the drive, a SmartRow's at 43 % (24 Dec 2026, other rows);
+- what skillrow finds out about the SkillRow's own service, against `src/oarlink/protocols/skillrow.py`: above
+  all the unit of its force; facts only, as it has no licence;
 - the Skandika Venn's protocol in skandika-venn-app (`Protocole.kt`), against `src/oarlink/rowers/skandika.py`;
   facts only, as it has no licence.
 

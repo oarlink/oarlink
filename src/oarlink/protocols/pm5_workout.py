@@ -454,7 +454,7 @@ class Pm5Tracker:
             self._begin(prev)
         if self.phase is not Phase.WORK:
             return out
-        if m.stroke_complete and m.force_curve_n:
+        if m.stroke_complete and m.force_curve_n and not m.capabilities.force_relative:  # apps read pounds
             self._force_n = m.force_curve_n
         if m.stroke_complete and m.work_j is not None:
             self._work_j = m.work_j
@@ -493,6 +493,8 @@ class Pm5Tracker:
 
     def force_curve_due(self, m: Metrics) -> tuple[int, ...]:
         """The force curve to send for this Metrics, if any."""
+        if m.capabilities.force_relative:
+            return ()
         return m.force_curve_n if m.stroke_complete and self.phase is Phase.WORK else ()
 
     def _begin(self, before: Metrics) -> None:

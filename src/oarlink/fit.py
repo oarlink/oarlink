@@ -39,7 +39,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from . import activity
-from .coach import drive_end, peak_position
+from .coach import drive_end, on_samples, peak_position
 from .devices_view import plain_name
 
 FIT_EPOCH = 631065600  # 1989-12-31T00:00:00Z in Unix time
@@ -380,16 +380,20 @@ def _avg(values: list[float]) -> float | None:
 
 def strokes(record: dict[str, Any]) -> list[dict[str, Any]]:
     """A saved session's strokes as dicts (its columns, power and rate 0 when not measured,
-    force_n when the source sent a force curve), as activity.py and tcxfile.py take them."""
+    force_n when the source sent a force curve, on the pulley's samples: coach.on_samples), as
+    activity.py and tcxfile.py take them."""
     forces = record.get("force_curves") or {}
     times = record.get("stroke_times") or {}
+    relative = bool(record.get("force_relative"))
     out = []
     for n, r in enumerate(record["rows"]):
         row = dict(zip(record["columns"], r, strict=True))
         row["power_w"] = row.get("power_w") or 0
         row["spm"] = row.get("spm") or 0
         if str(n) in forces:
-            row["force_n"] = forces[str(n)]
+            row["force_n"] = on_samples(forces[str(n)], row.get("length_cm"))
+            if relative:
+                row["force_relative"] = True
         if str(n) in times:
             row["drive_s"], row["recovery_s"] = times[str(n)]
         out.append(row)
@@ -435,7 +439,10 @@ def _stroke_fields(stroke: dict[str, Any]) -> dict[int, Any]:
         force += [0] * (FORCE_POINTS - len(force))
         count = drive_end(force) + 1
         curve = force[:count]
-        values.update({6: sum(curve) / count, 7: max(curve), 17: peak_position(force)})
+        values[17] = peak_position(force)
+        if stroke.get("force_relative"):  # no unit: the standard's forces are in newton
+            return values
+        values.update({6: sum(curve) / count, 7: max(curve)})
         # The curve only with its axis (the standard: always together): the handle positions, catch
         # to finish evenly spaced, need the stroke's length.
         if length_mm and count > 1:

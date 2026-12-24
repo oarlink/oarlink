@@ -99,7 +99,7 @@ import logging
 import math
 import statistics
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -356,6 +356,36 @@ def drive_end(force: list[int] | list[float]) -> int:
     if top <= 0:
         return 0
     return max(i for i, f in enumerate(force) if f > DRIVE_END_FRACTION * top)
+
+
+MIN_CURVE = 5  # fewer points than this say nothing about a curve's shape: left as they are
+NO_LENGTH_SAMPLES = 20  # the samples of a drive whose length isn't measured
+
+
+def on_samples(force: Sequence[float], length_cm: float | None = None) -> list[int]:
+    """A rower's force curve on the pulley's samples, which all the measures here are made for: FORCE_SAMPLES
+    of them, SAMPLE_CM of handle travel apart, 0 after the drive.
+
+    A pulley's own curve stays as it is. Others have their own number of points: a PM5 measures 64 times a
+    second, some 45 to 60 a drive (institute-for-open-physiology/openphys, checked on a PM5), a flywheel
+    sensor once per magnet that passes, 5 to 90. Read as pulley samples, a PM5's drive stopped halfway.
+    The whole drive is spread over the samples its length covers; its points are taken as evenly spaced."""
+    curve = list(force)
+    if len(curve) < MIN_CURVE or max(curve) <= 0:
+        return [round(f) for f in curve[:FORCE_SAMPLES]] + [0] * (FORCE_SAMPLES - len(curve))
+    if len(curve) == FORCE_SAMPLES:
+        return [round(f) for f in curve]
+    drive = curve[: drive_end(curve) + 1]
+    if len(drive) < 2:
+        return on_samples(drive[:1])
+    n = round(length_cm / SAMPLE_CM) if length_cm else NO_LENGTH_SAMPLES
+    n = max(10, min(n, FORCE_SAMPLES - 1))  # one sample left at 0: this drive isn't cut off
+    out = []
+    for k in range(n):
+        pos = k * (len(drive) - 1) / (n - 1)
+        i = min(int(pos), len(drive) - 2)
+        out.append(round(drive[i] + (drive[i + 1] - drive[i]) * (pos - i)))
+    return out + [0] * (FORCE_SAMPLES - n)
 
 
 CUT_OFF_END = 0.25  # a stroke whose last force sample is still this share of its peak: the curve was cut off
@@ -667,6 +697,13 @@ OVER_STALL_PTS = 15.0  # the stall came on this many more strokes
 OVER_BUILD_PCT = 8.0  # power rose this much: a build (a ladder, a negative split), not a hold to judge
 
 
+def without_peaks(found: Any) -> Any:
+    """The same figures without the peak force: this rower's force has no unit."""
+    if isinstance(found, dict):
+        return {k: None if k == "peak_n" else without_peaks(v) for k, v in found.items()}
+    return [without_peaks(v) for v in found] if isinstance(found, list) else found
+
+
 def over_effort(strokes: list[StrokeCurve]) -> dict | None:
     """The effort's first, middle and last thirds side by side, and what changed from first to last.
     None for an effort too short to split."""
@@ -737,7 +774,7 @@ class IntervalSummary:
     power_w: float
     stroke_rate_spm: float
     length_cm: float
-    peak_n: float
+    peak_n: float | None  # None: the rower's force has no unit
     back_share: float
     steady_back_share: float
     steady_length_cm: float
@@ -881,7 +918,7 @@ class IntervalSummary:
             "stroke_rate_spm": round(self.stroke_rate_spm, 1),
             "length_cm": round(self.length_cm, 1),
             "length_delta_cm": round(self.length_delta_cm, 1),
-            "peak_n": round(self.peak_n),
+            "peak_n": None if self.peak_n is None else round(self.peak_n),
             "finish_pct": self.finish_pct,
             "finish_low_strokes": self.finish_low_strokes,
             "expected_finish": round(self.expected_finish, 3),
@@ -945,7 +982,8 @@ class IntervalSummary:
                 if self.length_known
                 else "length not measured, "
             )
-            + f"peak {self.peak_n:.0f} N at {self.peak_at_pct:.0f}% \u00b1{self.peak_spread_pct:.1f} "
+            + ("peak " if self.peak_n is None else f"peak {self.peak_n:.0f} N ")
+            + f"at {self.peak_at_pct:.0f}% \u00b1{self.peak_spread_pct:.1f} "
             f"(Easy {self.steady_peak_at_pct:.0f}% \u00b1{self.steady_peak_spread_pct:.1f}), "
             + self._rise70_text()
             + f"finish {self.finish_pct:+d}% vs usual {self.intensity or 'Easy'} ({self.rating}), "
@@ -1000,6 +1038,7 @@ class IntervalCoach:
             None  # W', J (the coach settings, or from intervals.icu): for W'bal, with the FTP as CP
         )
         self.reference = reference
+        self.force_relative = False  # the rower's force has no unit (set_force_relative)
         # Heart-rate zones from intervals.icu ({"tops": [bpm...], "names": [...], "max_hr": bpm}), for the
         # pictures' shading; None without them.
         self.hr_zones: dict | None = None
@@ -1085,6 +1124,8 @@ class IntervalCoach:
                 self.saved_ref = self.reference()
             except Exception:
                 log.exception("Could not read the last session's Easy stroke")
+        if self.saved_ref and bool(self.saved_ref.get("force_relative")) != self.force_relative:
+            self.saved_ref = None  # from a rower that measures force another way: not to compare with
         self.baseline: dict | None = dict(self.saved_ref) if self.saved_ref else None
         self.expect = {**EXPECTED_FINISH, **((self.saved_ref or {}).get("expect") or {})}
         self.stall_usual = (self.saved_ref or {}).get("stall_usual")  # sessions.usual_stall, for the cards
@@ -1261,10 +1302,22 @@ class IntervalCoach:
         self.preview_curve = list(curve)
         self._fit_scale(curve)
 
+    def set_force_relative(self, relative: bool) -> None:
+        """Whether the rower's force has no unit (Capabilities.force_relative). Known once it is
+        connected, so before the first stroke; the shape is judged as ever, no newtons are given."""
+        if relative != self.force_relative:
+            self.force_relative = relative
+            if not self.strokes_total:
+                self.reset()
+
     def _fit_scale(self, curve, settle: bool = False) -> None:
         """Step the live curves' scale up by thirds of the ceiling for a stroke above it; with settle,
         back to the ceiling for a stroke under it outside an effort."""
         peak, c = max(curve or [0]), self.force_ceiling
+        if self.force_relative and not self.saved_ref and self.strokes_total <= 1 and peak > 0:
+            c = self.force_ceiling = self.force_top = math.ceil(
+                peak * FORCE_CEILING_X
+            )  # no usual peak to go by
         if peak > self.force_top:
             self.force_top = round(c * (1 + math.ceil((peak - c) / (c / 3)) / 3))
         elif settle and self.effort is None and peak <= c:
@@ -1550,7 +1603,7 @@ class IntervalCoach:
             power_w=statistics.fmean(stroke_power(s) for s in strokes),
             stroke_rate_spm=statistics.fmean(s.stroke_rate_spm for s in strokes),
             length_cm=statistics.fmean(s.stroke_length_cm for s in strokes),
-            peak_n=statistics.fmean(max(s.force_n) for s in strokes),
+            peak_n=None if self.force_relative else statistics.fmean(max(s.force_n) for s in strokes),
             back_share=back_share(mean_curve(strokes)),
             steady_back_share=ref["back_share"],
             steady_length_cm=ref["length_cm"],
@@ -1578,12 +1631,12 @@ class IntervalCoach:
             short_strokes=len(cut),
             shortest_cm=min(lengths),
             stall_pct=stall_pct,
-            stall_cm=stall_cm,
+            stall_cm=0.0 if self.force_relative else stall_cm,  # its samples aren't centimetres
             steady_stall_pct=stall_stats(local)[0],
             stall_thirds=tuple(stall_stats(strokes[k * n // 3 : (k + 1) * n // 3])[0] for k in range(3)),
             cut_off_pct=cut_off_pct(strokes),
             no_reference=not ref["back_share"],
-            over=over_effort(strokes),
+            over=without_peaks(over_effort(strokes)) if self.force_relative else over_effort(strokes),
         )
 
     # ------------------------------------------------------------ live cue
@@ -1695,6 +1748,8 @@ class IntervalCoach:
         from . import rhythm, steps, technique  # (steps imports this module)
 
         ladders = steps.find_ladders(self.stroke_log)
+        if self.force_relative:
+            ladders = without_peaks(ladders)
         rh = rhythm.session_rhythm(self.stroke_log, intervals, (self.saved_ref or {}).get("rhythm_last"))
         for e in (rh or {}).get("efforts", []):
             for d in intervals:
@@ -1712,9 +1767,10 @@ class IntervalCoach:
 
         drives = {row[0]: d["drive"] for row, d in phases.rows_durations(self.stroke_log)}
         k_numbers = kleshnev.session_numbers(
-            self.stroke_log, intervals, self.seat_travel, self.weight_kg, drives
+            self.stroke_log, intervals, self.seat_travel, self.weight_kg, drives, not self.force_relative
         )
         return {
+            **({"force_relative": True} if self.force_relative else {}),
             "strokes": n,
             "rowing_s": round((self.last_time or 0) - (self.first_time or 0)),
             "avg_power_w": round(self.power_total / n) if n else 0,
@@ -1769,6 +1825,7 @@ class IntervalCoach:
             "back_share": round(result["back_share"], 4),
             "length_cm": round(result["length_cm"], 1),
             "strokes": result["strokes"],
+            **({"force_relative": True} if self.force_relative else {}),
             **(
                 {"measured_length_cm": round(result["measured_length_cm"], 1)}
                 if "measured_length_cm" in result
@@ -2364,8 +2421,9 @@ def findings(intervals: list[dict]) -> list[str]:
             else _span([i["stall_pct"] for i in stalled])
         )
         cm = round(statistics.median(i["stall_cm"] for i in stalled))
+        where = f" (about {cm} cm into the drive)" if cm else ""
         out.append(
-            f"The force stalled just after the peak (about {cm} cm into the drive) in {_which(stalled, n)} "
+            f"The force stalled just after the peak{where} in {_which(stalled, n)} "
             f"({pcts} of strokes): a break in the handover after the peak. The curve can't say which one; "
             f"keeping the arms relaxed until the swing is nearly done tells legs-to-back from back-to-arms, "
             f"and a video shows it. For legs to back, Kleshnev's advice: legs first, and open the body from "

@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from . import recording
-from .coach import EXPECT_MIN, EXPECT_RANGE, FRESH_MAX_AGE_DAYS
+from .coach import EXPECT_MIN, EXPECT_RANGE, FRESH_MAX_AGE_DAYS, cut_off
 
 USUAL_STALL_MIN = 5  # efforts needed before "your usual" stall range is given
 
@@ -32,7 +32,7 @@ def _records(directory: Path, now: float, days: float) -> Iterator[dict[str, Any
             return  # newest first: the rest are older still
         coach = record.get("coach")
         if isinstance(coach, dict):
-            yield {**coach, "id": record.get("id", session_id)}
+            yield {**coach, "id": record.get("id", session_id), "source": record.get("source")}
 
 
 def latest_fresh_easy(
@@ -44,6 +44,8 @@ def latest_fresh_easy(
     for record in _records(directory, now, max_age_days):
         fresh = record.get("fresh_easy")
         if fresh and fresh.get("curve"):
+            if cut_off(fresh["curve"]) and "smartrow" not in str(record["source"] or "").lower():
+                return None  # saved before 0.2.0, which read only the first part of a PM5's drive
             return {
                 **fresh,
                 "session": record["id"],

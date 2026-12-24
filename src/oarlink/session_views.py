@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from . import fit, recording, uploads
-from .coach import dips, peak_position, stroke_shape
+from .coach import dips, on_samples, peak_position, stroke_shape
 
 EASY_FROM_S = 120.0  # Easy rowing for the dips: after the warm-up (coach.FRESH_FROM_S) ...
 AFTER_EFFORT_S = 35.0  # ... and not in an effort or this soon after one (rhythm.AFTER_EFFORT_S)
@@ -291,7 +291,7 @@ def add_dips(summary: dict[str, Any], record: dict[str, Any]) -> None:
             t = float(rows[int(key)][0])
         except (ValueError, IndexError, TypeError):
             continue
-        d = dips(force)
+        d = dips(on_samples(force, rows[int(key)][7] if len(rows[int(key)]) > 7 else None))
         if d is None:
             continue
         inside = [k for k, (_, a, b) in enumerate(spans) if a <= t <= b]

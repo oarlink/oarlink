@@ -66,7 +66,8 @@ class StrokePhase(StrEnum):
 class StrokeEvent:
     time: float
     phase: StrokePhase
-    force_curve_n: tuple[int, ...] = ()  # only with STROKE_COMPLETE, when the source measures it
+    # only with STROKE_COMPLETE, when the source measures it; newtons, unless Capabilities.force_relative
+    force_curve_n: tuple[int, ...] = ()
     work_j: float | None = None
     # With STROKE_COMPLETE: when this stroke's drive ended, from a source that knows that but not
     # when it began (a SmartRow without the drive flag). For the coach only: apps get no phases.
@@ -83,6 +84,8 @@ class Capabilities:
     heart_rate: bool = False
     stroke_phases: bool = False  # sends DRIVE_START / RECOVERY_START
     force_curve: bool = False
+    # Its force has no known unit: the shape counts, and strokes compare with each other, but no newtons.
+    force_relative: bool = False
     # Counters that wrap at a fixed value (e.g. a uint16 in FTMS), so a drop near it is a rollover.
     wraps: dict[Counter, int] = field(default_factory=dict)
     # Largest believable step of a counter between two samples; bigger steps are glitches.

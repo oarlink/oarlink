@@ -337,6 +337,10 @@ function plotCurve(g, bx, by, w, h, curve, steady, colour, gapHalf = "back", lab
 // shape or length passed a cue's threshold (coach.balance(), length_balance()).
 // Exports from newer SmartRow devices have no stroke length; curves cut off at the end leave the finish unread.
 const lengthKnown = (i) => i.length_known !== false && (i.length_cm ?? 0) > 0;
+// A rower without stroke length, or one whose force has no unit (force_relative), such as the SkillRow.
+const lengthText = (i) => lengthKnown(i) ? `${Math.round(i.length_cm)} cm` : "\u2013";
+const peakText = (i) => i.peak_n != null ? `${i.peak_n} N` : `${i.peak_at_pct ?? "\u2013"}%`;  // then: where it falls
+const forceTitle = (s, rest) => `FORCE${s.force_relative ? "" : " (N)"}${rest}`;
 const finishText = (i) => i.rating === "unknown" ? "\u2013" : signed(i.finish_pct, "%");
 
 function shapeColour(i) {
@@ -391,11 +395,11 @@ function renderSummary(last) {
     putHtml($("sMini"), `<div class="row" style="top:0;height:45%"><div class="blk" style="left:${g.force[0]}%;width:${g.force[1]}%;background:${colour}"></div></div>` +
       `<div class="row" style="top:55%;height:45%"><div class="blk" style="left:${g.steady[0]}%;width:${g.steady[1]}%;background:var(--faint)"></div></div>`);
   } else putHtml($("sMini"), "");
-  put($("sLength"), `${Math.round(last.length_cm)} cm`);
-  put($("sPeak"), `${last.peak_n} N`);
+  put($("sLength"), lengthText(last));
+  put($("sPeak"), peakText(last));
   const note = $("sNote");
   put(note, legs ? `LATE PUSH · peak ${last.peak_at_pct ?? "–"}%, Easy ${last.steady_peak_at_pct ?? "–"}%`
-    : hasBal && bal <= -1 ? `FINISH ${signed(last.finish_pct, "%")} vs Easy` : `${signed(Math.round(last.length_delta_cm), " cm")} vs Easy · ${last.strokes} strokes · ${last.stroke_rate_spm} spm`);
+    : hasBal && bal <= -1 ? `FINISH ${signed(last.finish_pct, "%")} vs Easy` : `${lengthKnown(last) ? `${signed(Math.round(last.length_delta_cm), " cm")} vs Easy · ` : ""}${last.strokes} strokes · ${last.stroke_rate_spm} spm`);
   putClass(note, legs || (hasBal && bal <= -1) ? "note warn" : "note");
   drawCurve($("sCurve"), last.curve, last.steady_curve, colour, "both");
 }
@@ -1202,7 +1206,7 @@ async function loadCurves(s) {
   $("ssCurvesText").textContent = d.text;
   const a = d.quarters[0], z = d.quarters[d.quarters.length - 1];
   const of = (q) => `${fmtTime(q.from_s)} to ${fmtTime(q.to_s)}${q.spm ? `, ${q.spm.toFixed(0)} spm` : ""}`;
-  $("ssQuartersKey").textContent = `First quarter ${of(a)} (dashed); last quarter ${of(z)} (solid); thin: the two between. Average force in newton along the drive.`;
+  $("ssQuartersKey").textContent = `First quarter ${of(a)} (dashed); last quarter ${of(z)} (solid); thin: the two between. Average force${d.force_relative ? "" : " in newton"} along the drive.`;
   $("ssPlaces").replaceChildren(...d.places.map((p, k) => {
     const b = document.createElement("button");
     b.type = "button";
@@ -1213,7 +1217,7 @@ async function loadCurves(s) {
   drawCurves();
 }
 
-function chartArea(canvas, top, bottom) {  // a canvas with a newton scale at the left
+function chartArea(canvas, top, bottom, numbers = true) {  // a canvas with a newton scale at the left
   const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return null;
   const g = cleared(canvas, w * dpr, h * dpr);
@@ -1225,21 +1229,21 @@ function chartArea(canvas, top, bottom) {  // a canvas with a newton scale at th
   const span = top - bottom, step = [10, 20, 50, 100, 200, 500].find((x) => span / x <= 5) || 1000;
   for (let v = Math.ceil(bottom / step) * step; v <= top; v += step) {
     g.strokeStyle = C.faint; g.beginPath(); g.moveTo(a.x0, a.y(v)); g.lineTo(a.x1, a.y(v)); g.stroke();
-    g.fillStyle = C.dim; g.fillText(`${v}`, a.x0 - 5, a.y(v));
+    if (numbers) { g.fillStyle = C.dim; g.fillText(`${v}`, a.x0 - 5, a.y(v)); }
   }
   g.textBaseline = "alphabetic";
   return a;
 }
 
 function drawCurves() {
-  const d = curvesData, qs = d.quarters, last = qs.length - 1, place = d.places[curvesPlace];
+  const d = curvesData, newton = d.force_relative ? "" : " newton", qs = d.quarters, last = qs.length - 1, place = d.places[curvesPlace];
   [...$("ssPlaces").children].forEach((b, k) => b.setAttribute("aria-pressed", String(k === curvesPlace)));
   // 1. the curves
   const cv = $("ssQuarters");
 
-  describe(cv, `Mean force curves. First quarter: peak ${Math.round(qs[0].peak_n)} newton at ${qs[0].peak_at_pct}% of the drive; ` +
-    `last quarter: peak ${Math.round(qs[last].peak_n)} newton at ${qs[last].peak_at_pct}%. ${d.text}`);
-  const a = chartArea(cv, Math.max(...qs.map((q) => q.peak_n)) * 1.08, 0);
+  describe(cv, `Mean force curves. First quarter: peak ${newton ? `${Math.round(qs[0].peak_n)}${newton} ` : ""}at ${qs[0].peak_at_pct}% of the drive; ` +
+    `last quarter: peak ${newton ? `${Math.round(qs[last].peak_n)}${newton} ` : ""}at ${qs[last].peak_at_pct}%. ${d.text}`);
+  const a = chartArea(cv, Math.max(...qs.map((q) => q.peak_n)) * 1.08, 0, !!newton);
   if (a) {
     const { g } = a, x = (k, n) => a.x0 + k / (n - 1) * (a.x1 - a.x0);
     const px = a.x0 + place / 100 * (a.x1 - a.x0);  // the place the other chart follows
@@ -1269,10 +1273,10 @@ function drawCurves() {
   // 2. the force at one place, over the row
   const pv = $("ssPlace"), ys = d.series.map((r) => r.n[curvesPlace]), ts = d.series.map((r) => r.t);
   const means = qs.map((q) => ys.filter((_, i) => ts[i] >= q.from_s && ts[i] <= q.to_s)).map((v) => v.reduce((p, c) => p + c, 0) / Math.max(1, v.length));
-  describe(pv, `Force at ${place}% of the drive, average per quarter: ${means.map((m) => Math.round(m)).join(", ")} newton`);
+  describe(pv, `Force at ${place}% of the drive, average per quarter: ${newton ? means.map((m) => Math.round(m)).join(", ") + newton : means.map((m) => `${Math.round(m / means[0] * 100)}%`).join(", ") + " of the first"}`);
   const sorted = [...ys].sort((p, q) => p - q), at = (f) => sorted[Math.round(f * (sorted.length - 1))];
-  const lo = at(0.02), hi = at(0.98), pad = Math.max(20, (hi - lo) * 0.2);  // a stray stroke does not set the scale
-  const b = chartArea(pv, hi + pad, Math.max(0, lo - pad));
+  const lo = at(0.02), hi = at(0.98), pad = Math.max(newton ? 20 : 1, (hi - lo) * 0.2);  // a stray stroke does not set the scale
+  const b = chartArea(pv, hi + pad, Math.max(0, lo - pad), !!newton);
   if (!b) return;
   const { g } = b, t0 = ts[0], t1 = ts[ts.length - 1] || 1, bx = (t) => b.x0 + (t - t0) / Math.max(1, t1 - t0) * (b.x1 - b.x0);
   g.save(); g.beginPath(); g.rect(b.x0, 0, b.x1 - b.x0, b.y1 + 2); g.clip();
@@ -1283,7 +1287,7 @@ function drawCurves() {
     const xa = bx(q.from_s), xb = bx(q.to_s), y = b.y(means[k]);
     g.strokeStyle = k === 0 ? C.blue : k === last ? C.amber : C.fg; g.lineWidth = 4;
     g.beginPath(); g.moveTo(xa, y); g.lineTo(xb, y); g.stroke();
-    const label = `${Math.round(means[k])} N`, up = y - 9 > b.y0 + 8 ? y - 9 : y + 20;
+    const label = newton ? `${Math.round(means[k])} N` : k === 0 ? "" : (Math.round((means[k] / means[0] - 1) * 100) ? signed(Math.round((means[k] / means[0] - 1) * 100), "%") : "same"), up = y - 9 > b.y0 + 8 ? y - 9 : y + 20;
     g.font = "700 14px system-ui, sans-serif"; g.textAlign = "center";
     g.lineWidth = 4; g.strokeStyle = C.tile; g.strokeText(label, (xa + xb) / 2, up);
     g.fillStyle = C.fg; g.fillText(label, (xa + xb) / 2, up);
@@ -1398,7 +1402,7 @@ function shapeRows(s) {
     const got = iv.filter((i) => i[key] != null), n = got.reduce((a, i) => a + (i.strokes || 1), 0);
     return got.length ? got.reduce((a, i) => a + i[key] * (i.strokes || 1), 0) / n : null;
   };
-  return SHAPE.filter((m) => easy[m.key] != null).map((m) => {
+  return SHAPE.filter((m) => easy[m.key] != null && !(m.key === "catch_cm" && s.force_relative)).map((m) => {
     const e = efforts(m.key);
     return { ...m, easy: m.show(easy[m.key]), efforts: e != null ? m.show(e) : null };
   });
@@ -1425,9 +1429,9 @@ function renderSession(s) {
   const stats = [
     ["TIME", fmtTime(s.rowing_s), `${s.strokes} strokes`],
     ["DISTANCE", fmtKm(s.distance_m), `${Math.round(s.rowing_s && s.distance_m ? s.rowing_s * 500 / s.distance_m : 0) ? fmtPace(Math.round(s.rowing_s * 500 / s.distance_m)) + " /500 m" : ""}`],
-    ["AVERAGE", `${s.avg_power_w} W`, `${s.avg_length_cm} cm strokes`],
+    ["AVERAGE", `${s.avg_power_w} W`, s.avg_length_cm ? `${s.avg_length_cm} cm strokes` : ""],
   ];
-  if (s.steady_power_w != null) stats.push(["EASY", `${s.steady_power_w} W`, `${s.steady_length_cm} cm strokes`]);
+  if (s.steady_power_w != null) stats.push(["EASY", `${s.steady_power_w} W`, s.steady_length_cm ? `${s.steady_length_cm} cm strokes` : ""]);
   if (iv.length) {
     const good = iv.filter((i) => i.rating === "good" && !i.legs_late).length;
     stats.push(["INTERVALS", `${iv.length}`, `${good} kept their shape`]);
@@ -1478,7 +1482,7 @@ function renderSession(s) {
       <div class="top"><span class="name">I${i.index} · ${fmtTime(i.duration_s)} · ${i.power_w} W</span>
         <span class="pct" style="color:${ratingColour(i)}" title="Finish: the force in the back half of the drive, against your Easy rowing">finish ${signed(i.finish_pct, "%")}</span></div>
       <canvas data-i="${i.index}" aria-hidden="true"></canvas>
-      <div class="sub">${i.stroke_rate_spm} spm · ${Math.round(i.length_cm)} cm (${signed(Math.round(i.length_delta_cm), "")}) · peak ${i.peak_n} N</div>
+      <div class="sub">${i.stroke_rate_spm} spm${lengthKnown(i) ? ` · ${Math.round(i.length_cm)} cm (${signed(Math.round(i.length_delta_cm), "")})` : ""}${i.peak_n != null ? ` · peak ${i.peak_n} N` : ""}</div>
       ${i.peak_spread_pct !== undefined ? `<div class="sub">peak at ${i.peak_at_pct}% ±${Math.round(i.peak_spread_pct)} (steady ${i.steady_peak_at_pct}% ±${Math.round(i.steady_peak_spread_pct)})</div>` : ""}
       ${i.hr_peak ? `<div class="sub">♥ ${i.hr_avg ?? "–"} avg · ${i.hr_peak} peak${i.hr_recovery !== null && i.hr_recovery !== undefined ? ` · −${i.hr_recovery} in 1 min after` : ""}</div>` : ""}
       ${flags ? `<div class="flag">${flags}</div>` : ""}</div>`;
@@ -1489,7 +1493,7 @@ function renderSession(s) {
   }
   $("ssHint").textContent = "Finish = how much of the stroke's force comes in the back half of the drive, against your " +
     "steady rowing. Peak at = where in the drive the force peaks, ± how much that varies stroke to stroke " +
-    "(the pulley measures force every 5.8 cm or so of the stroke, about 5% of the drive, so small differences mean little). " +
+    "(the coach reads some 20 points along the drive, about 5% apart, so small differences mean little). " +
     "These describe the curve, not which muscles did the work: video shows that. " +
     "Curves: grey line = your steady shape, light grey = force missing." +
     (s.heart_rate ? " Heart rate drift = extra heartbeats per watt in the second half of the steady rowing (under 5% is typical)."
@@ -1828,7 +1832,7 @@ function summaryCard(s) {
                 P, y, 30, C.dim);
   y += 46;
   const stats = [["EASY", `${s.steady_power_w} W`], ["INTERVALS", `${iv.length}`],
-                 s.heart_rate ? ["HEART RATE", `${s.heart_rate.avg}/${s.heart_rate.max}`] : ["STROKE", `${s.steady_length_cm} cm`]];
+                 s.heart_rate ? ["HEART RATE", `${s.heart_rate.avg}/${s.heart_rate.max}`] : ["STROKE", s.steady_length_cm ? `${s.steady_length_cm} cm` : "\u2013"]];
   const sw = (W - 2 * P - 2 * 20) / 3;
   stats.forEach(([l, v], k) => {
     const x = P + k * (sw + 20);
@@ -2051,7 +2055,9 @@ function effortCardTop(s, rows) {
 // pulley's, so the cards leave out what assumes the pulley: centimetres along the stroke, the sensor's
 // end, the finish and the stall after the peak.
 const isHandle = (s) => s.device === "handle";
-const curveAxis = (s) => isHandle(s) ? { xFmt: (v) => v === 0 ? "catch" : v === 140 ? "end of curve" : "" }
+const curveAxis = (s) => s.force_relative  // neither newtons nor centimetres: 20 samples from catch to finish
+  ? { xFmt: (v) => v === 0 ? "catch" : v === 120 ? "finish" : "", yFmt: () => "" }
+  : isHandle(s) ? { xFmt: (v) => v === 0 ? "catch" : v === 140 ? "end of curve" : "" }
                                      : { xFmt: (v) => v === 140 ? "140 cm" : `${v}` };
 function stallNote(s, i) {
   if (isHandle(s)) return "not judged on a handle";
@@ -2078,7 +2084,7 @@ function effortCard(s, i, rows, sharedTop = null) {
   const top = sharedTop ?? Math.max(1, ...strokes.flatMap((r) => r.force_n), ...(i.steady_curve || []),
                                     ...(strokes.length ? [] : i.curve || []));
   const yStep = niceStep(top, 7), yMax = Math.ceil(top / yStep) * yStep;  // gridlines every 100 N or so
-  const ax = cardAxes(g, text, box, { title: "FORCE (N) ALONG THE DRIVE", xMax: 140, yMax, yStep, xStep: 20,
+  const ax = cardAxes(g, text, box, { title: forceTitle(s, " ALONG THE DRIVE"), xMax: 140, yMax, yStep, xStep: 20,
                                       ...curveAxis(s) });
   const path = (curve) => {  // from the catch (0 force) out along the stroke
     g.beginPath(); g.moveTo(ax.X(0), ax.Y(0));
@@ -2230,7 +2236,7 @@ function easyCard(s, rows) {
   const fresh = (s.fresh_easy || {}).curve || [];
   const top = Math.max(1, ...strokes.flatMap((r) => r.force_n), ...fresh);
   const yStep = niceStep(top, 7), yMax = Math.ceil(top / yStep) * yStep;
-  const ax = cardAxes(g, text, box, { title: "FORCE (N) ALONG THE DRIVE", xMax: 140, yMax, yStep, xStep: 20,
+  const ax = cardAxes(g, text, box, { title: forceTitle(s, " ALONG THE DRIVE"), xMax: 140, yMax, yStep, xStep: 20,
                                       ...curveAxis(s) });
   const path = (curve) => {
     g.beginPath(); g.moveTo(ax.X(0), ax.Y(0));
@@ -2403,11 +2409,11 @@ function overCard(s) {
   const top = Math.max(1, ...T.flatMap((t) => t.curve)) * 1.3;  // room above the curves for the key
   const yStep = niceStep(top, 6), yMax = Math.ceil(top / yStep) * yStep;
   const ax = cardAxes(g, text, box, { title: `I${star.index}${star.intensity ? ` ${star.intensity.toUpperCase()}` : ""} · ` +
-                                       "FORCE (N), BY THIRDS", xMax: 140, yMax, yStep, xStep: 20,
+                                       forceTitle(s, ", BY THIRDS"), xMax: 140, yMax, yStep, xStep: 20,
                                       ...curveAxis(s) });
   T.forEach((t, k) => smoothLine(g, ax, t.curve, THIRD_COLOURS[k]));
   const names = ["first third", "middle", "last third"];
-  T.forEach((t, k) => text(`——  ${names[k]} · ${Math.round(t.power_w)} W · peak ${t.peak_n} N`,
+  T.forEach((t, k) => text(`——  ${names[k]} · ${Math.round(t.power_w)} W${t.peak_n != null ? ` · peak ${t.peak_n} N` : ""}`,
                            ax.x1, ax.y0 + 30 + k * 30, 22, THIRD_COLOURS[k], true, "right"));
   // The table: what changed, first third to last.
   const drive = efforts.some((i) => i.over.change.drive_s != null);
@@ -2462,7 +2468,7 @@ function ladderCard(s, lad, k, n) {
   tile(...box);
   const top = Math.max(1, ...st.flatMap((x) => x.curve)) * 1.3;  // room for the key
   const yStep = niceStep(top, 6), yMax = Math.ceil(top / yStep) * yStep;
-  const ax = cardAxes(g, text, box, { title: "FORCE (N), EACH STEP\u2019S AVERAGE STROKE", xMax: 140, yMax, yStep, xStep: 20,
+  const ax = cardAxes(g, text, box, { title: forceTitle(s, ", EACH STEP\u2019S AVERAGE STROKE"), xMax: 140, yMax, yStep, xStep: 20,
                                       ...curveAxis(s) });
   st.forEach((x, j) => x.curve.length && smoothLine(g, ax, x.curve, colour(j)));
   // the key: one coloured label per step, in a row along the top
@@ -2478,7 +2484,7 @@ function ladderCard(s, lad, k, n) {
   const cols = [["POWER", (x) => `${Math.round(x.power_w)} W`], ["HR", (x) => x.hr_end ?? dash],
                 ["RATE", (x) => x.spm.toFixed(1)],
                 ...(st.some((x) => x.drive_s != null) ? [["DRIVE", (x) => x.drive_s != null ? `${x.drive_s.toFixed(2)} s` : dash]] : []),
-                ["PEAK", (x) => x.peak_n != null ? `${x.peak_n} N` : dash], ["STALL", (x) => x.stall_pct != null ? `${x.stall_pct}%` : dash],
+                ...(st.some((x) => x.peak_n != null) ? [["PEAK", (x) => x.peak_n != null ? `${x.peak_n} N` : dash]] : []), ["STALL", (x) => x.stall_pct != null ? `${x.stall_pct}%` : dash],
                 ...(wb ? [["W\u2032BAL", (x) => `${wbAt(x.end_s)}%`]] : [])];
   tile(P, ty, CARD_W - 2 * P, th);
   const LABEL_W = 150, x0 = P + 24, colW = (CARD_W - 2 * P - 48 - LABEL_W) / cols.length;
@@ -2519,8 +2525,8 @@ function glossary(s) {
   return [
     ["The drive", C.fg, "The pull: from the catch (knees up, arms out) to the finish (legs flat, handle at the body). " +
       "Measured in cm of handle travel."],
-    ["Force curve", C.blue, "How hard the handle is pulled at each point of the drive, in newtons (100\u00a0N is about " +
-      "10\u00a0kg). A thin line per stroke; pink: their average, smoothed for reading; dashed: the average Easy " +
+    ["Force curve", C.blue, "How hard the handle is pulled at each point of the drive" +
+      (s.force_relative ? "; this rower gives no unit with it. " : ", in newtons (100\u00a0N is about 10\u00a0kg). ") + "A thin line per stroke; pink: their average, smoothed for reading; dashed: the average Easy " +
       "stroke it is compared with."],
     ["Effort levels", C.fg, (s.ftp
       ? `${levels}. The names follow Peloton\u2019s; the watts are what count.`
@@ -2919,7 +2925,7 @@ function drawPipView() {
     plotCurve(g, 10, top, W - 20, tilesY - top - 8, last.curve || [], last.steady_curve || [], colour, "both", false);
     const first = hasBal ? ["SHAPE", bal >= 1 ? "LATE" : bal <= -1 ? "FADED" : "GOOD", Math.abs(bal) < 1 ? C.green : C.amber]
                          : ["FINISH", signed(last.finish_pct, "%"), colour];
-    const tiles = [first, ["LENGTH", `${Math.round(last.length_cm)} cm`, C.fg], ["PEAK", `${last.peak_n} N`, C.fg]];
+    const tiles = [first, ["LENGTH", lengthText(last), C.fg], ["PEAK", peakText(last), C.fg]];
     const gap = 8, tw = (W - 20 - 2 * gap) / 3;
     tiles.forEach(([label, value, valueColour], k) => {
       const x = 10 + k * (tw + gap);

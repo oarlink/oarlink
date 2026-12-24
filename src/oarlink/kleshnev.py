@@ -121,8 +121,10 @@ def session_numbers(
     seat_travel: dict[float, float] | None = None,
     weight_kg: float = 0.0,
     drives: dict[float, float] | None = None,
+    newtons: bool = True,
 ) -> dict[str, Any] | None:
-    """Kleshnev's numbers for a session: Easy rowing, and each effort's handle drag factor."""
+    """Kleshnev's numbers for a session: Easy rowing, and each effort's handle drag factor. Without
+    `newtons` (a rower whose force has no unit) no forces, only how much the peak varies."""
     if not log:
         return None
     easy = [r for _, r in rhythm.easy_pairs(log, intervals)]
@@ -134,9 +136,9 @@ def session_numbers(
     out["rate_var_pct"] = _cv_pct([r[I_SPM] for r in easy if r[I_SPM]])
     peaks = [max(r[I_FORCE]) for r in easy if r[I_FORCE]]
     out["force_var_pct"] = _cv_pct(peaks)
-    peak = _median(peaks)
+    peak = _median(peaks) if newtons else None
     out["peak_force_n"] = round(peak) if peak else None
-    mean = _median([x for r in easy if (x := average_force(r))])
+    mean = _median([x for r in easy if (x := average_force(r))]) if newtons else None
     out["avg_force_n"] = round(mean) if mean else None
     out["force_per_kg"] = round(mean / weight_kg, 2) if mean and weight_kg else None  # the average force
     if seat_travel:

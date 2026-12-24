@@ -40,8 +40,9 @@ VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26")  # newest first; the newes
 INSTRUCTIONS = (
     "Oarlink's saved rowing sessions from an indoor rower, read only. Start with search_sessions; "
     "get_session gives one with the coach's analysis (intervals, rhythm, force curve shape, findings) "
-    "and Claude's report when there is one. Force is in newton, power in watts, times in seconds from "
-    "the first stroke. force_at_position follows the force at one place of the drive (0 = catch, "
+    "and Claude's report when there is one. Force is in newton (unless a result's "
+    "unit says otherwise), power in watts, times in seconds from the first stroke. "
+    "force_at_position follows the force at one place of the drive (0 = catch, "
     "100 = finish) over a session; curves_by_quarter gives four mean curves, one per quarter, to see "
     "how the stroke changes with fatigue. weekly_trends gives distance, time and time per zone per week."
 )
@@ -174,7 +175,7 @@ TOOLS: list[dict[str, Any]] = [
         "description": "The force at one fixed place of the drive (0 = the catch, 100 = the finish, as a "
         "share of each stroke's drive), stroke by stroke over the session, with power and stroke rate, and "
         "the mean per quarter of the session. Shows where in the stroke force fades as you tire. Needs a "
-        "rower that sends force curves (SmartRow, Concept2, a flywheel sensor).",
+        "rower that sends force curves (SmartRow, Concept2, SkillRow, a flywheel sensor).",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -190,7 +191,8 @@ TOOLS: list[dict[str, Any]] = [
         "name": "curves_by_quarter",
         "title": "Four force curves per session",
         "description": "The mean force curve of each quarter of the session's strokes, catch to finish, in "
-        "newton (not scaled, so a weaker quarter shows), with its peak and where the peak falls.",
+        "the result's unit, newton for most rowers (not scaled, so a weaker quarter shows), with its peak "
+        "and where the peak falls.",
         "inputSchema": {
             "type": "object",
             "properties": {

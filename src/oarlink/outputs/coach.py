@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from .. import coach_history
-from ..coach import CUES, FORCE_SAMPLES, NEW_SESSION_S, CoachSettings, IntervalCoach, StrokeCurve
+from ..coach import CUES, NEW_SESSION_S, CoachSettings, IntervalCoach, StrokeCurve, on_samples
 from ..metrics import Metrics
 from ..settings import zone_tops, zones_from_max
 
@@ -174,13 +174,13 @@ class CoachOutput:
         if not (m.stroke_complete and m.force_curve_n):
             return
         c = self.coach
+        c.set_force_relative(m.capabilities.force_relative)
         if self._pending_ftp is not None and (
             not c.strokes_total or c.last_time is None or m.time - c.last_time > NEW_SESSION_S
         ):
             self._use_ftp(*self._pending_ftp)  # this stroke starts a new session: now it can change
         self.strokes_seen += 1
-        force = list(m.force_curve_n)[:FORCE_SAMPLES]
-        force += [0] * (FORCE_SAMPLES - len(force))
+        force = on_samples(m.force_curve_n, m.stroke_length_cm)
         on, off = self._flag_on, self._flag_off
         timed = on and off > on and m.time - on < 10
         try:
@@ -434,7 +434,7 @@ class CoachOutput:
     def status(self) -> dict[str, Any]:
         if not self.strokes_seen:
             return {
-                "waiting": "for strokes with a force curve (SmartRow, Concept2 or a flywheel sensor)",
+                "waiting": "for strokes with a force curve (SmartRow, Concept2, SkillRow, flywheel sensor)",
                 **self.numbers(),
             }
         state = self.coach.state(self.clock())

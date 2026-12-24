@@ -498,6 +498,7 @@ class Recorder:
             "columns": COLUMNS,
             "rows": rows,
             "force_curves": {str(k): v for k, v in self._forces.items()},
+            **({"force_relative": True} if self._forces and last.capabilities.force_relative else {}),
             **({"stroke_times": {str(k): v for k, v in self._times.items()}} if self._times else {}),
             **({"rr_s": list(self._rr)} if self._rr else {}),
             **({"temperature_c": [list(x) for x in self._temperatures]} if self._temperatures else {}),

@@ -107,6 +107,8 @@ The rower and the machine:
 The coach's data:
 - intervals: the harder efforts the coach found, each against the rower's own Easy stroke.
   power_w, stroke_rate_spm, length_cm (handle travel), peak_n (peak force), drive_s.
+  With force_relative the rower gives force without a unit: read the curves for their shape only,
+  and name no newtons or centimetres.
   finish_pct: how much force is kept late in the drive against the Easy stroke (negative: the
   finish fades). stall_pct: the share of strokes with a stall, a dip in the force where the legs
   hand over to the body. drive_late / legs_late: the push comes late after the catch.

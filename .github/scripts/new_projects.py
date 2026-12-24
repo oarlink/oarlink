@@ -115,7 +115,8 @@ CODE_SEARCHES = (
     'rower stroke "0000fff0"',  # and the other one
 )
 CODE_PAGES = 3
-CODE_WAIT_S = 6.5  # GitHub allows ten code searches a minute
+CODE_WAIT_S = 10.0  # GitHub allows ten code searches a minute, and in an Action refuses some at that pace too
+CODE_ROUNDS = 2  # the searches it didn't answer, once more at the end
 
 Repo = dict[str, Any]
 
@@ -216,13 +217,15 @@ def in_code(names: set[str], since: dt.date | None) -> tuple[dict[str, list[Repo
     """For each code search, the repositories it finds that `names` doesn't have, pushed to since then;
     and the searches GitHub didn't answer, which must not cost the rest of the list."""
     found: dict[str, set[str]] = {}
-    failed = []
-    for query in CODE_SEARCHES:
-        try:
-            found[f"code: {query}"] = search_code(query)
-        except OSError as exc:
-            print(f"Not searched: {query} ({exc})", file=sys.stderr)
-            failed.append(query)
+    failed = list(CODE_SEARCHES)
+    for _ in range(CODE_ROUNDS):
+        asked, failed = failed, []
+        for query in asked:
+            try:
+                found[f"code: {query}"] = search_code(query)
+            except OSError as exc:
+                print(f"Not searched: {query} ({exc})", file=sys.stderr)
+                failed.append(query)
     repos = details(sorted({n for by in found.values() for n in by if n.lower() not in names}), since)
     return {query: [repos[n] for n in sorted(by) if n in repos] for query, by in found.items()}, failed
 

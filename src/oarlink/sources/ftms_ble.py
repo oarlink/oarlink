@@ -14,6 +14,9 @@ a non-zero value is used from then on. After PiRowFlo 1b8779c (GPL-3.0, Dec 2026
 A rower that sends no Rower Data in the first seconds is told to start, once, on its control point: some
 are said to wait for that (qdomyos-zwift tells every rower). One that sends by itself, as the ComModule
 does, is never written to.
+
+A Technogym SkillRow has a service of its own beside FTMS, with each stroke's force curve: read too
+(protocols/skillrow.py).
 """
 
 from __future__ import annotations
@@ -23,14 +26,15 @@ import contextlib
 import logging
 import re
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
 from bleak import BleakClient
 from bleak.backends.device import BLEDevice
 from bleak.backends.scanner import AdvertisementData
 
-from ..metrics import Capabilities, Sample
-from ..protocols import ftms, heartrate
+from ..metrics import Capabilities, Sample, StrokeEvent
+from ..protocols import ftms, heartrate, skillrow
 from ..waiting import within
 from . import Emit
 from .ble_link import BleLink, describe
@@ -114,10 +118,12 @@ class FtmsSource:
         self.rower_chars = 0  # Rower Data characteristics on the connected rower
         self._active: int | None = None  # the handle of the one passed on; None: not chosen yet
         self._starting: asyncio.Task[None] | None = None  # (a task nobody holds can disappear)
+        self.curves: skillrow.ForceCurve | None = None  # a SkillRow: its force curve
 
     @property
     def capabilities(self) -> Capabilities:
-        return self.decoder.capabilities()
+        caps = self.decoder.capabilities()
+        return caps if self.curves is None else replace(caps, force_curve=True, force_relative=True)
 
     @property
     def connected(self) -> bool:
@@ -142,6 +148,31 @@ class FtmsSource:
             return
         if heartrate.usable(m):
             emit(Sample(time=asyncio.get_running_loop().time(), heart_rate_bpm=m.bpm))
+
+    async def _subscribe_curve(self, client: BleakClient, emit: Emit) -> None:
+        """The SkillRow's own force curve, when the rower has it. Rowing goes on without."""
+        self.curves = None
+        if client.services.get_characteristic(skillrow.FORCE_UUID) is None:
+            return
+        curves = skillrow.ForceCurve()
+
+        def handler(feed: Callable[[bytes, float], StrokeEvent | None]) -> Callable[[Any, bytearray], None]:
+            def handle(_char: Any, data: bytearray) -> None:
+                event = feed(bytes(data), asyncio.get_running_loop().time())
+                if event is not None:
+                    emit(event)
+
+            return handle
+
+        try:
+            await client.start_notify(skillrow.FORCE_UUID, handler(curves.force))
+            if client.services.get_characteristic(skillrow.STROKE_END_UUID) is not None:
+                await client.start_notify(skillrow.STROKE_END_UUID, handler(curves.stroke_end))
+        except Exception as exc:
+            log.info("The rower doesn't give its force curve (%s)", describe(exc))
+            return
+        self.curves = curves
+        log.info("The rower sends a force curve too (Technogym SkillRow)")
 
     async def run(self, emit: Emit) -> None:
         async def subscribe(client: BleakClient) -> None:
@@ -171,6 +202,7 @@ class FtmsSource:
                     heartrate.MEASUREMENT_UUID, lambda _c, d: self.on_heart_rate(emit, bytes(d))
                 )
                 log.info("The rower relays heart rate too")
+            await self._subscribe_curve(client, emit)
             self._starting = asyncio.get_running_loop().create_task(start_if_silent(client, heard))
 
         await self.link.run(subscribe)
