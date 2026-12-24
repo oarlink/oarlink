@@ -7,6 +7,7 @@ import io
 import json
 import sys
 import urllib.error
+from email.message import Message
 from pathlib import Path
 
 import pytest
@@ -120,20 +121,55 @@ def test_code_finds_only_new_projects_pushed_to_lately(np, monkeypatch):
     monkeypatch.setattr(np, "ask", ask)
     monkeypatch.setattr(np, "CODE_SEARCHES", ("x",))
     monkeypatch.setattr(np, "search_code", lambda query: {"late/one", "old/two", "gone/three", "Known/One"})
-    found = np.in_code({"known/one"}, SINCE)
+    found, failed = np.in_code({"known/one"}, SINCE)
+    assert failed == []
     assert [r["full_name"] for r in found["code: x"]] == ["late/one"]
     assert len(bodies) == 1 and bodies[0][0] == "graphql" and "Known" not in bodies[0][1]
     assert "| https://github.com/late/one | MIT | - | 4 | code: x | Row |" in np.report(
         np.new(found, set()), SINCE, TODAY
     )
-    assert len(np.in_code({"known/one"}, None)["code: x"]) == 2
+    assert len(np.in_code({"known/one"}, None)[0]["code: x"]) == 2
+
+
+def test_a_code_search_without_an_answer_costs_only_itself(np, monkeypatch):
+    def search_code(query):
+        if query == "busy":
+            raise urllib.error.URLError("busy")
+        return {"a/b"}
+
+    monkeypatch.setattr(np, "CODE_SEARCHES", ("busy", "fine"))
+    monkeypatch.setattr(np, "search_code", search_code)
+    monkeypatch.setattr(np, "details", lambda names, since: {n: repo(n) for n in names})
+    found, failed = np.in_code(set(), SINCE)
+    assert list(found) == ["code: fine"] and failed == ["busy"]
+    text = np.report(np.new(found, set()), SINCE, TODAY, failed)
+    assert "Not searched this time, as GitHub didn't answer: code: busy.\n" in text and "a/b" in text
+
+
+@pytest.mark.parametrize(
+    ("headers", "seconds"),
+    [
+        ({"Retry-After": "45"}, 46),
+        ({"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "1030"}, 31),
+        ({"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "9000"}, 120),
+        ({"X-RateLimit-Remaining": "5", "X-RateLimit-Reset": "1030"}, 1),
+        ({}, 1),
+    ],
+)
+def test_waits_as_long_as_github_says(np, monkeypatch, headers, seconds):
+    monkeypatch.setattr(np.time, "time", lambda: 1000.0)
+    message = Message()
+    for name, value in headers.items():
+        message[name] = value
+    assert np.wait_asked(urllib.error.HTTPError("u", 429, "busy", message, None)) == seconds
+    assert np.wait_asked(urllib.error.URLError("no network")) == 0
 
 
 @pytest.mark.parametrize("option", [[], ["--all"]])
 def test_main_writes_the_file(np, monkeypatch, tmp_path, option):
     asked = []
     monkeypatch.setattr(np, "search", lambda query, since: asked.append(since) or [repo("a/b")])
-    monkeypatch.setattr(np, "in_code", lambda names, since: {"code: x": [repo("c/d")]})
+    monkeypatch.setattr(np, "in_code", lambda names, since: ({"code: x": [repo("c/d")]}, []))
     monkeypatch.setattr(sys, "argv", ["new_projects.py", *option, str(tmp_path / "list.md")])
     np.main()
     text = (tmp_path / "list.md").read_text(encoding="utf-8")
