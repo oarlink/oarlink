@@ -12,8 +12,7 @@ Oarlink reads one rower at a time. Choose it under **Settings, Rower**: first th
 | [SmartRow pulley](#smartrow) | Bluetooth | yes |
 | [Concept2 PM5](#concept2) | Bluetooth | yes |
 | [Concept2 PM3, PM4 or PM5](#concept2) | USB cable | yes |
-| [Other brands](#other-brands): Domyos, Echelon, First Degree Fitness, FitShow, iConsole, Kettler, Merach, NordicTrack, Pafers, ProForm, Skandika Venn, SportPlus, Sportstech | most over Bluetooth | no |
-| [Technogym SkillRow](#technogym-skillrow) | Bluetooth | its shape, without newtons |
+| [Other brands](#other-brands): Domyos, Echelon, First Degree Fitness, FitShow, iConsole, Kettler, Merach, NordicTrack, Pafers, ProForm, Skandika Venn, SportPlus, Sportstech, Technogym SkillRow | most over Bluetooth | only the SkillRow, without newtons |
 | [Any other Bluetooth rower](#any-other-bluetooth-rower) (FTMS) | Bluetooth | no |
 | [A rower without electronics](#a-rower-without-electronics) | a sensor at the flywheel, on the Pi's GPIO | yes |
 
@@ -49,7 +48,7 @@ The SmartRow pulley on a WaterRower, over Bluetooth. Oarlink reads its force cur
 
 ## Other brands
 
-These speak a protocol of their maker's. In Settings, choose **Another brand** and then yours. With **Find it for me**, Oarlink looks for the ones that say *automatically* here:
+These speak a protocol of their maker's; the SkillRow does so only for its force curve. In Settings, choose **Another brand** and then yours. With **Find it for me**, Oarlink looks for the ones that say *automatically* here:
 
 | Rower | How it connects | Recognised by | Chosen how |
 |---|---|---|---|
@@ -67,6 +66,7 @@ These speak a protocol of their maker's. In Settings, choose **Another brand** a
 | SportPlus | Bluetooth | `CARE...`, `VMAX...` | automatically |
 | SportPlus with a Cardiofit console, as the SP-MR-009 | Bluetooth | `Cardiofit` (shared with bikes and treadmills) | in Settings |
 | Sportstech | Bluetooth | `EW-ST-` | automatically |
+| [Technogym SkillRow](#technogym-skillrow) | Bluetooth | it is an FTMS rower | as [any other Bluetooth rower](#any-other-bluetooth-rower) |
 
 Oarlink reads them as [qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) does, ported from it. The Cardiofit console follows [Rudero](https://github.com/sr258/rudero)'s description, the Skandika Venn that of [skandika-venn-app](https://github.com/pickle-dev-fr/skandika-venn-app), and First Degree Fitness those of [splits](https://github.com/dgloeckner/splits) and [fdf-console-monitor](https://github.com/stefanjenkner/fdf-console-monitor).
 
@@ -82,9 +82,9 @@ These rowers send fewer numbers than a SmartRow or a Concept2. Where one leaves 
 
 The monitor sends one message per stroke: distance, pace, stroke rate and power. Oarlink counts the strokes, keeps the time, and works out the calories with the formula the monitor uses too. The coach stays quiet, as there is no force curve. A heart rate strap on the monitor is not read: connect it to Oarlink instead.
 
-## Technogym SkillRow
+### Technogym SkillRow
 
-**Not tried on a SkillRow yet.** It is an [FTMS rower](#any-other-bluetooth-rower), so **Find it myself** finds it. It also sends the force of each stroke, in a form [skillrow](https://github.com/tigerstrake/skillrow) describes. What those numbers are in newtons isn't known, so Oarlink shows the curve without a unit: the coach judges its shape and compares your strokes, but there is no peak force, no force per kg, no force in the FIT file and no curve on the PM5 that apps see. The SkillRow gives no stroke length, so the coach says nothing about that. If you have one, [tell us](https://github.com/oarlink/oarlink/issues/new?template=hardware-report.yml) what you see.
+**Not tried on a SkillRow yet.** It is an [FTMS rower](#any-other-bluetooth-rower), so choose **Any other Bluetooth rower**, or leave it on **Find it myself**. It also sends the force of each stroke, in a form [skillrow](https://github.com/tigerstrake/skillrow) describes. What those numbers are in newtons isn't known, so Oarlink shows the curve without a unit: the coach judges its shape and compares your strokes, but there is no peak force, no force per kg, no force in the FIT file and no curve on the PM5 that apps see. The SkillRow gives no stroke length, so the coach says nothing about that. If you have one, [tell us](https://github.com/oarlink/oarlink/issues/new?template=hardware-report.yml) what you see.
 
 ## Any other Bluetooth rower
 
