@@ -10,7 +10,8 @@ import pytest
 
 import oarlink
 
-RULES = Path(oarlink.__file__).parent / "web" / "settings-rules.js"
+WEB = Path(oarlink.__file__).parent / "web"
+RULES = WEB / "settings-rules.js"
 
 # Only what settings-rules.js asks of a page: elements by id, each its own label
 PAGE = """
@@ -71,3 +72,86 @@ def test_switches_show_what_the_pi_has(tmp_path):
     assert seen["save_on_again"] == on  # the page remembers them
     assert seen["off_on_the_pi"] == off  # but what the Pi says goes first
     assert seen["save_off_on_the_pi"] == {**off, "greyed": True}
+
+
+# What settings-save.js asks of settings.js, on a clock a hundred times as fast. The Pi here can
+# leave a save without an answer: `quiet`.
+SAVE_PAGE = """
+const realTimeout = setTimeout;
+global.setTimeout = (f, ms) => realTimeout(f, (ms || 0) / 100);
+const listeners = {};
+$("settings").addEventListener = (type, f) => { listeners[type] = f; };
+$("changes").closest = () => ({ classList: { toggle() {} } });
+global.settingsProblem = () => {};
+const stored = new Map();
+global.sessionStorage = {
+  getItem: (k) => (stored.has(k) ? stored.get(k) : null),
+  setItem: (k, v) => stored.set(k, v), removeItem: (k) => stored.delete(k),
+};
+const pi = { outputs: { heart_rate_sensor: true, smartrow_copy: true, ant: true } };
+const KEYS = Object.keys(pi.outputs);
+let quiet = false;
+const copy = () => JSON.parse(JSON.stringify(pi));
+const answer = () => ({ settings: copy(), needs_restart: [], session_running: false });
+global.api = async (path, body, waitMs) => {
+  if (quiet) {
+    await new Promise((_, no) => { if (waitMs) setTimeout(() => no(new Error("aborted")), waitMs); });
+  }
+  if (body) Object.assign(pi.outputs, body.outputs);
+  return answer();
+};
+global.formSettings = () => ({ outputs: Object.fromEntries(KEYS.map((k) => [k, $(k).checked])) });
+global.fillForm = async () => { for (const k of KEYS) $(k).checked = pi.outputs[k]; return answer(); };
+"""
+
+SAVE_STEPS = """
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const turn = (id, on) => { $(id).checked = on; listeners.change({ target: $(id) }); };
+const seen = () => ({
+  text: $("changes").textContent, again: !$("save-again").hidden, pi: { ...pi.outputs },
+});
+(async () => {
+  const out = {};
+  await fillForm();
+  quiet = true;
+  turn("smartrow_copy", false);
+  await wait(3000);
+  out.waiting = seen();
+  turn("ant", false);
+  await wait(30000);
+  out.gave_up = seen();
+  quiet = false;
+  saveUnanswered();  // the page's next look at the Pi
+  await wait(2000);
+  out.answered = seen();
+  quiet = true;
+  turn("ant", true);
+  await wait(15000);
+  turn("ant", false);  // put back as it was: nothing left to save
+  await wait(2000);
+  out.put_back = seen();
+  out.kept = stored.size;
+  console.log(JSON.stringify(out));
+  process.exit(0);
+})();
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node")
+def test_a_save_without_an_answer_is_said_and_sent_again(tmp_path):
+    """24 Dec 2026: with no answer from the Pi the page waited without end, kept saying "Saved." and
+    sent no later change either."""
+    script = tmp_path / "save.js"
+    save = (WEB / "settings-save.js").read_text(encoding="utf-8")
+    script.write_text(PAGE + SAVE_PAGE + save + SAVE_STEPS, encoding="utf-8")
+    run = subprocess.run(["node", str(script)], capture_output=True, text=True, timeout=30, encoding="utf-8")
+    assert run.returncode == 0, run.stderr
+    seen = json.loads(run.stdout)
+    before = {"heart_rate_sensor": True, "smartrow_copy": True, "ant": True}
+    after = {**before, "smartrow_copy": False, "ant": False}
+    assert seen["waiting"] == {"text": "Saving\u2026", "again": False, "pi": before}
+    assert seen["gave_up"]["text"].startswith("Not saved: Oarlink does not answer.")
+    assert seen["gave_up"]["again"] and seen["gave_up"]["pi"] == before
+    assert seen["answered"] == {"text": "Saved.", "again": False, "pi": after}
+    assert not seen["put_back"]["again"] and seen["put_back"]["pi"] == after
+    assert seen["kept"] == 0

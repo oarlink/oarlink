@@ -67,15 +67,24 @@ function numbersText(c) {
   return `In use: ${parts.join(" · ")}.`;
 }
 
-async function api(path, body) {
+// `waitMs`: give up after this long without an answer (an error without a status, as when the Pi is off)
+async function api(path, body, waitMs) {
   const options = body === undefined ? {} : {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
     keepalive: true,  // a change made just before leaving the page still arrives
   };
-  const response = await fetch(path, options);
-  const data = await response.json().catch(() => ({}));
+  const stop = waitMs ? new AbortController() : null;
+  if (stop) options.signal = stop.signal;
+  const timer = stop && setTimeout(() => stop.abort(), waitMs);
+  let response, data;
+  try {
+    response = await fetch(path, options);
+    data = await response.json().catch((e) => { if (stop && stop.signal.aborted) throw e; return {}; });
+  } finally {
+    clearTimeout(timer);
+  }
   if (response.status === 401) { toLogin(); return new Promise(() => {}); }  // this page goes: nothing to say
   if (!response.ok) {
     const e = new Error(data.error || response.statusText);
@@ -153,6 +162,7 @@ async function refresh() {
     hide($("claude-problem"), !(cl && cl.problem));
     put($("claude-problem"), cl && cl.problem ? `The last report was not written: ${cl.problem}.` : "");
     showSettings();  // (also redraws the sections' states)
+    if (window.saveUnanswered) window.saveUnanswered();  // the Pi answers: a change it missed goes again
     if (!formFilled) { fillForm(); loadUpdate(); }
     if (updateWatch) {
       restartWatch = null;  // the update says itself how it ends

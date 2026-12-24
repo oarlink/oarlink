@@ -11,6 +11,9 @@
   let waiting = [];        // what a restart is needed for
   let rowing = false;
   let failed = "";         // why the last change is not saved
+  let unanswered = false;  // the Pi gave no answer to it: sent again once it does
+  let slow = false;        // the save under way takes longer than a moment
+  const SLOW_MS = 1000, GIVE_UP_MS = 10000;  // 24 Dec 2026: a save without an answer hung the page, which said "Saved."
   let busy = null;         // the save under way
   let again = false;
   // A change made while logged out, over the login page and back (this tab only)
@@ -59,7 +62,8 @@
 
   function draw() {
     const n = waiting.length, need = missing();
-    const text = failed ? `Not saved: ${failed}`
+    const text = slow ? "Saving…"
+      : failed ? `Not saved: ${failed}`
       : need.length ? need[0][2]
       : n ? `Saved. ${n} change${n > 1 ? "s need" : " needs"} a restart.`
       : justSaved ? "Saved." : "Changes are saved as you make them.";
@@ -73,7 +77,10 @@
   async function send(target) {
     const now = form();
     const keys = changes(now);
-    if (!keys.some((k) => !FOLLOWS.has(k)) && !(target && keys.length)) return;
+    if (!keys.some((k) => !FOLLOWS.has(k)) && !(target && keys.length)) {
+      if (unanswered) { unanswered = false; failed = ""; keepUnsent(null); }  // put back as it was
+      return;
+    }
     const body = {};
     for (const k of keys) {
       const [section, key] = k.split(".");
@@ -82,8 +89,9 @@
     try {
       // Logged out meanwhile: api() goes to the login, and the change is saved on coming back
       keepUnsent(body);
-      const r = await api("/api/settings", body);
+      const r = await api("/api/settings", body, GIVE_UP_MS);
       keepUnsent(null);
+      unanswered = false;
       const before = onPi;
       onPi = flat(r.settings);
       for (const k of keys) saved[k] = now[k];
@@ -99,7 +107,8 @@
       const other = Object.keys(now).some((k) => !keys.includes(k) && !FOLLOWS.has(k) && onPi[k] !== before[k]);
       if (other) await fillForm();
     } catch (e) {
-      keepUnsent(null);
+      unanswered = !e.status;
+      if (!unanswered) keepUnsent(null);  // without an answer it is kept, also over a reload
       if (e.status === 400) {  // this value can't be: say so where it was typed, and keep the rest going
         const why = e.message.replace(/^\w+\.\w+:? /, "");
         for (const k of keys) if (!FOLLOWS.has(k)) refused.set(k, now[k]);
@@ -107,7 +116,7 @@
         else failed = why;
         if (target && target.type === "checkbox") { target.checked = !target.checked; if (window.applyRules) window.applyRules(); }
       } else {
-        failed = e.status ? e.message : "Oarlink does not answer.";
+        failed = e.status ? e.message : "Oarlink does not answer. It is tried again by itself.";
       }
     }
   }
@@ -116,18 +125,26 @@
   function save(target) {
     if (!saved) return Promise.resolve();
     if (busy) { again = target || true; return busy; }
+    const timer = setTimeout(() => { slow = true; draw(); }, SLOW_MS);
     busy = (async () => {
-      let t = target;
-      do {
-        again = false;
-        await send(t);
-        t = again === true ? null : again;
-      } while (again);
-      busy = null;
-      draw();
+      try {
+        let t = target;
+        do {
+          again = false;
+          await send(t);
+          t = again === true ? null : again;
+        } while (again);
+      } finally {
+        clearTimeout(timer);
+        busy = null;
+        slow = false;
+        draw();
+      }
     })();
     return busy;
   }
+
+  window.saveUnanswered = () => { if (unanswered && !busy) save($("save-again")); };  // as the button does
 
   function changedAt(target) {
     if (!saved || !target.id && !target.name) return;
@@ -183,6 +200,7 @@
     waiting = answer.needs_restart || [];
     rowing = answer.session_running;
     failed = lost;
+    unanswered = false;
     refused.clear();
     draw();
     return answer;
