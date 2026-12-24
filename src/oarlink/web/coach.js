@@ -3196,7 +3196,7 @@ poll();
   async function refresh() {
     try {
       const h = await (await fetch("/api/handle", { cache: "no-store" })).json();
-      btn.hidden = !h.enabled;
+      hide(btn, !h.enabled);
       if (!dlg.open) return;
       if (h.qr) $("handleQr").src = h.qr;
       $("handleQr").hidden = !h.qr;
@@ -3211,6 +3211,7 @@ poll();
   });
   $("handleClose").addEventListener("click", () => dlg.close());
   dlg.addEventListener("close", () => { clearInterval(timer); timer = null; });
+  $("menuBtn").addEventListener("click", refresh);  // turned on or off in Settings on another device
   refresh();
 })();
 
