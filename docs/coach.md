@@ -6,23 +6,13 @@ The coach is on by default and works from the force curve: a SmartRow pulley, a 
 
 ## While you row
 
-- **Full screen.** The live page is made for the whole screen, without the browser's bars: tap **Full screen** at the top before you row (on a phone: under **Options**). It stays on when you open **Settings** or **Devices**. Tap **Exit full screen** under **Options** to leave. The button is not there where the browser has no full screen, such as on an iPhone. On Android it can also [start in full screen](#start-in-full-screen-on-android) from an icon.
+- **Full screen.** The live page is made for the whole screen, without the browser's bars: tap **Full screen** at the top before you row (on a phone: under **Options**). It stays on when you open **Settings** or **Devices**. Oarlink remembers it on that device: the next time you open the live page, the first tap anywhere brings full screen back (a browser doesn't let a page do so by itself). Tap **Exit full screen** under **Options** to leave it for good. The button is not there where the browser has no full screen, such as on an iPhone. To open Oarlink from an icon, choose **Add to home screen** in the browser's menu.
 - **Your Easy stroke.** In the warm-up the curve area shows your Easy shape from your last row; then the coach learns today's, and each stroke is drawn over it.
 - **Efforts.** The coach finds your harder efforts by itself, compares each with your Easy stroke, and cues you during it: stronger finish, earlier push, longer strokes, better transition. Between efforts it cues your Easy rowing. **Stronger finish** is a short reminder: about five strokes, once per effort or stretch of Easy rowing. A finish that keeps fading is often tiredness or strength, so the coach then keeps quiet about it, shows **…** unless there is something else to say, and tells you in the summary.
 - **Rhythm.** The drive against the recovery, with an aim that moves with your stroke rate: about 1:2.2 at 20 strokes a minute, 1:1.5 at 30.
 - **Planned workouts.** A FIT workout file in the workouts folder (`/var/lib/oarlink/workouts`, for example exported from intervals.icu) is followed from your next stroke, with each step's target, a countdown and beeps.
 - **Your numbers.** FTP, W′ and heart-rate zones from **Settings, Coach**, or from intervals.icu once linked. Without an FTP, the power zones are set from today's Easy rowing.
 - **On the page.** **Options, Voice** says the cues out loud (on that tablet or phone); **Live cues** off rows without cues, with the summary afterwards.
-
-### Start in full screen on Android
-
-A page can only go to full screen from a tap. Installed as an app, Oarlink starts in it. On some tablets Android's bars stay until you tap the live page once. Chrome installs apps from secure (https) addresses only, and Oarlink's own page is plain http on your home network, so you first tell Chrome to accept that one address:
-
-1. Open `chrome://flags/#unsafely-treat-insecure-origin-as-secure` in Chrome.
-2. Fill in Oarlink's address as it stands in the address bar, such as `http://raspberrypi.local`, choose **Enabled** and tap **Relaunch**.
-3. Open Oarlink's page and choose **Add to home screen** in Chrome's menu (⋮), then **Install**, not **Create shortcut**: a shortcut opens with the address bar.
-
-The exception holds for that address only, and in Chrome on that device only. Leave it out on a device you also use on networks you don't trust. Swipe from the edge of the screen to see Android's bars.
 
 ## With a seat sensor
 

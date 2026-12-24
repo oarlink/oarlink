@@ -3022,9 +3022,10 @@ setInterval(drawPip, 500);
 // the address bar; full screen hides it (and the status bar) until you leave it. Not offered
 // where the browser can't, or when the page already runs as an installed app without bars.
 //
-// An installed app asks for full screen in its manifest, but on some Android devices Chrome leaves
-// the bars until a tap (24 Dec 2026: a Galaxy Tab S9). There the first tap asks for it again, unless
-// you left full screen yourself; and the button is there too.
+// A page can't go to full screen by itself, only from a tap. So the choice is kept on the device: once
+// you tapped Full screen, the first tap anywhere brings it back each time the page opens, until you tap
+// Exit full screen. However it was opened: an app installed on a Galaxy Tab S9 (24 Dec 2026) kept its
+// bars and didn't say it was an app.
 
 const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement;
 const fsEnabled = document.fullscreenEnabled || document.webkitFullscreenEnabled;
@@ -3032,12 +3033,18 @@ const standalone = window.matchMedia("(display-mode: standalone), (display-mode:
 // An iPad's own bar stays in an app ("standalone" in navigator), and a computer's window is no screen
 const androidApp = standalone && !("standalone" in navigator) && window.matchMedia("(pointer: coarse)").matches;
 const barsLeft = () => androidApp && !fsElement() && window.innerHeight < screen.height - 8;
-let leftFull = false;
+let leftFull = false, wantFull = false;
+try { wantFull = localStorage.getItem("fullScreen") === "on"; } catch (e) { /* storage off: ask each time */ }
 function showFullButton() {
   put($("full"), fsElement() ? "Exit full screen" : "Full screen");
   hide($("full"), !fsEnabled || (standalone && !fsElement() && !barsLeft()));
   hide($("fullHint"), !fsEnabled || (standalone && !barsLeft()) || !!fsElement() || reviewing ||
     !!(state && (state.rowing || (state.session && state.session.session))));  // not in a pause: it pushed Done aside
+}
+function chooseFull() {  // by the button: remembered on this device
+  wantFull = !fsElement();
+  try { localStorage.setItem("fullScreen", wantFull ? "on" : "off"); } catch (e) { /* not kept: fine */ }
+  toggleFull();
 }
 async function toggleFull() {
   try {
@@ -3049,16 +3056,19 @@ async function toggleFull() {
   } catch (e) { /* refused (not from a tap, or not allowed here): nothing changes */ }
 }
 if (fsEnabled) {
-  $("full").addEventListener("click", toggleFull);
-  $("fullHint").addEventListener("click", toggleFull);
+  $("full").addEventListener("click", chooseFull);
+  $("fullHint").addEventListener("click", chooseFull);
   showFullButton();
-  document.addEventListener("fullscreenchange", () => { leftFull = !fsElement(); showFullButton(); });
-  document.addEventListener("webkitfullscreenchange", showFullButton);
+  // left by a swipe or Back: not again until the page is opened anew
+  const changed = () => { leftFull = !fsElement(); showFullButton(); };
+  document.addEventListener("fullscreenchange", changed);
+  document.addEventListener("webkitfullscreenchange", changed);
   window.addEventListener("resize", showFullButton);
-  if (androidApp) document.addEventListener("click", (e) => {
+  document.addEventListener("click", (e) => {
+    if (leftFull || fsElement() || !(standalone ? barsLeft() : wantFull)) return;
     // a link may open another page, which leaves full screen again; the buttons do it themselves
-    if (!leftFull && barsLeft() && !e.target.closest("a[href], #full, #fullHint")) toggleFull();
-  });
+    if (!e.target.closest("a[href], #full, #fullHint")) toggleFull();
+  }, true);  // before the Options button, which keeps its tap to itself
 }
 
 // ------------------------------------------------------------------ app install and screen awake
