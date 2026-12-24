@@ -44,6 +44,17 @@ def test_the_copies_stay_on_without_ftms_or_pm5():
     assert t.outputs.smartrow_copy and t.outputs.seat_pod_copy
 
 
+@pytest.mark.parametrize("strap", [True, False])
+def test_the_heart_rate_sensor_stays_on_by_itself(strap):
+    """24 Dec 2026, David: Oarlink HR beside the SmartRow app's copy, with FTMS and PM5 off. Without
+    a strap too: a rower can give the heart rate."""
+    s = settings.Settings()
+    s.outputs.ftms = s.outputs.pm5 = False
+    s.heart_rate.ant_strap, s.heart_rate.ble_strap = strap, False
+    s.outputs.heart_rate_sensor = True
+    assert settings.tidy(s).outputs.heart_rate_sensor
+
+
 def test_unknown_keys_are_ignored(tmp_path, caplog):
     path = tmp_path / "s.toml"
     path.write_text('[source]\nkind = "s4"\ncolour = "red"\n[extra]\nx = 1\n')

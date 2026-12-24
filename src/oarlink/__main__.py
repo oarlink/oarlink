@@ -871,7 +871,7 @@ class Runtime:
                 )
             # The heart rate as a sensor of its own, for apps that take it only from one (CityRow Go):
             # with the cycling profiles, so on a second dongle it leaves the rowing apps their room
-            if s.outputs.heart_rate_sensor and (s.outputs.ftms or s.outputs.pm5):
+            if s.outputs.heart_rate_sensor:
                 made["hr_sensor"] = HeartRatePersona(s.outputs.name)
             # radio_layout places them on the dongles with room; the copies are offered below on
             # the radio radio_layout put them on

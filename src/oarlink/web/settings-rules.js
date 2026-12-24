@@ -23,7 +23,6 @@
   // [the input, when it can apply]: hidden otherwise
   const SHOW = [
     ["ble-beside-ant", () => on("ant-strap") && on("ble-strap")],
-    ["heart_rate_sensor", () => (on("ftms") || on("pm5")) && (on("ant-strap") || on("ble-strap"))],
     ["smartrow_copy", () => ["auto", "smartrow"].includes(kind()) && canCopy()],
     ["seat_pod_copy", () => seatPod() && canCopy()],
     ["one-radio-profile", () => window.radioAdapters === undefined || dongles() === 0],

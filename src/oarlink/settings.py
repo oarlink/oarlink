@@ -373,8 +373,6 @@ def tidy(s: Settings) -> Settings:
     hr = s.heart_rate
     hr.ble_beside_ant = hr.ble_beside_ant and hr.ant_strap and hr.ble_strap
     o = s.outputs
-    for_apps = o.ftms or o.pm5
-    o.heart_rate_sensor = o.heart_rate_sensor and for_apps and (hr.ant_strap or hr.ble_strap)
     o.smartrow_copy = o.smartrow_copy and s.source.kind in ("auto", "smartrow")
     o.seat_pod_copy = o.seat_pod_copy and s.coach.enabled and s.coach.seat_sensor == "pod"
     if not s.sessions.save:  # uploads and Claude's report work on saved sessions

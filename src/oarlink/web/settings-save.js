@@ -28,8 +28,8 @@
 
   // What the Pi switches off while it can't apply (settings.py tidy). The page remembers these, so
   // turning Save sessions off and on again brings Strava back.
-  const FOLLOWS = new Set(["heart_rate.ble_beside_ant", "outputs.heart_rate_sensor", "outputs.smartrow_copy",
-    "outputs.seat_pod_copy", "uploads.intervals", "uploads.strava", "claude.enabled"]);
+  const FOLLOWS = new Set(["heart_rate.ble_beside_ant", "outputs.smartrow_copy", "outputs.seat_pod_copy",
+    "uploads.intervals", "uploads.strava", "claude.enabled"]);
 
   // A choice that needs one more answer before it can be used: kept on the page until then
   const NEEDS = [

@@ -16,7 +16,7 @@ Turn the rower on or start rowing, then look for the device below in your app.
 | Bike apps, bike computers, watches without rowing (Garmin Venu, Vivoactive, Instinct) | **Oarlink Bike** | Off by default: turn on the bike, Cycling Power and/or Speed and Cadence in Settings. Speed comes from your pace, cadence is your stroke rate. Set the watch's wheel size to the one in Settings (2096 mm by default). |
 | The SmartRow app | the pulley's own name (Oarlink's copy) | With a SmartRow and a dongle. The app keeps working while Oarlink reads the pulley. |
 | The Quiske app | **\<pod's name\> Oarlink** | With the Quiske pod as seat sensor and a dongle. The pod takes one app at a time; through the copy, the app drives the pod while Oarlink reads along. |
-| Apps that take heart rate only from a sensor of their own (such as CityRow) | **Oarlink HR** | Off by default. Most rowing apps don't need it: they read heart rate from Oarlink. |
+| Apps that take heart rate only from a sensor of their own (such as CityRow) | **Oarlink HR** | Off by default. It works on its own, whatever else you turn on, and passes on the heart rate of your strap or your rower. Most rowing apps don't need it: they read heart rate from Oarlink. |
 | A Garmin watch with a Connect IQ rowing app | in the app: the pulley's copy, or **Oarlink** | Tried with Rower.IQ on a Fenix: pace, stroke rate, distance, work per stroke and force came through. |
 | Home Assistant | MQTT | See [Sessions and services](sessions.md#mqtt-and-home-assistant). |
 

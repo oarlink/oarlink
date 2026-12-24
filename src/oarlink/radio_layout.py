@@ -47,7 +47,7 @@ def wanted_for_apps(s: Settings, kind: str | None = None) -> list[str]:
     out = [k for k in ROWING if getattr(o, k)]
     if o.cps or o.csc or o.ftms_bike:
         out.append("bike")
-    if o.heart_rate_sensor and (o.ftms or o.pm5):
+    if o.heart_rate_sensor:
         out.append("hr_sensor")
     if o.smartrow_copy and kind in ("auto", "smartrow"):
         out.append("smartrow_copy")

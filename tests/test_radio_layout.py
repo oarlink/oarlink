@@ -132,6 +132,18 @@ def test_a_copy_needs_no_other_device() -> None:
     ]
 
 
+def test_the_heart_rate_sensor_needs_no_other_device() -> None:
+    """24 Dec 2026, David: Oarlink HR for the SmartRow app beside its copy, without FTMS or PM5."""
+    s = settings(ftms=False, pm5=False, heart_rate_sensor=True, smartrow_copy=False)
+    for adapters, name in ((ALL, "hci2"), ([BUILTIN, DONGLE], DONGLE.name), ([BUILTIN], "hci0")):
+        lay = radio_layout.layout(s, adapters, "smartrow")
+        assert [(a.name, keys) for a, keys in lay.groups] == [(name, ["hr_sensor"])]
+        assert lay.unplaced == []
+    s.outputs.smartrow_copy = True
+    lay = radio_layout.layout(s, ALL, "smartrow")
+    assert [(a.name, keys) for a, keys in lay.groups] == [("hci2", ["hr_sensor", "smartrow_copy"])]
+
+
 def test_the_built_in_radio_is_left_alone_for_a_copy_it_cannot_offer() -> None:
     lay = radio_layout.layout(settings(ftms=False, pm5=False, smartrow_copy=True), [BUILTIN], "smartrow")
     assert not any(keys for _, keys in lay.groups) and lay.unplaced == []
