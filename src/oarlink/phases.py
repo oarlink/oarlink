@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import math
 import statistics
+from bisect import bisect_left
 from collections.abc import Sequence
 
 SMOOTH = 5  # readings averaged (about 0.05 s): the lidar reads whole centimetres
@@ -95,8 +96,15 @@ def _rest(cms: list[float], lo: int, hi: int, top: bool) -> float:
 
 
 def _speed(ts: list[float], cms: list[float], k: int) -> float:
-    """cm/s at reading k: the slope of a line through the readings within SPEED_S of it."""
-    idx = [j for j in range(len(ts)) if abs(ts[j] - ts[k]) <= SPEED_S]
+    """cm/s at reading k: the slope of a line through the readings within SPEED_S of it (ts rises)."""
+    # Only the neighbours: going through the whole stroke for each reading held up Oarlink for 0.15 s
+    # at every stroke on a Pi 3B with the pod's 100 readings a second (24 Dec 2026).
+    idx = []
+    for j in range(bisect_left(ts, ts[k] - 2 * SPEED_S), len(ts)):
+        if ts[j] - ts[k] > SPEED_S:
+            break
+        if ts[k] - ts[j] <= SPEED_S:
+            idx.append(j)
     if len(idx) < 3:
         return 0.0
     mt = sum(ts[j] for j in idx) / len(idx)

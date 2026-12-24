@@ -3,7 +3,10 @@
 Left out: the tests of its replay tool, its bridge and its film mode."""
 
 import math
+import statistics
 import unittest
+
+import pytest
 
 from oarlink import phases, rhythm
 
@@ -252,3 +255,27 @@ class HarderSeatTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_the_seats_speed_looks_only_at_the_readings_nearby():
+    """24 Dec 2026: with the pod's 100 readings a second, going through the whole stroke for every
+    reading held up Oarlink for 0.15 s at every stroke on a Pi 3B."""
+
+    class Counting(list):
+        looked = 0
+
+        def __getitem__(self, i):
+            Counting.looked += 1
+            return super().__getitem__(i)
+
+    ts = Counting(i * 0.01 + (0.003 if i % 7 == 0 else 0.0) for i in range(400))
+    cms = [30.0 + 20 * math.sin(t) for t in list(ts)]
+    for k in range(0, 400, 9):
+        near = [j for j in range(400) if abs(list(ts)[j] - list(ts)[k]) <= phases.SPEED_S]
+        mt, mc = (statistics.fmean(v[j] for j in near) for v in (list(ts), cms))
+        slope = sum((list(ts)[j] - mt) * (cms[j] - mc) for j in near) / sum(
+            (list(ts)[j] - mt) ** 2 for j in near
+        )
+        Counting.looked = 0
+        assert phases._speed(ts, cms, k) == pytest.approx(slope)
+        assert Counting.looked < 150
