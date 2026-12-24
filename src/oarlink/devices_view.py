@@ -31,6 +31,7 @@ KIND_NAMES = {
     "pm5": "Concept2 PM5",
     "pm_usb": "Concept2 on USB",
     "ftms": "Bluetooth rower",
+    "commodule": "WaterRower ComModule",
     "flywheel": "Flywheel sensor",
     "waterrower_a1": "WaterRower A1",
     "fdf": "First Degree Fitness",

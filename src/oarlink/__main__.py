@@ -74,7 +74,7 @@ IDLE_RESTART_S = 300.0  # a restart Oarlink decides on itself waits until nobody
 ANT_BACK_CHECKS = 5  # seen this many times in a row before it counts as back
 
 SOURCES = (
-    "auto", "smartrow", "ftms", "pm5", "pm_usb", "s4", "flywheel", "waterrower_a1", "fdf",
+    "auto", "smartrow", "ftms", "commodule", "pm5", "pm_usb", "s4", "flywheel", "waterrower_a1", "fdf",
     *settings_mod.BRAND_KINDS, "kettler", "nordictrack", "replay",
 )  # fmt: skip
 RESTART_EXIT_CODE = 75  # systemd (Restart=always) starts Oarlink again
@@ -675,7 +675,7 @@ class Runtime:
                 from .sources.pm5_ble import Pm5Source
 
                 return Pm5Source(central, hub=hub, address=address, exclude=self.own_addresses)
-            if kind == "ftms":
+            if kind in ("ftms", "commodule"):
                 from .sources.ftms_ble import FtmsSource
 
                 return FtmsSource(central, hub=hub, address=address, exclude=self.own_addresses)

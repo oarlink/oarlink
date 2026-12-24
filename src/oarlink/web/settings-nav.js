@@ -54,7 +54,7 @@
   // The short state beside each section's name
   const PART_STATE = {
     rower: () => (val("source-kind") === "auto" ? "Find it myself"
-      : val("source-kind") === "ble_rower" ? "Domyos, Echelon and more" : picked("rower-model") || picked("rower-type")),
+      : val("source-kind") === "ble_rower" ? "Another brand" : picked("rower-model") || picked("rower-type")),
     apps: () => {
       const n = ["ftms", "pm5", "heart_rate_sensor", "ant", "smartrow_copy", "seat_pod_copy"].filter(on).length
         + (on("ftms-bike") || on("cps") || on("csc") ? 1 : 0);
@@ -174,16 +174,17 @@
   // ---------------------------------------------------------------- U8: the rower by its kind
   const TYPES = {
     auto: ["auto"],
-    smartrow: ["smartrow"],
     s4: ["s4"],
+    commodule: ["commodule"],
     waterrower_a1: ["waterrower_a1"],
-    fdf: ["fdf"],
+    smartrow: ["smartrow"],
     concept2: ["pm5", "pm_usb"],
+    // on the alphabet, after the one that looks for them
+    brand: ["ble_rower", "domyos", "echelon", "fdf", "fitshow", "iconsole", "kettler", "fitplus",
+      "nordictrack", "pafers", "proform", "proform_750r", "proform_sport_rl", "proform_pfrw48120",
+      "sportsplus", "cardiofit", "sportstech"],
     ftms: ["ftms"],
-    brand: ["ble_rower", "domyos", "echelon", "sportstech", "sportsplus", "cardiofit", "fitplus", "fitshow", "pafers", "iconsole",
-      "proform", "proform_sport_rl", "proform_750r", "proform_pfrw48120"],
     flywheel: ["flywheel"],
-    other: ["kettler", "nordictrack"],
   };
   const kinds = $("source-kind");
   const label = (kind) => { const o = [...kinds.options].find((x) => x.value === kind); return o ? o.textContent : kind; };
@@ -193,7 +194,7 @@
     $("rower-model").replaceChildren(...list.map((k) => {
       const o = document.createElement("option");
       o.value = k;
-      o.textContent = k === "ble_rower" ? "Any of these that can be found" : label(k);
+      o.textContent = label(k);
       return o;
     }));
     $("rower-model-row").hidden = list.length < 2;

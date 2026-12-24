@@ -46,7 +46,10 @@ function go(i) {
 
 function fill(s) {
   const pick = (name, value) => { const el = document.querySelector(`input[name=${name}][value=${value}]`); if (el) el.checked = true; };
-  pick("rower", s.source.kind);
+  const brand = [...$("w-brand").options].some((o) => o.value === s.source.kind);
+  if (brand) $("w-brand").value = s.source.kind;
+  pick("rower", brand ? "brand" : s.source.kind);
+  if (s.source.kind === "kettler") $("w-address").value = s.source.rower_address;
   $("w-ftms").checked = s.outputs.ftms;
   $("w-pm5").checked = s.outputs.pm5;
   $("w-ant").checked = s.outputs.ant;
@@ -58,22 +61,39 @@ function fill(s) {
   $("w-coach").checked = s.coach.enabled;
   $("w-ftp").value = s.coach.ftp_w || "";
   $("w-maxhr").value = s.coach.max_hr || "";
-  copyRow();
+  rowerRows();
 }
 
-function copyRow() {  // the SmartRow app's copy only means something with a SmartRow
-  const kind = (document.querySelector("input[name=rower]:checked") || {}).value;
-  $("w-copy-row").hidden = kind !== "auto" && kind !== "smartrow";
+const BRAND_NOTES = {  // what else a brand needs before it works
+  ble_rower: "Oarlink finds a Domyos, Echelon, Merach, ProForm, SportPlus or Sportstech by itself. Is yours another one? Choose it above.",
+  fdf: "For a monitor with a USB cable. Does yours have Bluetooth? Then choose Any other Bluetooth rower.",
+  kettler: "Pair it with the Pi first (bluetoothctl: pair, trust), which also shows its address.",
+  nordictrack: "Needs the QZ Companion app on its tablet, or the tablet's IP address, under Oarlink and the Pi, Advanced in Settings.",
+};
+
+function rowerKind() {
+  const rower = (document.querySelector("input[name=rower]:checked") || {}).value || "auto";
+  return rower === "brand" ? $("w-brand").value : rower;
 }
-for (const el of document.querySelectorAll("input[name=rower]")) el.addEventListener("change", copyRow);
+
+function rowerRows() {
+  const kind = rowerKind();
+  const brand = Boolean(document.querySelector("input[name=rower][value=brand]:checked"));
+  $("w-brand-more").hidden = !brand;
+  $("w-brand-note").textContent = (brand && BRAND_NOTES[kind]) || "";
+  $("w-brand-note").hidden = !$("w-brand-note").textContent;
+  $("w-address-row").hidden = kind !== "kettler";
+  $("w-copy-row").hidden = kind !== "auto" && kind !== "smartrow";  // the copy only means something with a SmartRow
+}
+for (const el of document.querySelectorAll("input[name=rower], #w-brand")) el.addEventListener("change", rowerRows);
 
 function changes() {
-  const kind = (document.querySelector("input[name=rower]:checked") || {}).value || "auto";
+  const kind = rowerKind();
   const strap = (document.querySelector("input[name=strap]:checked") || {}).value || "both";
   const bike = $("w-bike").checked;
   const number = (id, max) => { const v = parseInt($(id).value, 10); return v > 0 && v <= max ? v : 0; };
   return {
-    source: { kind },
+    source: kind === "kettler" ? { kind, rower_address: $("w-address").value.trim() } : { kind },
     outputs: {
       ftms: $("w-ftms").checked, pm5: $("w-pm5").checked, ant: $("w-ant").checked,
       smartrow_copy: $("w-copy").checked && !$("w-copy-row").hidden, cps: bike, csc: bike, ftms_bike: bike,
@@ -187,6 +207,8 @@ async function next() {
       fill(info.settings);
       steps = ORDER.filter((s) => s !== "s-pin");  // logged in now: no way back to the PIN
       return go(0);
+    } else if (id === "s-rower") {
+      if (rowerKind() === "kettler" && !$("w-address").value.trim()) { $("w-address").focus(); return say("Fill in the Kettler's Bluetooth address.", true); }
     } else if (id === "s-coach") {
       const saved = await api("/api/settings", changes());
       if (saved.needs_restart.length) {

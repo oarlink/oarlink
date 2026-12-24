@@ -12,7 +12,7 @@ The settings live in `/etc/oarlink/settings.toml`; Oarlink reads them at the sta
 
 | Section | What it holds |
 |---|---|
-| `source` | the rower: `auto`, `smartrow`, `s4`, `pm5` (Bluetooth), `pm_usb` (USB), `ftms`, `flywheel`, `waterrower_a1`, `fdf` (First Degree Fitness on USB), or a rower with its own protocol (`ble_rower` for any found automatically, `domyos`, `echelon`, `sportstech`, `sportsplus`, `fitplus`, `proform`, `proform_sport_rl`, `proform_750r`, `proform_pfrw48120`, `cardiofit`, `fitshow`, `pafers`, `iconsole`, `kettler`, `nordictrack`); one rower's address; the Kettler's RFCOMM channel |
+| `source` | the rower: `auto`, `smartrow`, `s4`, `pm5` (Bluetooth), `pm_usb` (USB), `ftms`, `commodule` (the same), `flywheel`, `waterrower_a1`, `fdf` (First Degree Fitness on USB), or a rower with its own protocol (`ble_rower` for any found automatically, `domyos`, `echelon`, `sportstech`, `sportsplus`, `fitplus`, `proform`, `proform_sport_rl`, `proform_750r`, `proform_pfrw48120`, `cardiofit`, `fitshow`, `pafers`, `iconsole`, `kettler`, `nordictrack`); one rower's address; the Kettler's RFCOMM channel |
 | `flywheel` | with a flywheel sensor (the pin, edge and recording also with a WaterRower A1): the rower's profile, own values, the GPIO pin and edge, a recording of the pulses |
 | `heart_rate` | the ANT+ and Bluetooth strap; one specific strap; the Bluetooth strap beside ANT+ |
 | `temperature` | the ANT+ temperature sensor |

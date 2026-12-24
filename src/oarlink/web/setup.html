@@ -38,24 +38,47 @@ has just installed Oarlink. Everything here can be changed later on the Settings
       <legend class="sr">Rower</legend>
       <label class="choice"><input type="radio" name="rower" value="auto"> <b>Find it myself</b>
         <span>Oarlink looks for a SmartRow, then a WaterRower S4/S5 or Concept2 on USB, then a Bluetooth rower.</span></label>
-      <label class="choice"><input type="radio" name="rower" value="smartrow"> <b>SmartRow</b>
-        <span>The SmartRow pulley on a WaterRower (Bluetooth).</span></label>
       <label class="choice"><input type="radio" name="rower" value="s4"> <b>WaterRower S4/S5 monitor</b>
         <span>The monitor connected to the Pi with a USB cable.</span></label>
+      <label class="choice"><input type="radio" name="rower" value="commodule"> <b>WaterRower ComModule</b>
+        <span>The Bluetooth module on a WaterRower's monitor.</span></label>
       <label class="choice"><input type="radio" name="rower" value="waterrower_a1"> <b>WaterRower A1 monitor</b>
         <span>Its sensor cable, split to the Pi. Not tried on an A1 yet. <a href="https://github.com/oarlink/oarlink/blob/main/docs/rowers.md#waterrower-a1" target="_blank" rel="noopener">Measure and wire it first</a></span></label>
+      <label class="choice"><input type="radio" name="rower" value="smartrow"> <b>SmartRow</b>
+        <span>The SmartRow pulley on a WaterRower (Bluetooth).</span></label>
       <label class="choice"><input type="radio" name="rower" value="pm5"> <b>Concept2 PM5</b>
         <span>A RowErg, SkiErg or BikeErg with a PM5 monitor (Bluetooth), with its force curve.</span></label>
       <label class="choice"><input type="radio" name="rower" value="pm_usb"> <b>Concept2 with a USB cable</b>
         <span>A PM3, PM4 or PM5 connected to the Pi with its USB cable, with its force curve.</span></label>
-      <label class="choice"><input type="radio" name="rower" value="fdf"> <b>First Degree Fitness with a USB cable</b>
-        <span>Also the Life Fitness Row GX. Does the monitor have Bluetooth? Then choose the FTMS rower below.</span></label>
+      <label class="choice"><input type="radio" name="rower" value="brand"> <b>Another brand</b>
+        <span>Domyos, Echelon, First Degree Fitness, Kettler, Merach, NordicTrack, ProForm, SportPlus, Sportstech and more.</span></label>
+      <div id="w-brand-more" class="choice-more" hidden>
+      <label>Which one <select id="w-brand">
+        <option value="ble_rower">Find it for me</option>
+        <option value="domyos">Domyos</option>
+        <option value="echelon">Echelon</option>
+        <option value="fdf">First Degree Fitness, Row GX (USB)</option>
+        <option value="fitshow">FitShow (FS-)</option>
+        <option value="iconsole">iConsole, Merach NovaRow R50</option>
+        <option value="kettler">Kettler Coach S</option>
+        <option value="fitplus">Merach R28, R02 (FitPlus)</option>
+        <option value="nordictrack">NordicTrack with an iFit tablet</option>
+        <option value="pafers">Pafers</option>
+        <option value="proform">ProForm, NordicTrack (I_RW)</option>
+        <option value="proform_750r">ProForm 750R</option>
+        <option value="proform_sport_rl">ProForm Sport RL</option>
+        <option value="proform_pfrw48120">ProForm Sport RL PFRW48120</option>
+        <option value="sportsplus">SportPlus (CARE, VMAX)</option>
+        <option value="cardiofit">SportPlus with a Cardiofit console</option>
+        <option value="sportstech">Sportstech (EW-ST-)</option>
+      </select></label>
+      <p class="muted" id="w-brand-note" hidden></p>
+      <label id="w-address-row" hidden>Its Bluetooth address <input type="text" id="w-address" autocomplete="off" placeholder="A0:9E:1A:12:34:56"></label>
+      </div>
+      <label class="choice"><input type="radio" name="rower" value="ftms"> <b>Any other Bluetooth rower</b>
+        <span>One that apps can use directly (FTMS).</span></label>
       <label class="choice"><input type="radio" name="rower" value="flywheel"> <b>A sensor at the flywheel</b>
         <span>A reed or Hall sensor wired to the Pi (GPIO 17 unless you change it), with its force curve. Your rower's profile goes in settings.toml under [flywheel].</span></label>
-      <label class="choice"><input type="radio" name="rower" value="ftms"> <b>WaterRower ComModule or another FTMS rower</b>
-        <span>A Bluetooth rower that apps can use directly.</span></label>
-      <label class="choice"><input type="radio" name="rower" value="ble_rower"> <b>Domyos, Echelon, Merach, ProForm, SportPlus, Sportstech and more</b>
-        <span>Bluetooth rowers with their own protocol. Kettler, NordicTrack or a SportPlus with a Cardiofit console: choose yours in Settings.</span></label>
     </fieldset>
   </section>
 

@@ -27,8 +27,8 @@ BRAND_KINDS = (
     "proform_sport_rl", "proform_750r", "proform_pfrw48120", "cardiofit",
 )  # fmt: skip
 SOURCE_KINDS = (
-    "auto", "s4", "smartrow", "ftms", "pm5", "pm_usb", "flywheel", "waterrower_a1", "fdf", *BRAND_KINDS,
-    "kettler", "nordictrack",
+    "auto", "s4", "commodule", "waterrower_a1", "smartrow", "pm5", "pm_usb", "fdf", *BRAND_KINDS, "kettler",
+    "nordictrack", "ftms", "flywheel",
 )  # fmt: skip
 FLYWHEEL_FLANKS = ("rising", "falling", "both")
 ONE_RADIO_PROFILES = ("ftms", "pm5", "cps", "csc", "bike")
@@ -39,7 +39,8 @@ COACH_SENSITIVITIES = ("low", "normal", "high")
 class SourceSettings:
     # auto (SmartRow, S4, Concept2, FTMS) | smartrow | s4 | pm5 (Bluetooth) | pm_usb (PM3, PM4 or PM5 on
     # USB) | ftms | flywheel (a sensor on a GPIO pin) | waterrower_a1 (its paddle sensor on a GPIO pin)
-    # | fdf (a First Degree Fitness monitor on USB)
+    # | fdf (a First Degree Fitness monitor on USB) | commodule (WaterRower's; the same as ftms, so that
+    # the page shows the rower that was chosen)
     kind: str = "auto"
     # only this rower (MAC); empty: the first one found. Kettler: its address (needed); NordicTrack:
     # the iFit tablet's IP address, to read its log with adb (empty: UDP from QZ Companion only)

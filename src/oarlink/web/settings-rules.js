@@ -70,6 +70,7 @@
       note.textContent = ok ? "" : ` ${why()}`;
     }
     // a rower to wire to the Pi: how, before anyone does
+    $("brand-note").hidden = kind() !== "ble_rower";
     $("a1-note").hidden = kind() !== "waterrower_a1";
     $("fdf-note").hidden = kind() !== "fdf";
     $("flywheel-note").hidden = kind() !== "flywheel";

@@ -30,7 +30,7 @@ LABELS = {
     "strap": "Bluetooth strap",
     "seat_pod": "Seat pod",
 }
-BLE_ROWERS = ("auto", "smartrow", "ftms", "pm5", *BRAND_KINDS)
+BLE_ROWERS = ("auto", "smartrow", "ftms", "commodule", "pm5", *BRAND_KINDS)
 
 
 @dataclass

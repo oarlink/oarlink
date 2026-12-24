@@ -6,25 +6,25 @@ Oarlink reads one rower at a time. Choose it under **Settings, Rower**: first th
 
 | Rower | How it connects | Force curve (for the coach) |
 |---|---|---|
-| [SmartRow pulley](#smartrow) | Bluetooth | yes |
 | [WaterRower S4/S5 monitor](#waterrower-s4) | USB cable | no |
+| [WaterRower ComModule](#waterrower-commodule) | Bluetooth | no |
 | [WaterRower A1 monitor](#waterrower-a1) | its sensor cable, on the Pi's GPIO | no |
+| [SmartRow pulley](#smartrow) | Bluetooth | yes |
 | [Concept2 PM5](#concept2) | Bluetooth | yes |
 | [Concept2 PM3, PM4 or PM5](#concept2) | USB cable | yes |
-| [First Degree Fitness monitor](#first-degree-fitness), also on the Life Fitness Row GX | USB cable | no |
-| [A Bluetooth FTMS rower](#bluetooth-ftms-rowers) (such as the WaterRower ComModule) | Bluetooth | no |
-| [Rowers with their own protocol](#rowers-with-their-own-protocol) | Bluetooth (Kettler: classic Bluetooth; NordicTrack: its tablet) | no |
+| [Other brands](#other-brands): Domyos, Echelon, First Degree Fitness, FitShow, iConsole, Kettler, Merach, NordicTrack, Pafers, ProForm, SportPlus, Sportstech | most over Bluetooth | no |
+| [Any other Bluetooth rower](#any-other-bluetooth-rower) (FTMS) | Bluetooth | no |
 | [A rower without electronics](#a-rower-without-electronics) | a sensor at the flywheel, on the Pi's GPIO | yes |
-
-## SmartRow
-
-The SmartRow pulley on a WaterRower, over Bluetooth. Oarlink reads its force curve, stroke length, power and stroke rate, and keeps every message it sends with the session. With a dongle it also offers a **copy of the pulley**, so the SmartRow app keeps working beside Oarlink.
 
 ## WaterRower S4
 
 The S4 monitor on a USB cable to the Pi. It reports no battery and stays on while its cable is in: pull the cable from the S4 after rowing.
 
 An **S5** should work the same way: WaterRower's USB protocol covers both, and Oarlink recognises it on the cable. Not tried yet: that document lists only the S4's memory addresses, so check the numbers against the monitor. Choose **WaterRower S4/S5 monitor**, or **Find it myself**.
+
+## WaterRower ComModule
+
+WaterRower's Bluetooth module on the monitor. It is an [FTMS rower](#any-other-bluetooth-rower), so **Find it myself** finds it too.
 
 ## WaterRower A1
 
@@ -36,46 +36,53 @@ An **S5** should work the same way: WaterRower's USB protocol covers both, and O
 
 The pin, the edge and the debounce are those of [a flywheel sensor](#a-rower-without-electronics), under `[flywheel]` in `/etc/oarlink/settings.toml`; so is `capture`, which keeps every pulse. Such a recording replays with `--source replay --replay FILE --replay-kind waterrower_a1`. On a 32-bit Raspberry Pi OS, first [install `gpiod`](#gpiod-on-a-32-bit-raspberry-pi-os).
 
+## SmartRow
+
+The SmartRow pulley on a WaterRower, over Bluetooth. Oarlink reads its force curve, stroke length, power and stroke rate, and keeps every message it sends with the session. With a dongle it also offers a **copy of the pulley**, so the SmartRow app keeps working beside Oarlink.
+
 ## Concept2
 
 **PM5 over Bluetooth** (RowErg, SkiErg, BikeErg): Oarlink reads the PM5's own numbers (time, distance, strokes, pace, power, calories, the heart rate of a strap paired with the PM5) and the force curve after each drive. Nothing is written to the PM5 but how often it reports: workouts are set on the PM5 or by an app. Whether a PM5 lets an app on a phone stay connected while Oarlink reads it is not known yet; Concept2 apps can take their data from Oarlink's own PM5 instead.
 
 **PM3, PM4 or PM5 on its USB cable**: Oarlink asks the PM ten times a second for the same numbers and the force curve (CSAFE, as Concept2 describes it). The installer adds a udev rule for it; plug the PM in again after installing if it was already in.
 
-## First Degree Fitness
+## Other brands
 
-**Not tried on a real monitor yet.** For the water rowers whose monitor has a USB cable, such as the NEON plus, and for the Life Fitness Row GX, which has the same monitor. The newer monitors have Bluetooth instead: choose the FTMS rower for those.
+These speak a protocol of their maker's. In Settings, choose **Another brand** and then yours. With **Find it for me**, Oarlink looks for the ones that say *automatically* here:
 
-1. Plug the monitor's USB cable into the Pi and choose **First Degree Fitness monitor (USB)** under **Settings, Rower**. Oarlink doesn't find this one by itself, as its cable doesn't say what is on it.
+| Rower | How it connects | Recognised by | Chosen how |
+|---|---|---|---|
+| Domyos (older consoles; newer Decathlon rowers are FTMS) | Bluetooth | `DOMYOS-ROW`, `DOMYOS-WR` | automatically |
+| Echelon | Bluetooth | `ECH-ROW`, `ROWSPORT`, `ROW-7S-`, `ROW-S` | automatically |
+| [First Degree Fitness](#first-degree-fitness), and the Life Fitness Row GX | USB cable | | in Settings |
+| FitShow | Bluetooth | `FS-` (shared with bikes and treadmills) | in Settings |
+| iConsole and Merach NovaRow R50 | Bluetooth | `I-CONSOLE+`, `MRK-R11S-` | in Settings |
+| Kettler Coach S | classic Bluetooth | its address | in Settings: pair it with the Pi once (`bluetoothctl`: pair, trust), and put its address under Advanced |
+| Merach R28, R02 (FitPlus) | Bluetooth | `MRK-R28-`, `MRK-R02-`, `XWROW-` | automatically |
+| NordicTrack with an iFit tablet | its tablet, over your network | iFit's log | in Settings: the tablet's IP address with ADB debugging on (`sudo apt install adb`), or the QZ Companion app on the tablet |
+| Pafers | Bluetooth | `PAFERS_` (shared with treadmills) | in Settings |
+| ProForm and NordicTrack on iFit Bluetooth | Bluetooth | `I_RW` | automatically (the usual model); the Sport RL, 750R and Sport RL PFRW48120 in Settings |
+| SportPlus | Bluetooth | `CARE...`, `VMAX...` | automatically |
+| SportPlus with a Cardiofit console, as the SP-MR-009 | Bluetooth | `Cardiofit` (shared with bikes and treadmills) | in Settings |
+| Sportstech | Bluetooth | `EW-ST-` | automatically |
+
+Oarlink reads them as [qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) does, ported from it; First Degree Fitness and the Cardiofit console come from other projects' descriptions.
+
+These rowers send fewer numbers than a SmartRow or a Concept2. Where one leaves out distance, strokes or calories, Oarlink counts them from speed, stroke rate and power, and works out power from pace (or pace from power) the way Concept2 does. Oarlink sets no resistance, with one exception: a SportPlus with a Cardiofit console and a motor for its resistance is told a level with every message, so it starts at level 9 and then keeps to the level you choose on the console. Newer Echelon rowers ask for the answer to a challenge before they send anything; Oarlink answers it as qdomyos-zwift does (found by Christian Emerson).
+
+### First Degree Fitness
+
+**Not tried on a real monitor yet.** For the water rowers whose monitor has a USB cable, such as the NEON plus, and for the Life Fitness Row GX, which has the same monitor. The newer monitors have Bluetooth instead: choose **Any other Bluetooth rower** for those.
+
+1. Plug the monitor's USB cable into the Pi and choose **Another brand** and then First Degree Fitness under **Settings, Rower**. Oarlink doesn't find this one by itself, as its cable doesn't say what is on it.
 2. Turn the monitor on. Oarlink asks for it every five seconds, so the order doesn't matter.
 3. Pull the cable from the Pi after rowing. The monitor runs on batteries, and it is not known whether Oarlink's asking keeps it awake.
 
 The monitor sends one message per stroke: distance, pace, stroke rate and power. Oarlink counts the strokes, keeps the time, and works out the calories with the formula the monitor uses too. The coach stays quiet, as there is no force curve. A heart rate strap on the monitor is not read: connect it to Oarlink instead.
 
-## Bluetooth FTMS rowers
+## Any other Bluetooth rower
 
 Any rower that apps see as a Bluetooth "FTMS rower", such as the WaterRower ComModule. Some FTMS rowers don't say so in their advertisement (KingSmith, Yosuda, Merach, Yesoul, Kayakpro, Sportstech PROwer, Xebex, some from Sole, Spirit and Xterra, and others): Oarlink knows them by name.
-
-## Rowers with their own protocol
-
-Many rowers speak a protocol of their maker's. Oarlink reads the ones [qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) reads, ported from it:
-
-| Rower | Recognised by | Chosen how |
-|---|---|---|
-| Domyos (older consoles; newer Decathlon rowers are FTMS) | `DOMYOS-ROW`, `DOMYOS-WR` | automatically |
-| Echelon | `ECH-ROW`, `ROWSPORT`, `ROW-7S-`, `ROW-S` | automatically |
-| Sportstech | `EW-ST-` | automatically |
-| Sports Plus | `CARE...`, `VMAX...` | automatically |
-| SportPlus with a Cardiofit console, as the SP-MR-009 | `Cardiofit` (shared with bikes and treadmills) | in Settings |
-| Merach R28, R02 (FitPlus) | `MRK-R28-`, `MRK-R02-`, `XWROW-` | automatically |
-| ProForm and NordicTrack on iFit Bluetooth | `I_RW` | automatically (the usual model); the Sport RL, 750R and Sport RL PFRW48120 in Settings |
-| FitShow | `FS-` (shared with bikes and treadmills) | in Settings |
-| Pafers | `PAFERS_` (shared with treadmills) | in Settings |
-| iConsole and Merach NovaRow R50 | `I-CONSOLE+`, `MRK-R11S-` | in Settings |
-| Kettler Coach S (classic Bluetooth) | its address | in Settings: pair it with the Pi once (`bluetoothctl`: pair, trust), and put its address under Advanced |
-| NordicTrack with an iFit tablet | iFit's log | in Settings: the tablet's IP address with ADB debugging on (`sudo apt install adb`), or the QZ Companion app on the tablet |
-
-These rowers send fewer numbers than a SmartRow or a Concept2. Where one leaves out distance, strokes or calories, Oarlink counts them from speed, stroke rate and power, and works out power from pace (or pace from power) the way Concept2 does. Oarlink sets no resistance, with one exception: a SportPlus with a Cardiofit console and a motor for its resistance is told a level with every message, so it starts at level 9 and then keeps to the level you choose on the console. Newer Echelon rowers ask for the answer to a challenge before they send anything; Oarlink answers it as qdomyos-zwift does (found by Christian Emerson).
 
 ## A rower without electronics
 
@@ -113,15 +120,15 @@ sudo systemctl restart oarlink
 
 | Rower | State | What helps most |
 |---|---|---|
-| SmartRow, WaterRower S4, ComModule | rowed on a real WaterRower | |
-| Any other Bluetooth FTMS rower, also those known by name | built on the FTMS standard, which the ComModule follows; most names come from qdomyos-zwift | a report with the make and model, and whether Oarlink found it by itself |
+| WaterRower S4 and ComModule, SmartRow | rowed on a real WaterRower | |
 | WaterRower S5 | built on WaterRower's protocol, tried with an imitated S5 | whether distance, pace and power match the monitor, and the log with its firmware |
 | WaterRower A1 | tried with pulses made from a WaterRower S4's recording | the voltage on the sensor's cable, and whether distance and strokes match the A1's own; with a recording of the pulses (`[flywheel] capture`) |
 | Concept2 PM5 over Bluetooth | built on Concept2's definition, tried against Oarlink's own PM5 | a report with the PM5's firmware version (Oarlink logs it), and a recording: open [pm5-dump](https://ergarcade.github.io/pm5-dump) in Chrome, connect it to your PM5, select all messages, row a few minutes with some harder strokes, and attach the JSON file |
 | Concept2 PM3, PM4, PM5 on USB | tried against Concept2's examples | a report with the PM's model and firmware |
-| Rowers with their own protocol | checked against qdomyos-zwift's tests and captures | a report with the make and model |
-| SportPlus with a Cardiofit console | built on [Rudero](https://github.com/sr258/rudero)'s description, checked against its recordings | a report, and whether the level stays as you set it on the console |
+| The other brands | checked against qdomyos-zwift's tests and captures | a report with the make and model |
 | First Degree Fitness on USB | built on [splits](https://github.com/dgloeckner/splits)' description, checked against a recorded row of a NEON plus | a report with the model, whether it connects again after the monitor was off, and the log: run Oarlink with `-v` for every message |
+| SportPlus with a Cardiofit console | built on [Rudero](https://github.com/sr258/rudero)'s description, checked against its recordings | a report, and whether the level stays as you set it on the console |
+| Any other Bluetooth FTMS rower, also those known by name | built on the FTMS standard, which the ComModule follows; most names come from qdomyos-zwift | a report with the make and model, and whether Oarlink found it by itself |
 | Xebex | known by name, after [xesync](https://github.com/INTARYNX/xesync) | whether the distance matches the monitor's beyond 255 m |
 | A rower with a flywheel sensor | tested with Open Rowing Monitor's recordings of 13 rowers | a report, and a recording of the pulses (`[flywheel] capture`) |
 

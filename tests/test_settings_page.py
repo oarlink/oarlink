@@ -2,6 +2,7 @@
 """The Settings page shows what the Pi has (web/settings-rules.js, run in Node with a stand-in page)."""
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -9,6 +10,7 @@ from pathlib import Path
 import pytest
 
 import oarlink
+from oarlink.settings import SOURCE_KINDS
 
 WEB = Path(oarlink.__file__).parent / "web"
 RULES = WEB / "settings-rules.js"
@@ -155,3 +157,30 @@ def test_a_save_without_an_answer_is_said_and_sent_again(tmp_path):
     assert seen["answered"] == {"text": "Saved.", "again": False, "pi": after}
     assert not seen["put_back"]["again"] and seen["put_back"]["pi"] == after
     assert seen["kept"] == 0
+
+
+def test_every_kind_of_rower_can_be_chosen_in_settings_and_in_the_first_setup():
+    """And the brands stand on the alphabet, the same list on both pages."""
+    settings, setup, nav = (
+        (WEB / name).read_text(encoding="utf-8")
+        for name in ("settings.html", "setup.html", "settings-nav.js")
+    )
+
+    def options(page, select):
+        part = page.split(f'<select id="{select}">')[1].split("</select>")[0]
+        return re.findall(r'<option value="(\w+)">([^<]+)</option>', part)
+
+    kinds = [kind for kind, _ in options(settings, "source-kind")]
+    assert sorted(kinds) == sorted(SOURCE_KINDS)
+    types = nav.split("const TYPES = {")[1].split("};")[0]
+    types = re.sub(r"//.*", "", types)
+    assert re.findall(r'"(\w+)"', types) == kinds  # the same order
+    groups = re.findall(r"^    (\w+): \[", types, re.M)
+    assert groups == [value for value, _ in options(settings, "rower-type")]
+
+    brands = options(setup, "w-brand")
+    names = [re.match(r"\w+", name).group().lower() for _, name in brands[1:]]
+    assert names == sorted(names)
+    assert set(brands) <= set(options(settings, "source-kind"))
+    radios = re.findall(r'name="rower" value="(\w+)"', setup)
+    assert {*radios, *(kind for kind, _ in brands)} - {"brand"} == set(SOURCE_KINDS)
