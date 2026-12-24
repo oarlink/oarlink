@@ -46,10 +46,10 @@ The pod is always on and runs on a battery, so it is connected only while rowing
 the first drive wakes it (the first stroke or two have no seat readings while it connects), and
 IDLE_S without a drive turns the accelerometer off and drops the connection. At start Oarlink only
 listens for the pod's advertising (LOOK_S), which costs the pod nothing, to tell whether it is there.
-The commands come from MbientLab's public description of the MetaWear protocol
-(accelerometer module 0x03 on a BMI160: power mode 0x01, data interrupt 0x02, data config 0x03,
-data 0x04), written here, not taken from MbientLab's SDK; they set the accelerometer for this
-connection only and nothing is written to the pod's flash.
+The command numbers are those of MbientLab's MetaWear C++ SDK (accelerometer module 0x03 on a
+BMI160: power mode 0x01, data interrupt 0x02, data config 0x03, data 0x04), the settings those of
+Bosch's BMI160 datasheet; the code is Oarlink's own, none of it from the SDK. They set the
+accelerometer for this connection only and nothing is written to the pod's flash.
 """
 
 from __future__ import annotations

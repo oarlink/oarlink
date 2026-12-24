@@ -5,8 +5,15 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-# Libraries, which a package manager follows, and Garmin's SDK (field numbers checked against it)
-NOT_FOLLOWED = {"tigge/openant", "heuer/segno", "anthropics/anthropic-sdk-python", "garmin/fit-python-sdk"}
+# Libraries, which a package manager follows, and manufacturers' SDKs, used as documentation
+NOT_FOLLOWED = {
+    "tigge/openant",
+    "heuer/segno",
+    "anthropics/anthropic-sdk-python",
+    "garmin/fit-python-sdk",
+    "mbientlab/metawear-sdk-cpp",
+    "witmotion/witbluetooth_bwt901ble5_0",
+}
 
 
 def projects(text: str) -> set[str]:
