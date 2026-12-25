@@ -13,12 +13,25 @@ from weblogin import log_in
 
 from oarlink import recording, session_views, uploads
 from oarlink.outputs.coach import CoachOutput
-from oarlink.web import COACH_OFF, COACH_WAITING, page_status
+from oarlink.web import COACH_JS, COACH_OFF, COACH_WAITING, page_status
 
 WALL = 1_800_000_000.0
 
 
 WEB = Path(session_views.__file__).parent / "web"
+
+
+def coach_js() -> str:
+    """The coach page's script: its files in the order of the page, which share one scope."""
+    return "\n".join((WEB / name).read_text(encoding="utf-8") for name in COACH_JS)
+
+
+def test_the_page_loads_every_part_of_its_script_in_order():
+    html = (WEB / "coach.html").read_text(encoding="utf-8")
+    assert re.findall(r'<script src="/(coach[\w-]*\.js)">', html) == list(COACH_JS)
+    assert (
+        sorted(COACH_JS) == sorted(p.name for p in WEB.glob("coach*.js")) and COACH_JS[-1] == "coach-start.js"
+    )
 
 
 @pytest.mark.parametrize("page", sorted(p.name for p in WEB.iterdir() if p.suffix in (".css", ".html")))
@@ -265,7 +278,7 @@ def test_the_cue_sits_in_the_banner_and_done_keeps_its_place():
 def test_the_silent_video_keeps_the_screen_on():
     """25 Dec 2026: the tablet went dark in the middle of a row. Chrome counts a muted video only over
     20 % of the view, Safari only one that has sound on and doesn't loop."""
-    js = (WEB / "coach.js").read_text(encoding="utf-8")
+    js = coach_js()
     assert "muted: !SAFARI, loop: !SAFARI" in js
     style = js[js.index("awakeVideo.style.cssText") :].split("\n")[0]
     assert "width:100%;height:100%" in style and "pointer-events:none" in style
@@ -273,13 +286,13 @@ def test_the_silent_video_keeps_the_screen_on():
 
 def test_the_two_quarter_charts_share_one_scale():
     """25 Dec 2026, David: at each place in the drive the scale jumped, so the force there didn't show."""
-    js = (WEB / "coach.js").read_text(encoding="utf-8")
+    js = coach_js()
     assert "chartArea(cv, top, 0, !!newton)" in js and "chartArea(pv, top, 0, !!newton)" in js
 
 
 def test_the_screen_stays_on_only_while_rowing():
     """25 Dec 2026, David: not while waiting for the rower or when the Pi can't be reached."""
-    js = (WEB / "coach.js").read_text(encoding="utf-8")
+    js = coach_js()
     assert "if (st.rowing) awakeUntil = performance.now() / 1000" in js
     assert "else if (st.session && !st.session.session) awakeUntil = 0;" in js
     assert "clearTimeout(timer);\n    stayAwake();" in js  # after a failed look at the Pi as well
@@ -288,29 +301,29 @@ def test_the_screen_stays_on_only_while_rowing():
 
 def test_the_live_clocks_run_between_two_answers():
     """24 Dec 2026, David: a second took 0.75 to 1.25 s, drawn only when an answer came in."""
-    js = (WEB / "coach.js").read_text(encoding="utf-8")
+    js = coach_js()
     assert "clocksNow(state) !== clocksDrawn" in js and "if (ticked) render();" in js
     assert "fmtTime(effort.elapsed_s)" not in js and "fmtTime(live.elapsed_s)" not in js
 
 
 def test_the_voice_says_looks_good_once():
-    js = (WEB / "coach.js").read_text(encoding="utf-8")
+    js = coach_js()
     assert "text === CUES.good[0] || now - lastSaid.at < VOICE_REPEAT_S" in js
 
 
 def test_the_parts_of_the_stroke_are_named_by_what_you_do():
     """25 Dec 2026, David: legs, body, still, slide didn't explain itself."""
-    js = (WEB / "coach.js").read_text(encoding="utf-8")
+    js = coach_js()
     assert 'body: ["body + arms", "body"], parked: ["hands away", "away"]' in js and '"still"' not in js
 
 
 def test_done_asks_for_a_second_tap():
-    js = (WEB / "coach.js").read_text(encoding="utf-8")
+    js = coach_js()
     assert "if (!doneTimer) return askDone(true);" in js
 
 
 def test_the_intervals_come_with_the_first_one():
     """24 Dec 2026, David: he seldom rows them; the empty table was a waste of the screen."""
-    js = (WEB / "coach.js").read_text(encoding="utf-8")
+    js = coach_js()
     assert "if (live || items.length) lapsOf = now;" in js
     assert 'classList.toggle("with-history", !!coach && lapsOf === now)' in js

@@ -8,6 +8,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from test_coach_page import coach_js
 
 import oarlink
 
@@ -54,7 +55,7 @@ def test_the_same_again_is_not_written(tmp_path: Path) -> None:
 
 
 def between(file: str, start: str, end: str) -> str:
-    text = (WEB / file).read_text(encoding="utf-8")
+    text = coach_js() if file == "coach.js" else (WEB / file).read_text(encoding="utf-8")
     at = text.index(start)
     return text[at : text.index(end, at)]
 
@@ -94,4 +95,4 @@ def test_the_header_status_is_a_link_for_the_keyboard_and_the_videos_are_not_the
     coach = (WEB / "coach.html").read_text(encoding="utf-8")
     assert "display:contents" not in coach  # such a link can't have the focus
     assert all('aria-hidden="true"' in v for v in re.findall(r"<video[^>]*>", coach))
-    assert 'awakeVideo.setAttribute("aria-hidden", "true")' in (WEB / "coach.js").read_text(encoding="utf-8")
+    assert 'awakeVideo.setAttribute("aria-hidden", "true")' in coach_js()

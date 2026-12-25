@@ -25,6 +25,7 @@ web = ["aiohttp>=3.9", "segno>=1.6"]  # segno: the QR code for the phone on the 
 claude = ["anthropic>=2.21,<3"]
 flywheel = ["gpiod>=2.2"]  # a sensor at the flywheel on a GPIO pin (libgpiod, LGPL-2.1)
 dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11", "pip-audit>=2.7", "types-pyserial", "garmin-fit-sdk>=21.0"]
+browser = ["playwright>=1.50", "axe-playwright-python>=0.1.4"]  # tests/test_browser.py
 
 [project.scripts]
 oarlink-setup = "oarlink.setup_pi:main"  # installs the service from PyPI (setup_pi.py)

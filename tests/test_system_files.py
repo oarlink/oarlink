@@ -55,7 +55,7 @@ def test_the_tested_versions_cover_what_oarlink_asks_for():
     )
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     for extra, wants in project["optional-dependencies"].items():
-        if extra == "dev":
+        if extra in ("dev", "browser"):
             continue
         for want in wants:
             name, rule = re.fullmatch(r"([\w-]+)(.*)", want).groups()

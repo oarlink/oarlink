@@ -31,6 +31,8 @@ Run what the CI runs:
 .venv/bin/pytest -q
 ```
 
+The tests of the pages in a real browser (`tests/test_browser.py`: a phone, a tablet and a computer, with [axe](https://github.com/dequelabs/axe-core) for WCAG 2.2 AA) are skipped without the extra `browser`: `pip install -e .[browser]`, and `playwright install chromium` if you have no Chrome or Edge.
+
 - Add a test for what you change. A test that would have failed before the change is best.
 - Keep one change per pull request, with a description of what it changes and why, and how you tried it (on which rower or recording).
 - Code that comes from another project: say where from, keep its licence terms, and add it to [NOTICE.md](NOTICE.md).

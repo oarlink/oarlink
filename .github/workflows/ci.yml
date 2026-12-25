@@ -29,6 +29,20 @@ jobs:
       - run: mypy
       - run: pytest -q
 
+  # The pages in Chromium on a phone, a tablet and a computer, with axe for WCAG 2.2 AA
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -e .[ble,web,dev,browser] -c deploy/constraints.txt
+      - run: playwright install --with-deps chromium
+      - run: pytest -q tests/test_browser.py
+        env:
+          OARLINK_BROWSER_TESTS: "1"
+
   audit:
     runs-on: ubuntu-latest
     steps:

@@ -173,6 +173,17 @@ SESSION_RUNNING = (
 # writes to (a changed directory could make it write elsewhere).
 FIXED = {("web", "pin_hash"), ("sessions", "directory")}
 
+# The coach page's script, in the order coach.html loads it
+COACH_JS = (
+    "coach.js",
+    "coach-sessions.js",
+    "coach-progress.js",
+    "coach-pictures.js",
+    "coach-screen.js",
+    "coach-controls.js",
+    "coach-classes.js",
+    "coach-start.js",
+)
 # The coach page as an installable app (it needs https or Chrome's flag for that; see coach.js).
 # Full screen from its icon, without the status bar; where there is no such thing (an iPad, a
 # computer) the browser takes "standalone" by itself.
@@ -379,7 +390,8 @@ class WebServer:
         app.router.add_get("/to-login.js", self._file("to-login.js", "text/javascript"))
         app.router.add_get("/api/login", self._login_state)
         app.router.add_get(HEALTH, self._health)
-        app.router.add_get("/coach.js", self._file("coach.js", "text/javascript"))
+        for part in COACH_JS:
+            app.router.add_get(f"/{part}", self._file(part, "text/javascript"))
         app.router.add_get("/coach.css", self._file("coach.css", "text/css"))
         app.router.add_get("/nav.css", self._file("nav.css", "text/css"))
         app.router.add_get("/draw.js", self._file("draw.js", "text/javascript"))
