@@ -33,6 +33,7 @@ import asyncio
 import base64
 import contextlib
 import copy
+import gzip
 import hashlib
 import hmac
 import io
@@ -40,13 +41,14 @@ import ipaddress
 import json
 import logging
 import math
+import re
 import secrets
 import shutil
 import socket
 import tempfile
 import threading
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Collection
 from dataclasses import asdict
 from datetime import datetime
 from importlib import resources
@@ -144,11 +146,27 @@ SECURITY_HEADERS = {
 }
 
 
+LANGUAGE_COOKIE = "oarlink-lang"  # written by lang.js: the language chosen on this device
+
+
+def page_language(chosen: str, accept: str, known: Collection[str]) -> str:
+    """The language for a page: this device's choice, else the first of the browser's that Oarlink has."""
+    if chosen in known:
+        return chosen
+    wanted: list[tuple[float, int, str]] = []
+    for part in accept.split(","):
+        name, _, rest = part.strip().partition(";")
+        m = re.fullmatch(r"\s*q=([01](?:\.\d+)?)\s*", rest)
+        weight = float(m[1]) if m else 1.0
+        wanted.append((-weight, len(wanted), name.split("-")[0].lower()))
+    return next((code for weight, _, code in sorted(wanted) if weight and code in known), "en")
+
+
 # What answers without a login. Everything else, also a route added later, needs one.
 OPEN = {
     ("GET", path)
     for path in (
-        "/login", "/login.js", "/setup", "/setup.js", "/to-login.js", "/pinpad.js", "/theme.js",
+        "/login", "/login.js", "/setup", "/setup.js", "/to-login.js", "/pinpad.js", "/theme.js", "/lang.js",
         "/settings.css", "/sw.js", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png",
         "/favicon.svg", "/favicon.ico", "/favicon-32.png", "/logo.svg", "/logo-mark.svg",
         "/api/login",  # whether a PIN is set, and whether this device is logged in
@@ -397,6 +415,7 @@ class WebServer:
         app.router.add_get("/draw.js", self._file("draw.js", "text/javascript"))
         app.router.add_get("/nav.js", self._file("nav.js", "text/javascript"))
         app.router.add_get("/theme.js", self._file("theme.js", "text/javascript"))
+        app.router.add_get("/lang.js", self._language_file())
         app.router.add_post("/mcp", self._mcp)
         app.router.add_get("/mcp", self._mcp_get)
         app.router.add_get("/api/mcp", self._mcp_status)
@@ -622,6 +641,37 @@ class WebServer:
 
         async def handler(_request: web.Request) -> web.Response:
             return web.Response(body=body, content_type=content_type, charset=charset)
+
+        return handler
+
+    def _language_file(self) -> Callable[[web.Request], Awaitable[web.Response]]:
+        """lang.js with the catalog of the device's language in front (web/lang/nl.json; none: English)."""
+        web_files = resources.files(__package__)
+        engine = web_files.joinpath("lang.js").read_text(encoding="utf-8")
+        catalogs = {
+            p.name.removesuffix(".json"): json.loads(p.read_text(encoding="utf-8"))
+            for p in web_files.joinpath("lang").iterdir()
+            if p.name.endswith(".json")
+        }
+        names = json.dumps({code: c["name"] for code, c in sorted(catalogs.items())}, ensure_ascii=False)
+        bodies = {}
+        for code, catalog in [("en", None), *catalogs.items()]:
+            words = json.dumps(catalog, ensure_ascii=False, separators=(",", ":"))
+            script = f"window.oarlinkLanguages={names};window.oarlinkCatalog={words};\n{engine}"
+            bodies[code] = (script.encode(), gzip.compress(script.encode()))
+
+        async def handler(request: web.Request) -> web.Response:
+            code = page_language(
+                request.cookies.get(LANGUAGE_COOKIE, ""), request.headers.get("Accept-Language", ""), bodies
+            )
+            plain, packed = bodies[code]
+            small = "gzip" in request.headers.get("Accept-Encoding", "")
+            response = web.Response(
+                body=packed if small else plain, content_type="text/javascript", charset="utf-8"
+            )
+            if small:
+                response.headers["Content-Encoding"] = "gzip"
+            return response
 
         return handler
 

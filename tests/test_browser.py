@@ -6,6 +6,7 @@ rather than skip without them."""
 
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -114,10 +115,13 @@ def rowing(tmp_path_factory):
     oarlink.stop()
 
 
-def opened(browser, oarlink, size, theme="dark", login=True):
+def opened(browser, oarlink, size, theme="dark", login=True, locale="en-US"):
     width, height = SIZES[size]
     context = browser.new_context(
-        viewport={"width": width, "height": height}, has_touch=size != "computer", color_scheme=theme
+        viewport={"width": width, "height": height},
+        has_touch=size != "computer",
+        color_scheme=theme,
+        locale=locale,
     )
     if login:
         context.add_cookies([{"name": COOKIE, "value": TOKEN, "url": oarlink.url}])
@@ -141,7 +145,7 @@ def check(page, errors):
 PLACES = {
     "live": ("/", "#tiles, main"),
     "sessions": ("/#sessions", "main section.on"),
-    "session": ("/#session/{id}", "#session.on, main section.on"),
+    "session": ("/#sessions/{id}", "#session.on, main section.on"),
     "progress": ("/#progress", "main section.on"),
     "devices": ("/devices", "main h1"),
     "settings": ("/settings", "#settings:not([hidden])"),
@@ -157,6 +161,49 @@ def test_a_page(browser, waiting, place, size):
     page.goto(waiting.url + path.format(id=waiting.session_id))
     page.locator(there).first.wait_for()
     page.wait_for_timeout(600)
+    check(page, errors)
+    context.close()
+
+
+# A name, a date already in the language, and the device's own words: what may stand there untranslated
+NAMES = re.compile(r"^(replay:|\w{2} \d+ \w+$|\d+ \w+$|SmartRow|smartrow)")
+
+
+@pytest.mark.parametrize("size", SIZES)
+@pytest.mark.parametrize("place", PLACES)
+def test_a_page_in_dutch(browser, waiting, place, size):
+    context, page, errors = opened(browser, waiting, size, locale="nl-NL")
+    path, there = PLACES[place]
+    page.goto(waiting.url + path.format(id=waiting.session_id))
+    page.locator(there).first.wait_for()
+    page.wait_for_timeout(600)
+    assert page.evaluate("document.documentElement.lang") == "nl"
+    missed = page.evaluate("[...oarlinkLang.missed]")
+    assert [m for m in missed if not NAMES.match(m)] == []
+    check(page, errors)
+    context.close()
+
+
+@pytest.mark.parametrize("locale", ["en-US", "nl-NL"])
+def test_all_six_pages_fit_in_a_phones_bar(browser, waiting, locale):
+    context, page, _ = opened(browser, waiting, "phone", locale=locale)
+    page.set_viewport_size({"width": 320, "height": 640})
+    page.goto(waiting.url + "/")
+    page.locator(".site a").first.wait_for()
+    page.evaluate("document.querySelector('.site a[data-view=classes]').hidden = false")  # with Peloton on
+    wide = "[...document.querySelectorAll('.site a')].filter((a) => a.scrollWidth > a.clientWidth).length"
+    assert page.evaluate(wide) == 0
+    context.close()
+
+
+def test_the_language_is_chosen_on_the_device(browser, waiting):
+    context, page, errors = opened(browser, waiting, "phone", login=False)
+    page.goto(waiting.url + "/login")
+    assert page.locator("h1").inner_text() == "Log in to Oarlink"
+    page.locator("select[data-lang]").select_option("nl")
+    page.get_by_role("heading", name="Inloggen bij Oarlink").wait_for()
+    page.locator("select[data-lang]").select_option("en")
+    page.get_by_role("heading", name="Log in to Oarlink").wait_for()
     check(page, errors)
     context.close()
 

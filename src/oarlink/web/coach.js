@@ -182,7 +182,8 @@ function cleared(canvas, w, h) {
   else { canvas.width = w; canvas.height = h; }
   return g;
 }
-function describe(canvas, text) {
+function describe(canvas, words) {
+  const text = tr(words);
   if (canvas.getAttribute("role") !== "img") canvas.setAttribute("role", "img");
   if (canvas.getAttribute("aria-label") !== text) canvas.setAttribute("aria-label", text);
 }
@@ -256,13 +257,13 @@ function drawWaiting(canvas, steady, rowing, waiting) {
   g.textBaseline = "middle";
   // Whole words on as many lines as it needs, never squeezed (a phone, 21 Dec 2026)
   const lines = [];
-  for (const word of text.split(" ")) {
+  for (const word of tr(text).split(" ")) {
     const last = lines.length ? lines[lines.length - 1] : null;
     if (last !== null && g.measureText(last + " " + word).width <= w - 24) lines[lines.length - 1] = last + " " + word;
     else lines.push(word);
   }
   const step = size * 1.25, bottom = has ? h - 22 : h / 2 + ((lines.length - 1) * step) / 2;
-  lines.forEach((line, i) => g.fillText(line, w / 2, bottom - (lines.length - 1 - i) * step));  // under the shape
+  lines.forEach((line, i) => g.fillText(window.oarlinkLang.keep(line), w / 2, bottom - (lines.length - 1 - i) * step));  // under the shape
 }
 
 // The live curves' force scale (the coach's force_scale: fixed for the row, from the last session's Easy
@@ -450,7 +451,7 @@ function rateValue(st) {
   return v ? Math.round(v * 10) / 10 : 0;
 }
 const rateParts = (v) => { const [w, d] = v.toFixed(1).split("."); return [w, d]; };
-const rateHtml = (v) => { const [w, d] = rateParts(v); return `${w}<span class="dec">.${d}</span>`; };
+const rateHtml = (v) => { const [w, d] = rateParts(v); return `${w}<span class="dec">${window.oarlinkLang.decimal}${d}</span>`; };
 
 // One screen for all of a row (13 Dec 2026, from the UX review): the four numbers keep their places
 // whether you row Easy, an effort or a workout's step; the banner says which, the time tile counts
@@ -826,8 +827,8 @@ function say(text) {
   // Praise only when it is news: every 30 s of a long Easy row it would be nagging
   if (text === lastSaid.text && (text === CUES.good[0] || now - lastSaid.at < VOICE_REPEAT_S)) return;
   lastSaid = { text, at: now };
-  const u = new SpeechSynthesisUtterance(text.toLowerCase());
-  u.lang = "en-GB";
+  const u = new SpeechSynthesisUtterance(tr(text).toLowerCase());
+  u.lang = window.oarlinkLang.locale || "en-GB";
   u.rate = 1.05;
   speechSynthesis.cancel();
   speechSynthesis.speak(u);

@@ -67,7 +67,7 @@
       : need.length ? need[0][2]
       : n ? `Saved. ${n} change${n > 1 ? "s need" : " needs"} a restart.`
       : justSaved ? "Saved." : "Changes are saved as you make them.";
-    if ($("changes").textContent !== text) $("changes").textContent = text;
+    if ($("changes").textContent !== tr(text)) $("changes").textContent = tr(text);
     $("changes").className = failed ? "warn" : n || need.length ? "" : "muted";
     $("save-again").hidden = !failed;
     $("restart-now").hidden = !n;

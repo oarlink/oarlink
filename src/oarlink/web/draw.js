@@ -7,7 +7,7 @@
 const drawnHtml = new WeakMap();  // element -> the HTML it was given: innerHTML reads back differently
 
 function put(el, text) {
-  const words = String(text ?? "");
+  const words = tr(String(text ?? ""));  // in the page's language (lang.js)
   if (el.textContent !== words || el.childElementCount) el.textContent = words;
   drawnHtml.delete(el);
 }

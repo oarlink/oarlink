@@ -91,9 +91,9 @@ function drawPipView() {
         g.font = `${size}px system-ui, sans-serif`;
         const ww = g.measureText(whole).width;
         g.font = `${Math.round(size * 0.55)}px system-ui, sans-serif`;
-        const tw = g.measureText("." + tenth).width;
+        const dec = window.oarlinkLang.decimal + tenth, tw = g.measureText(dec).width;
         text(whole, cx - (ww + tw) / 2, 28, size, colour, "left", false);
-        text("." + tenth, cx - (ww + tw) / 2 + ww, 28 - size * 0.22, Math.round(size * 0.55), colour, "left", false);
+        text(dec, cx - (ww + tw) / 2 + ww, 28 - size * 0.22, Math.round(size * 0.55), colour, "left", false);
       } else text(value, cx, 28, fit(value, narrow ? 36 : 40, cw - 10, false), colour, "center", false);
       text(label, cx, 54, fit(label, 13, cw - 8, false), k === 1 && rateOff() ? C.amber : C.dim, "center", false);
     });

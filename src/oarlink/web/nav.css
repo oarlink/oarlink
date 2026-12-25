@@ -29,7 +29,7 @@ the page's, so it stays in the same place from page to page. */
   .site { position: fixed; z-index: 15; left: 0; right: 0; bottom: 0; gap: 0; background: var(--n-bg);
     border-top: 1px solid var(--n-line); padding: 4px 4px max(4px, env(safe-area-inset-bottom)); }
   .site img { display: none; }
-  .site a { flex: 1 1 0; min-width: 0; padding: 0 2px; font-size: 13px; }
+  .site a { flex: 1 1 auto; min-width: 0; padding: 0 2px; font-size: clamp(11.5px, 3.47vw, 13px); }  /* as wide as its word: six fit in every language */
   .site-row { min-height: 0; padding: 0; }
   body.has-site { padding-bottom: calc(65px + env(safe-area-inset-bottom)) !important; }
 }

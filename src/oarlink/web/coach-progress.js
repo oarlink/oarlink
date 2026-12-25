@@ -20,13 +20,12 @@ async function openProgressView() {
   renderProgress(progressData);
 }
 
-const shortDate = (epoch) => { const d = new Date(epoch * 1000); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };
+const shortDate = (epoch) => { const d = new Date(epoch * 1000); return `${d.getDate()} ${tr(MONTHS[d.getMonth()])}`; };
 
 // A small chart: dated points (or weekly bars), optional green band and zero line.
 function drawChart(canvas, { xs, series, bars = false, band = null, zero = null, fmt = (v) => `${v}` }) {
   const tile = canvas.closest(".chart");
-  const title = tile ? tile.querySelector(".label").textContent.toLowerCase() : "chart";
-  const legend = tile && tile.querySelector(".legend") ? ` (${tile.querySelector(".legend").textContent})` : "";
+  const label = tile && tile.querySelector(".label"), legend = tile && tile.querySelector(".legend");
   const filled = series.map((s) => s.values.filter((x) => x !== null && x !== undefined)).filter((v) => v.length);
   const words = filled.map((v, n) => {
     const line = filled.length > 1 ? `set ${n + 1}: ` : "";
@@ -34,7 +33,9 @@ function drawChart(canvas, { xs, series, bars = false, band = null, zero = null,
     const a = fmt(v[0]), b = fmt(v[v.length - 1]);
     return `${line}${a === b ? `steady at ${a}` : `from ${a} to ${b}`} over ${v.length} ${bars ? "weeks" : "sessions"}`;
   });
-  describe(canvas, `${title}${legend}: ${words.length ? words.join("; ") : "no data yet"}`);
+  requestAnimationFrame(() => describe(canvas, window.oarlinkLang.keep(  // once the page's own words are in its language
+    `${label ? tr(label.textContent).toLowerCase() : tr("chart")}${legend ? ` (${legend.textContent})` : ""}: ` +
+    (words.length ? words.map((x) => tr(x)).join("; ") : tr("no data yet")))));
   const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
   const g = cleared(canvas, w * dpr, h * dpr);
@@ -113,7 +114,7 @@ let bestIds = new Set();
 function renderBests(d) {
   const b = d.bests || {}, times = b.time_s || {}, power = b.power_w || {};
   const tile = (k, v, at) => `<div><div class="k">${k}</div><div class="v">${v}</div><div class="w">` +
-    `${new Date(at.started_at * 1000).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}</div></div>`;
+    `${window.oarlinkLang.keep(new Date(at.started_at * 1000).toLocaleDateString(window.oarlinkLang.locale, { weekday: "short", day: "numeric", month: "short" }))}</div></div>`;
   const clock = (s) => s < 600 ? `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`
                                : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
   const cells = [];
@@ -136,8 +137,8 @@ function workoutHtml(w) {
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const total = w.steps.reduce((a, s) => a + (s.minutes || 0), 0);
   const rows = w.steps.map((s) => `<li><b style="color:${ZONE_COLOURS[s.zone] || C.fg}">${s.minutes} min ${esc(s.zone)}</b>` +
-    `${s.spm ? ` at ${s.spm}/min` : ""}${s.note ? ` · ${esc(s.note)}` : ""}</li>`).join("");
-  return `<p class="sub">${esc(w.name)} · ${total} min</p><ul class="findings">${rows}</ul>` +
+    `${s.spm ? ` at ${s.spm}/min` : ""}${s.note ? ` · <span translate="no">${esc(s.note)}</span>` : ""}</li>`).join("");
+  return `<p class="sub"><span translate="no">${esc(w.name)}</span> · ${total} min</p><ul class="findings">${rows}</ul>` +
     `<p><button class="ready">Put ready for the next row</button> <span class="hint" id="readyMsg"></span></p>`;
 }
 async function putReady(button, sessionId) {
@@ -168,7 +169,7 @@ function renderZones(weeks) {
     const easy = (w.power_zones_s.Recovery || 0) + (w.power_zones_s.Easy || 0);
     const parts = ZONES.filter((z) => w.power_zones_s[z]).map((z) =>
       `<i title="${z}: ${Math.round(w.power_zones_s[z] / 60)} min" style="width:${(w.power_zones_s[z] / most) * 100}%;background:${ZONE_COLOURS[z]}"></i>`).join("");
-    const day = new Date(`${w.week}T12:00:00`).toLocaleDateString([], { day: "numeric", month: "short" });
+    const day = window.oarlinkLang.keep(new Date(`${w.week}T12:00:00`).toLocaleDateString(window.oarlinkLang.locale, { day: "numeric", month: "short" }));
     const said = ZONES.filter((z) => w.power_zones_s[z]).map((z) => `${z} ${Math.round(w.power_zones_s[z] / 60) || "under 1"} min`).join(", ");
     return `<button type="button" class="zrow" aria-expanded="false"><span class="zwk">${day}</span>` +
       `<span class="zbar" role="img" aria-label="${said}">${parts}</span>` +

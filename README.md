@@ -25,7 +25,7 @@ Most rowing machines talk to one app at a time, and each app wants its own conne
 - **One rower, many apps.** Your rower shows up as a Concept2 PM5 (ErgData, ErgZone), as a Bluetooth rower (Zwift, Kinomap, EXR), over ANT+ for Garmin watches, and as a bike for bike apps and watches that don't know rowing.
 - **A coach that watches your stroke.** It finds your harder efforts by itself, cues you during them, and sums up each session. With a seat sensor it also times each part of the stroke.
 - **Every session kept.** Saved on the Pi as FIT and TCX, uploaded to intervals.icu and Strava, with progress over weeks on the web page.
-- **Set up in the browser.** Open the Pi's page on your tablet: a short setup, then a live screen to row with. No app to install.
+- **Set up in the browser.** Open the Pi's page on your tablet: a short setup, then a live screen to row with. No app to install. In English or Dutch, as your browser is set.
 - **Yours.** Everything stays on the Pi unless you link a service. Open source, GPL-3.0.
 
 <p align="center">

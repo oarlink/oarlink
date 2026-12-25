@@ -12,14 +12,14 @@ function summaryCard(s) {
   const font = (size, bold) => { g.font = `${bold ? "700 " : ""}${size}px system-ui, "DejaVu Sans", sans-serif`; };
   const wrap = (text, width, size) => {  // lines of text that fit the width
     font(size, false);
-    const words = text.split(" "), lines = [];
+    const words = tr(text).split(" "), lines = [];
     let line = "";
     for (const w of words) {
       const t = line ? `${line} ${w}` : w;
       if (g.measureText(t).width > width && line) { lines.push(line); line = w; } else line = t;
     }
     if (line) lines.push(line);
-    return lines;
+    return lines.map(window.oarlinkLang.keep);
   };
   const findings = (s.findings || []).map((f) => wrap(f, W - 2 * P - 34, 30));
   const cols = 2, cardW = (W - 2 * P - 24) / cols, cardH = 250, rows = Math.ceil(iv.length / cols);
@@ -38,7 +38,7 @@ function summaryCard(s) {
   y += 50; text(`${fmtTime(s.rowing_s)} · ${fmtKm(s.distance_m)} · ${s.avg_power_w} W average · ${s.strokes} strokes`,
                 P, y, 30, C.dim);
   y += 46;
-  const stats = [["EASY", `${s.steady_power_w} W`], ["INTERVALS", `${iv.length}`],
+  const stats = [["EASY", s.steady_power_w ? `${s.steady_power_w} W` : "\u2013"], ["INTERVALS", `${iv.length}`],
                  s.heart_rate ? ["HEART RATE", `${s.heart_rate.avg}/${s.heart_rate.max}`] : ["STROKE", s.steady_length_cm ? `${s.steady_length_cm} cm` : "\u2013"]];
   const sw = (W - 2 * P - 2 * 20) / 3;
   stats.forEach(([l, v], k) => {
@@ -802,11 +802,11 @@ function glossaryCard(s) {
   const wrap = (t, size) => {
     g.font = `${size}px system-ui, "DejaVu Sans", sans-serif`;
     const lines = []; let line = "";
-    for (const w of t.split(" ")) {
+    for (const w of tr(t).split(" ")) {
       const next = line ? `${line} ${w}` : w;
       if (g.measureText(next).width > width && line) { lines.push(line); line = w; } else line = next;
     }
-    return line ? [...lines, line] : lines;
+    return (line ? [...lines, line] : lines).map(window.oarlinkLang.keep);
   };
   // The largest text that fits above the credit (more entries, or a longer note, shrink it a little).
   const items = glossary(s), note = glossaryNote(s);
@@ -957,7 +957,7 @@ async function openPictures() {
   pictureFiles = cards.map(([name, cv]) => ({ name: `rowing-${s.id}-${name}.png`, title: pictureTitle(name),
                                               url: cv.toDataURL("image/png") }));
   $("picList").innerHTML = pictureFiles.map((f) =>
-    `<img src="${f.url}" alt="${f.title}, ${fmtWhen(s.started_at)}">`).join("");
+    `<img src="${f.url}" alt="${window.oarlinkLang.keep(`${tr(f.title)}, ${fmtWhen(s.started_at)}`)}">`).join("");
   show("pictures");
   $("pictures").scrollTop = 0;
   $("picBack").focus({ preventScroll: true });

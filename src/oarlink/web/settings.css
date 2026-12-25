@@ -17,6 +17,9 @@ button { padding: .45rem .9rem; margin: .3rem .3rem .3rem 0; }
 #message:empty { display: none; }
 #message.ok { background: #e6f4ea; color: #1e4620; }
 .muted { color: #666; font-size: .9rem; }
+/* The language of this device (lang.js fills the list) */
+.lang { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .8rem; }
+.lang select { width: auto; margin: 0; }
 [hidden] { display: none !important; }  /* whatever else gives the element a display (22 Dec 2026) */
 /* Settings most people never need, folded away */
 details.advanced { margin: 0.8em 0; }

@@ -7,6 +7,7 @@ manager can fill it; it says how long a login lasts, what a wrong PIN means, and
 PIN is gone. -->
 <meta charset="utf-8">
 <script src="/theme.js"></script>
+<script src="/lang.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#000000">
 <title>Log in to Oarlink</title>
@@ -38,6 +39,7 @@ PIN is gone. -->
     <div class="pinpad" data-fields="pin" data-ok="login-button"></div>
     <button type="submit" id="login-button" class="primary">Log in</button>
   </div>
+  <label class="lang">Language <select data-lang></select></label>
   <details class="forgot"><summary>Forgot the PIN?</summary>
     <p class="muted">Rowing, your apps and saving go on without it. Choose a new one on the Pi, over SSH:</p>
     <p><code>sudo -u oarlink /opt/oarlink/venv/bin/python -m oarlink --set-pin</code></p>

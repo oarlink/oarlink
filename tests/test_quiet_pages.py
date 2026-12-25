@@ -17,6 +17,7 @@ WEB = Path(oarlink.__file__).parent / "web"
 # Just enough of a page for draw.js: each write is counted
 PAGE = """
 let writes = 0;
+globalThis.tr = (text) => text;  // web/lang.js, in English
 const element = () => {
   const el = { _t: "", _h: "", _c: "", _off: false, childElementCount: 0 };
   const field = (name, key, after) => Object.defineProperty(el, name, {

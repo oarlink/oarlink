@@ -28,6 +28,7 @@ global.$ = (id) => elements.get(id) || elements.set(id, element(id)).get(id);
 global.document = { createElement: () => element("") };
 global.showDependents = () => {};
 global.window = global;
+global.tr = (text) => text;  // web/lang.js, in English
 let onPi = {};
 global.fillForm = async () => { for (const [id, on] of Object.entries(onPi)) $(id).checked = on; };
 global.drawLinks = () => {};

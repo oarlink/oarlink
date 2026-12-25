@@ -33,7 +33,7 @@ async function showClassSync() {
   const el = $("cSync");
   el.hidden = !sync;
   if (!sync) return;
-  const day = (t) => t ? new Date(t * 1000).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) : "never";
+  const day = (t) => t ? new Date(t * 1000).toLocaleDateString(window.oarlinkLang.locale, { weekday: "short", month: "short", day: "numeric" }) : "never";
   if (sync.ok === false) {
     el.className = "csync warn";
     el.textContent = "Peloton sign-in needed: on the Pi, run sudo -u oarlink /opt/oarlink/venv/bin/python -m oarlink --setup-peloton. "
@@ -60,7 +60,7 @@ async function openClassesView() {
     const counts = {};
     for (const c of pel) counts[c.i] = (counts[c.i] || 0) + 1;
     $("cWho").innerHTML = Object.keys(counts).sort((a, b) => counts[b] - counts[a])
-      .map((w) => `<label><input type="checkbox" value="${esc(w)}">${esc(w)} <span class="csub">${counts[w]}</span></label>`).join("")
+      .map((w) => `<label><input type="checkbox" value="${esc(w)}"><span translate="no">${esc(w)}</span> <span class="csub">${counts[w]}</span></label>`).join("")
       + `<button id="cWhoAll" type="button">All instructors</button>`;
     $("cSpm").innerHTML = opt("", "Every stroke rate") + [...new Set(pel.filter((c) => c.spm).map((c) => c.spm))]
       .sort((a, b) => a - b).map((r) => opt(r, `${r} spm`)).join("");
@@ -131,7 +131,7 @@ function classGraph(classes) {
 // own session of that row when it has one.
 function takenLine(c) {
   if (!c.n) return "";
-  const day = (t) => { const d = new Date(t * 1000); return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`; };
+  const day = (t) => { const d = new Date(t * 1000); return `${d.getDate()} ${tr(MONTHS[d.getMonth()])} ${d.getFullYear()}`; };
   const when = (c.taken || []).slice(0, 4).map(([t, sid]) => sid
     ? `<a href="#" data-session="${esc(sid)}">${day(t)}: your session ›</a>` : day(t)).join(" · ");
   return `<div class="ctaken">✓ Taken ${c.n}×${when ? ` · ${when}` : ""}</div>`;
@@ -158,8 +158,8 @@ function classRow(c) {
   const totals = [0, 1, 2, 3].filter((k) => c.s[k]).map((k) => `${LEVELS[k][0]} ${clock(c.s[k])} (${blocks(k)})`).join(" · ");
   const d = new Date(c.d * 1000);
   return `<div class="tile crow">
-    <div class="ctop"><div><div class="ctitle">${c.fav ? `<span class="cstar" title="Bookmarked in Peloton">★</span> ` : ""}${esc(c.t)}</div>
-      <div class="csub">${esc(c.i)} · ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()} · ${esc(c.g)}${c.spm ? ` · ${c.spm} spm` : ""}${c.fp ? ` · ${c.fp === "Whole stroke" ? "whole stroke" : `the ${c.fp.toLowerCase()}`}` : ""}</div></div>
+    <div class="ctop"><div><div class="ctitle">${c.fav ? `<span class="cstar" title="Bookmarked in Peloton">★</span> ` : ""}<span translate="no">${esc(c.t)}</span></div>
+      <div class="csub">${esc(c.i)} · ${d.getDate()} ${tr(MONTHS[d.getMonth()])} ${d.getFullYear()} · ${esc(c.g)}${c.spm ? ` · ${c.spm} spm` : ""}${c.fp ? ` · ${c.fp === "Whole stroke" ? "whole stroke" : `the ${c.fp.toLowerCase()}`}` : ""}</div></div>
       <div class="cnums"><div><b>${c.if.toFixed(2)}</b><span class="csub">intensity</span></div>
         <div><b>${c.load}</b><span class="csub">load</span></div>
         <div><b>${c.r ?? "–"}</b><span class="csub">members</span></div></div></div>
@@ -222,7 +222,7 @@ function renderPairs() {
     if (picked.length === 15) break;
   }
   $("cPairs").innerHTML = picked.map(([, v, a, b]) => `<div class="tile crow" style="background:var(--bg)">
-      <div class="ctop"><div class="ctitle">${esc(a.t)} + ${esc(b.t)}</div>
+      <div class="ctop"><div class="ctitle" translate="no">${esc(a.t)} + ${esc(b.t)}</div>
         <div class="cnums"><div><b>${v.toFixed(2)}</b><span class="csub">intensity</span></div></div></div>
       <div class="csub">${esc(a.i)} then ${esc(b.i)} · <a href="${PELOTON_CLASS(a.id)}" target="_blank" rel="noopener">first</a> ·
         <a href="${PELOTON_CLASS(b.id)}" target="_blank" rel="noopener">second</a></div>

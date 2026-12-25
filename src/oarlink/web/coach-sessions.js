@@ -11,7 +11,9 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 function fmtWhen(epoch) {
   const d = new Date(epoch * 1000);
   const h = d.getHours(), m = String(d.getMinutes()).padStart(2, "0");
-  return `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}, ${h % 12 || 12}:${m} ${h < 12 ? "am" : "pm"}`;
+  const day = `${tr(WEEKDAYS[d.getDay()])} ${d.getDate()} ${tr(MONTHS[d.getMonth()])}`;
+  return window.oarlinkLang.code === "en" ? `${day}, ${h % 12 || 12}:${m} ${h < 12 ? "am" : "pm"}`
+    : window.oarlinkLang.keep(`${day}, ${h}:${m}`);
 }
 const fmtKm = (m) => m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${m} m`;
 const ratingColour = shapeColour;
@@ -447,7 +449,7 @@ function renderSession(s) {
   const iv = s.intervals || [];
   $("ssTitle").textContent = fmtWhen(s.started_at);
   $("ssSub").textContent = (s.drill ? "Drills · no force-curve analysis · " : "") + (s.complete ? "Session summary" :
-    `In progress · saved ${new Date(s.saved_at * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`) +
+    `In progress · saved ${new Date(s.saved_at * 1000).toLocaleTimeString(window.oarlinkLang.locale, { hour: "numeric", minute: "2-digit" })}`) +
     sentTo(s);
   drawUploads(s);
   // The one still being rowed: Discard, on Live
@@ -494,9 +496,9 @@ function renderSession(s) {
   }
   if (cl) {
     const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-    const list = (title, xs) => xs && xs.length ? `<p class="sub">${title}</p><ul class="findings">${xs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
-    $("ssClaude").innerHTML = `<p>${esc(cl.summary)}</p>` + list("Went well", cl.went_well) + list("To watch", cl.to_watch) +
-      (cl.next_session ? `<p class="sub">Next session</p><p>${esc(cl.next_session)}</p>` : "") + workoutHtml(cl.next_workout);
+    const list = (title, xs) => xs && xs.length ? `<p class="sub">${title}</p><ul class="findings">${xs.map((x) => `<li translate="no">${esc(x)}</li>`).join("")}</ul>` : "";
+    $("ssClaude").innerHTML = `<p translate="no">${esc(cl.summary)}</p>` + list("Went well", cl.went_well) + list("To watch", cl.to_watch) +
+      (cl.next_session ? `<p class="sub">Next session</p><p translate="no">${esc(cl.next_session)}</p>` : "") + workoutHtml(cl.next_workout);
     const ready = $("ssClaude").querySelector("button.ready");
     if (ready) ready.addEventListener("click", () => putReady(ready, s.id));
   }

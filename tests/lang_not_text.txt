@@ -1,0 +1,114 @@
+# Strings that lang_keys.py takes for text but no page shows as words: styles, names, requests,
+# errors about settings that only the file has. One a line.
+(display-mode: standalone), (display-mode: fullscreen)
+(pointer: coarse)
+(prefers-color-scheme: dark)
+800 {0}px system-ui, sans-serif
+API_KEY:{0}
+Accept
+Accept-Encoding
+Accept-Language
+AddressType
+Authorization
+Backspace
+Basic {0}
+Bearer realm="oarlink"
+Bearer {0}
+Content-Type
+DEFAULT
+DNS:{0},DNS:{1}.local
+DOMContentLoaded
+English
+Enter
+Escape
+FAILED
+Failed to fetch
+GET
+Generated with
+HTTP {0}
+HTTP {0}: {1}
+Indoor rowing {0} m in {1} min
+MemAvailable:
+Origin
+POST
+SAMEORIGIN
+Strict
+VirtualRow
+WORK
+[data-show], [data-show-value], [data-hide-value]
+[{0}] must be a table
+a JSON object, please
+a bad
+a[href], #full, #fullHint
+action must be one of {0}
+attachment; filename="{0}"
+bad JSON
+bold {0}px system-ui, sans-serif
+button, a
+cannot write {0} to TOML
+claude mcp add --transport http oarlink {0} --header "Authorization: Bearer {1}"
+claude.effort must be low, medium or high
+claude.model and claude.language must not be empty
+coach.sensitivity must be one of {0}
+coach.technique_level must be one of {0}
+color:{0};font-weight:700
+cool down
+cross-site request refused
+csync warn
+cue none
+cue none drift
+data-role="{0}" data-key="{1}" data-name="{2}"
+default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob: data:; frame-ancestors 'self'; base-uri 'none'; form-action 'self'
+dot bad
+fall{0}_pct
+flywheel.flank must be one of {0}
+flywheel.gpio_chip must be a /dev/gpiochipN device
+flywheel.gpio_pin must be 0-63 and flywheel.debounce_us 0-100000
+footer idle
+form & drills
+form and drills
+form fixer
+handle.https_port must be 1-65535 and not the web page's port
+input, textarea, select
+input[name=rower], #w-brand
+input[name={0}][value={1}]
+intro to form
+main section
+main section.on
+mini trio
+next-{0}.fit
+not JSON
+note warn
+now and s, please
+oarlink-peloton/1 (personal use)
+oarlink-sessions-{0}.zip
+oarlink-{0}.fit
+outputs.one_radio_profile must be one of {0}
+rgb({0})
+rise{0}_pct
+rowing-{0}-{1}.png
+say which device
+say which device to forget
+scrypt${0}${1}${2}${3}${4}
+sensitivity must be one of {0}, not {1}
+source.kind must be one of {0}, not {1}
+source.rfcomm_channel must be 0-30
+stroke rate
+sudo -u oarlink /opt/oarlink/venv/bin/python -m oarlink --setup-peloton
+technique_level must be one of {0}, not {1}
+unknown action {0}
+unknown measure {0}
+unknown section {0}
+uploads.intervals_mode must be one of {0}
+use strict
+warm up
+web.port must be 1-65535
+wk note-only
+{0}//{1}/mcp
+{0}/activity/{1}/intervals
+{0}/activity/{1}/streams.json
+{0}://{1}/strava/callback
+{0}px system-ui, "DejaVu Sans", sans-serif
+{0}px system-ui, sans-serif
+{0}{1}px system-ui, "DejaVu Sans", sans-serif
+{0}{1}px system-ui, sans-serif

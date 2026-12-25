@@ -38,6 +38,16 @@ The tests of the pages in a real browser (`tests/test_browser.py`: a phone, a ta
 - Code that comes from another project: say where from, keep its licence terms, and add it to [NOTICE.md](NOTICE.md).
 - Comments and docs explain why, in plain English.
 
+## Languages
+
+The pages are written in English. In another language, `web/lang.js` puts the translation from `web/lang/<code>.json` in its place, in the browser: page text, the coach's sentences, chart labels and the spoken cues. The English text is the key, with `{0}` for what is filled in and `<0>...</0>` for a tag inside a sentence. A sentence without a translation stays English as a whole.
+
+- **A new or changed text on a page** needs its line in each file in `web/lang/`. `python tests/lang_keys.py` lists what is missing, and the tests fail on it. Can't write the language? Say so in the pull request.
+- **A new language** is one more file: copy `nl.json`, change `code`, `name`, `locale`, `decimal` and `thousands`, and translate the values. The choice then appears by itself. `{1?a:b}` in a translation gives `a` when hole 1 has something in it, and `b` when it is empty: `{0} ha{1?len:al}` for `{0} stroke{1}`.
+- Rowers use the page from the seat, so keep labels and cues about as short as the English ones. The zone names (Easy, Moderate, Challenging, Max) stay as they are.
+
+The log, the command line, the docs and what goes to intervals.icu and Strava are English only.
+
 ## Layout
 
 ```
@@ -61,7 +71,7 @@ src/oarlink/
                                intervals.icu and Strava, Claude's report, Peloton classes
   known_devices.py, devices_view.py
                                My devices, and the Devices page
-  web/                         the web pages
+  web/                         the web pages, and their translations (web/lang)
 deploy/                        the installer, service, udev and polkit rules, upkeep scripts
 tests/                         unit and replay tests
 ```

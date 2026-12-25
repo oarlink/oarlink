@@ -223,9 +223,9 @@ function drawUpdate(u) {
   hide($("upd-link"), !u.newer);
   if (u.notes_url) $("upd-link").href = u.notes_url;
   hide($("upd-install"), !u.newer || u.pending);
-  put($("upd-install"), `Install ${u.latest}`);
+  put($("upd-install"), `Install ${u.latest || ""}`);
   hide($("upd-back"), !u.back || u.pending);
-  put($("upd-back"), `Back to ${u.back}`);
+  put($("upd-back"), `Back to ${u.back || ""}`);
   const r = u.result;
   hide($("upd-result"), !r);
   if (r) {
@@ -616,8 +616,8 @@ const radioPick = (id) => $(id).dataset.want !== undefined ? $(id).dataset.want 
 const escHtml = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 function radioRow(r) {
-  const list = (items) => escHtml(items.join(", "));
-  if (r.missing) return `<li class="warn"><b>${escHtml(r.label)}</b>: ${list(r.missing)}</li>`;
+  const list = (items) => escHtml(window.oarlinkLang.keep(items.map((x) => tr(x)).join(", ")));  // each by itself: a name can hold a comma
+  if (r.missing) return `<li class="warn"><b>${escHtml(r.label)}:</b> ${list(r.missing)}</li>`;
   const parts = [];
   if (r.apps) {
     const over = r.apps.over.length ? ` <b>No place: ${list(r.apps.over)}.</b>` : "";
@@ -671,7 +671,7 @@ $("settings").addEventListener("change", () => { clearTimeout(radioTimer); radio
 async function mcpState() {
   try {
     const r = await api("/api/mcp");
-    const when = (t) => new Date(t * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+    const when = (t) => new Date(t * 1000).toLocaleString(window.oarlinkLang.locale, { dateStyle: "medium", timeStyle: "short" });
     $("mcp-state").textContent = !r.key_set ? "No key yet: make one."
       : `A key is set, made ${r.created_at ? when(r.created_at) : "before dates were kept"}; ` +
         (r.last_used_at ? `last used ${when(r.last_used_at)} (to within 10 minutes).` : "not used yet.") +

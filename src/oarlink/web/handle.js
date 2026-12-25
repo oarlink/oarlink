@@ -91,11 +91,11 @@ function show() {
   const [kind, title, text] = now();
   $("state").className = kind;
   $("sign").textContent = { good: "\u2713", bad: "\u2717", wait: "\u2026", idle: "" }[kind];
-  if ($("title").textContent !== title) {  // only a new state is read out, not every stroke
-    $("title").textContent = title;
+  if ($("title").textContent !== tr(title)) {  // only a new state is read out, not every stroke
+    $("title").textContent = tr(title);
     if (kind === "bad" && navigator.vibrate) navigator.vibrate([300, 150, 300]);
   }
-  if ($("msg").textContent !== text) $("msg").textContent = text;
+  if ($("msg").textContent !== tr(text)) $("msg").textContent = tr(text);
 }
 
 setInterval(() => { $("rate").textContent = running ? count : "–"; count = 0; show(); }, 1000);

@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script src="/theme.js"></script>
+<script src="/lang.js"></script>
 <script src="/to-login.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Oarlink settings</title>
@@ -400,7 +401,7 @@
   <h3>Updates</h3>
   <p id="upd-text">Not checked yet.</p>
   <p id="upd-result" hidden></p>
-  <pre id="upd-notes" hidden></pre>
+  <pre id="upd-notes" translate="no" hidden></pre>
   <p><a id="upd-link" hidden target="_blank" rel="noopener noreferrer">What's new</a></p>
   <p>
     <button type="button" id="upd-install" class="primary" hidden>Install</button>
@@ -424,6 +425,7 @@
   </div>
   <!-- Not in the bar under every section, where they looked like part of that section (23 Dec 2026) -->
   <h3>This device</h3>
+  <label class="lang">Language <select data-lang></select></label>
   <p class="muted">It stays logged in until you haven't opened Oarlink on it for six months.</p>
   <button type="button" id="logout">Log out</button>
   <h3>Setting up</h3>
