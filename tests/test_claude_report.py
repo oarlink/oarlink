@@ -342,3 +342,21 @@ def test_used_up_credit_does_not_wait_in_the_queue(tmp_path):
     rep = ClaudeReporter(tmp_path, tmp_path / "claude.json", client=fake)
     asyncio.run(rep.ensure("2026-12-22T090000"))
     assert not rep.waiting
+
+
+def test_turning_the_reports_on_does_not_load_the_sdk(tmp_path, monkeypatch):
+    """25 Dec 2026: loading it held the Pi up for ten seconds, at every start and change of settings."""
+    import argparse
+    import sys
+
+    from oarlink import __main__ as main_mod
+    from oarlink import settings as settings_mod
+
+    for name in [m for m in sys.modules if m.split(".")[0] == "anthropic"]:
+        monkeypatch.delitem(sys.modules, name)
+    (tmp_path / claude_report.KEY_FILE).write_text('{"api_key": "not-a-real-one"}')
+    monkeypatch.setattr(main_mod.importlib.util, "find_spec", lambda name: object())
+    s = settings_mod.Settings()
+    s.claude.enabled, s.sessions.directory = True, str(tmp_path)
+    made = main_mod.claude_reporter(argparse.Namespace(config=str(tmp_path / "settings.toml")), s)
+    assert made is not None and "anthropic" not in sys.modules

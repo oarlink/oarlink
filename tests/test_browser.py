@@ -132,6 +132,7 @@ def check(page, errors):
     assert errors == []
     wide = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
     assert wide <= 0, f"{wide} px too wide"
+    assert page.locator("main").count() == 1  # a screen reader's way past the menu
     found = Axe().run(page, options={"runOnly": {"type": "tag", "values": RULES}}).response["violations"]
     said = [f"{v['id']}: {n['target']} {n['failureSummary']}" for v in found for n in v["nodes"]]
     assert not said, "\n".join(said)
@@ -142,7 +143,7 @@ PLACES = {
     "sessions": ("/#sessions", "main section.on"),
     "session": ("/#session/{id}", "#session.on, main section.on"),
     "progress": ("/#progress", "main section.on"),
-    "devices": ("/devices", "h1"),
+    "devices": ("/devices", "main h1"),
     "settings": ("/settings", "#settings:not([hidden])"),
     "uploads": ("/settings#uploads", "#backup"),
 }

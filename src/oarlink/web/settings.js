@@ -121,12 +121,28 @@ function piText(p) {
   ].filter(Boolean).join(", ");
 }
 
+// The security updates of the Pi's system (system_updates.py): only where they are on
+function osUpdates(u) {
+  hide($("os-updates"), !u);
+  if (!u) return;
+  const night = "They are installed at night, never while someone rows.";
+  const n = u.installed.length;
+  put($("os-text"), !u.time ? `On. ${night} The first time is the coming night.`
+    : !u.ok ? `The last time, ${ago(u.time)}, it failed: ${u.message}. Oarlink tries again the next night.`
+    : `On. ${night} Last looked ${ago(u.time)}: all installed.${n && u.installed_at ? ` The last ${n === 1 ? "one" : n} came ${ago(u.installed_at)}.` : ""}`);
+  hide($("os-restart"), !u.restart_needed);
+  hide($("os-waiting"), !u.waiting);
+  $("os-waiting").innerHTML = `${u.waiting} other update${u.waiting === 1 ? " waits" : "s wait"} for you, such as a new kernel. `
+    + "On the Pi, when you have time to check it afterwards: <code>sudo apt update &amp;&amp; sudo apt full-upgrade</code>";
+}
+
 async function refresh() {
   try {
     const s = await api("/api/status");
     const m = s.metrics || {};
     const rower = s.source.name.replace(" (chosen automatically)", "");  // how it was chosen is under Rower
     show("source", s.source.connected ? `${rower} connected` : /^looking/.test(rower) ? "Looking for a rower" : `${rower} not connected`);
+    osUpdates(s.system_updates);
     show("now-state", m.state || "–");
     show("now-distance", m.distance_m != null ? `${Math.round(m.distance_m)} m` : "–");
     show("now-elapsed", clock(m.elapsed_s));

@@ -556,10 +556,11 @@ class ClaudeReporter:
             return None
 
     async def _write(self, record: dict[str, Any]) -> dict[str, Any]:
-        history = earlier(self.directory, record)
+        history = await asyncio.to_thread(earlier, self.directory, record)
         load = await asyncio.to_thread(self.load)
         icu = await self.icu_load()
-        response = await self.client().beta.messages.create(
+        client = await asyncio.to_thread(self.client)  # loading the SDK takes a Pi 3 some ten seconds
+        response = await client.beta.messages.create(
             model=self.model,
             max_tokens=MAX_TOKENS,
             betas=[FALLBACK_BETA],

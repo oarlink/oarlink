@@ -24,7 +24,7 @@
   <a href="/settings" data-view="settings" aria-current="page">Settings</a>
 </nav>
 </header>
-<div class="page">
+<main class="page">
 <h1>Settings</h1>
 <div id="message" role="status" aria-live="polite"></div>
 <div class="muted" id="source">…</div>
@@ -407,6 +407,12 @@
     <button type="button" id="upd-check">Check now</button>
   </p>
   <p class="muted">Oarlink looks for a new version once a day and never installs one by itself. If a new version doesn't run well, the one before it comes back by itself.</p>
+  <div id="os-updates" hidden>
+    <h3>The Pi's own security updates</h3>
+    <p id="os-text"></p>
+    <p id="os-restart" hidden>Restart the Pi to finish an update, when nobody rows. On the Pi: <code>sudo reboot</code></p>
+    <p id="os-waiting" hidden></p>
+  </div>
   <div id="upd-system" hidden>
     <h3>System files</h3>
     <p>An update can't renew the few files Oarlink has in the Pi's system. These are from an older version, so what this version changed there doesn't work yet:</p>
@@ -427,7 +433,7 @@
   <p class="muted">Shut down the Pi before you take its power off.</p>
   <button type="button" id="shutdown" class="danger">Shut down the Pi</button>
 </section>
-</div>
+</main>
 <script src="/draw.js"></script>
 <script src="/nav.js"></script>
 <script src="/settings.js"></script>

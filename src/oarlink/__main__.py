@@ -28,6 +28,7 @@ import dataclasses
 import faulthandler
 import functools
 import getpass
+import importlib.util
 import logging
 import math
 import os
@@ -275,9 +276,8 @@ def claude_reporter(args: argparse.Namespace, s: settings_mod.Settings) -> Any:
     """Claude's session reports, when turned on, set up and the SDK is there; else None."""
     if not (s.claude.enabled and s.sessions.save):
         return None
-    try:
-        import anthropic  # noqa: F401
-    except ImportError:
+    # Not loaded here: that takes a Pi 3 some ten seconds, in which nothing else runs (25 Dec 2026)
+    if importlib.util.find_spec("anthropic") is None:
         log.warning(
             "Claude reports are on but the Anthropic SDK is not installed (pip install 'oarlink[claude]')"
         )
@@ -1135,6 +1135,9 @@ class Runtime:
 
         health = PiHealth(Path(s.sessions.directory).parent)
         background.append(health.run)
+        from .system_updates import SystemUpdates
+
+        system_updates = SystemUpdates()
 
         updater = None
         if s.web.enabled and not args.no_web:
@@ -1179,6 +1182,7 @@ class Runtime:
                 return {
                     **app.status_dict(),
                     "pi": health.status(),
+                    "system_updates": system_updates.status(),
                     **({"claude": claude.status()} if claude is not None else {}),
                 }
 
@@ -1207,6 +1211,7 @@ class Runtime:
                 problems=lambda: [
                     *self.problems,
                     *health.problems(),
+                    *system_updates.problems(),
                     *(uploader.problems() if uploader is not None else []),
                     *(
                         [

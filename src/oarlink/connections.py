@@ -123,6 +123,7 @@ async def link_peloton(directory: Path, pasted: str) -> str:
 async def link_claude(directory: Path, api_key: str, model: str) -> None:
     """Check the key with Anthropic and save it."""
     import asyncio
+    import importlib
 
     from .claude_report import KEY_FILE
     from .uploads import save_secret
@@ -130,8 +131,8 @@ async def link_claude(directory: Path, api_key: str, model: str) -> None:
     api_key = api_key.strip()
     if not api_key:
         raise LinkError("an API key, please (console.anthropic.com, API keys)")
-    try:
-        import anthropic
+    try:  # beside the rest: loading it takes a Pi 3 some ten seconds
+        anthropic = await asyncio.to_thread(importlib.import_module, "anthropic")
     except ImportError:
         raise LinkError(
             "the Anthropic SDK is not installed on the Pi (pip install 'oarlink[claude]')"

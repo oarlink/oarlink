@@ -77,7 +77,17 @@ On Raspberry Pi OS trixie (64-bit), an update brings the versions of the package
 
 **System files**: an update can't renew the few files Oarlink has in the Pi's system (its systemd units, the update helper, the udev rules). When a version changes one of those, Settings says so and gives the one command that renews them.
 
-Updates of Raspberry Pi OS itself are yours to install: `sudo apt update && sudo apt full-upgrade`. A later version of Oarlink will offer to install the security updates by itself, at night and never while someone rows. Its helper, `oarlink-os-updates`, is installed already so that this won't need another command with `sudo`, but it is switched off and there is no setting for it yet.
+Updates of Raspberry Pi OS itself are yours to install: `sudo apt update && sudo apt full-upgrade`. A later version of Oarlink will offer to install the security updates by itself, at night and never while someone rows. Its helper, `oarlink-os-updates`, is installed already so that this won't need another command with `sudo`, but it is switched off and there is no setting for it yet. Turned on by hand (`sudo oarlink-os-updates on`), **Settings, Oarlink and the Pi** shows how the last night went, whether the Pi needs a restart and how many other updates wait for you; an alert says when they keep failing.
+
+## A new SD card, or a new version of Raspberry Pi OS
+
+For a new main version of Raspberry Pi OS (a new Debian name, such as after trixie), start with a fresh card rather than upgrading the old one in place. Keep the old card until the new one works.
+
+1. **Settings, Sessions and services, Copy of your sessions**: download the zip, with the raw data if you want to keep that. For workout files too: `sudo bash deploy/backup.sh`, from a checkout.
+2. Write down the settings you changed. They don't come along, and neither do your PIN, keys and links.
+3. Write the new card, [install Oarlink](#install) and go through [the first setup](#the-first-setup). Look at every step: a new Oarlink has the default settings, so a service you link again gets your next rows, even if you had it switched off before.
+4. Put the zip back under **Copy of your sessions**. Sessions from before you linked a service are not uploaded to it again.
+5. Connect your apps and watch once; some ask to pair again.
 
 ## Upkeep
 
