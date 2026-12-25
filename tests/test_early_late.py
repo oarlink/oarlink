@@ -6,11 +6,11 @@ from oarlink import early_late
 
 
 def row(minutes=35, late=None, pause_at=None, period=3.0, **first):
-    """Stroke-log rows: `first` figures, and `late` from 60 % of it on."""
+    """Stroke-log rows: `first` figures, and `late` from between the two windows on."""
     out, t = [], 1000.0
     for k in range(int(minutes * 60 / period)):
         now = {"power": 140, "spm": 20.0, "hr": 140, "length": 135.0, "peak": 500, **first}
-        if late and k * period > minutes * 36:
+        if late and k * period > minutes * 33:
             now.update(late)
         force = tuple(round(now["peak"] * (1 - abs(i - 12) / 14)) for i in range(26))
         out.append((t, k * 10.0, now["power"], now["spm"], now["hr"], now["length"], force))
