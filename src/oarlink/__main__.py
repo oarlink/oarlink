@@ -121,16 +121,23 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return args
 
 
+PIN_TRIES = 5
+
+
 def set_pin(path: Path) -> int:
     from .web import LOGINS_FILE, hash_pin, valid_pin
 
     s = settings_mod.load(path)
-    pin = getpass.getpass("New PIN (6-12 digits): ")
-    if not valid_pin(pin):
-        print("A PIN is 6 to 12 digits.", file=sys.stderr)
-        return 1
-    if getpass.getpass("Again: ") != pin:
-        print("The two PINs differ.", file=sys.stderr)
+    for _ in range(PIN_TRIES):
+        pin = getpass.getpass("New PIN (6-12 digits, not shown as you type): ")
+        if not valid_pin(pin):
+            print("A PIN is 6 to 12 digits. Try again.", file=sys.stderr)
+        elif getpass.getpass("Again: ") != pin:
+            print("The two PINs differ. Try again.", file=sys.stderr)
+        else:
+            break
+    else:
+        print("No PIN set.", file=sys.stderr)
         return 1
     s.web.pin_hash = hash_pin(pin)
     settings_mod.save(s, path)

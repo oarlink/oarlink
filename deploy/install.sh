@@ -124,7 +124,9 @@ chmod 0600 "$CONF/settings.toml"
 if ! grep -q '^pin_hash = "scrypt' "$CONF/settings.toml"; then
     if [ -t 0 ]; then
         say "Choose a PIN for changing settings on the web page."
-        in_venv python -m oarlink --config "$CONF/settings.toml" --set-pin
+        # Without one the installation goes on (25 Dec 2026: a PIN too short ended it half-way)
+        in_venv python -m oarlink --config "$CONF/settings.toml" --set-pin ||
+            say "The web page asks for a PIN on the first visit."
     else
         say "No PIN set yet: the web page asks for one on the first visit (or: sudo -u oarlink $PREFIX/venv/bin/python -m oarlink --set-pin)"
     fi

@@ -317,3 +317,18 @@ def test_every_page_behind_the_login_can_go_to_it():
         assert "toLogin()" in (WEB / script).read_text(encoding="utf-8"), script
     login = (WEB / "login.js").read_text(encoding="utf-8")
     assert "url.origin !== location.origin" in login  # never on to another site
+
+
+def test_a_pin_that_can_not_be_is_asked_again_in_the_terminal(tmp_path, monkeypatch):
+    """25 Dec 2026: one PIN too short ended the whole installation."""
+    from oarlink import __main__ as main_mod
+
+    path = tmp_path / "settings.toml"
+    settings_mod.save(settings_mod.Settings(), path)
+    good = "9" * 8
+    typed = iter(["12", good, "1" * 8, good, good])  # too short; two that differ; right
+    monkeypatch.setattr(main_mod.getpass, "getpass", lambda _q: next(typed))
+    assert main_mod.set_pin(path) == 0
+    assert settings_mod.load(path).web.pin_hash
+    monkeypatch.setattr(main_mod.getpass, "getpass", lambda _q: "12")
+    assert main_mod.set_pin(path) == 1  # it does not ask for ever
