@@ -75,3 +75,10 @@ def test_the_wifi_watchdog_reconnects_after_two_silent_minutes(tmp_path):
     assert "reconnecting wlan0" in minute()
     done = calls.read_text(encoding="utf-8").split("\n")[:2]
     assert done == ["device disconnect wlan0", "device connect wlan0"]
+
+
+def test_the_installer_leaves_the_pin_to_the_first_visit():
+    """A PIN chosen in the terminal made the web page skip its step-by-step setup (25 Dec 2026)."""
+    script = (Path(__file__).parents[1] / "deploy/install.sh").read_text(encoding="utf-8")
+    assert "--set-pin" not in script
+    assert "sets Oarlink up step by step" in script

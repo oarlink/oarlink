@@ -10,7 +10,7 @@
 #   sudo sh deploy/install.sh --enable   ... and start it now and at every boot
 #   sudo sh deploy/install.sh --uninstall [--purge]
 #
-# Never overwrites /etc/oarlink/settings.toml. Asks for the web page PIN when none is set.
+# Never overwrites /etc/oarlink/settings.toml. The web page asks for a PIN on the first visit.
 # Oarlink takes the Bluetooth dongle and the ANT+ stick: stop PiRowFlo and SmartRowBridge
 # before enabling it.
 set -eu
@@ -121,17 +121,6 @@ fi
 chown oarlink:oarlink "$CONF/settings.toml"
 chmod 0600 "$CONF/settings.toml"
 
-if ! grep -q '^pin_hash = "scrypt' "$CONF/settings.toml"; then
-    if [ -t 0 ]; then
-        say "Choose a PIN for changing settings on the web page."
-        # Without one the installation goes on (25 Dec 2026: a PIN too short ended it half-way)
-        in_venv python -m oarlink --config "$CONF/settings.toml" --set-pin ||
-            say "The web page asks for a PIN on the first visit."
-    else
-        say "No PIN set yet: the web page asks for one on the first visit (or: sudo -u oarlink $PREFIX/venv/bin/python -m oarlink --set-pin)"
-    fi
-fi
-
 install -m 0644 "$HERE/70-oarlink.rules" "$UDEV"
 install -m 0644 "$HERE/50-oarlink.rules" "$POLKIT"
 install -m 0644 "$HERE/oarlink.service" "$UNIT"
@@ -162,6 +151,11 @@ if [ "$ENABLE" -eq 1 ]; then
     systemctl enable --now oarlink-wifi-watchdog.timer
     systemctl restart oarlink.service
     say "Oarlink is running: http://$(hostname).local/  (logs: journalctl -u oarlink -f)"
+    # No PIN asked here: with one, the web page skips its step-by-step setup (until 25 Dec 2026 it did)
+    if ! grep -q '^pin_hash = "scrypt' "$CONF/settings.toml"; then
+        say "Now open that address on a phone or tablet on the same Wi-Fi. It sets Oarlink up step by step, starting with a PIN."
+        say "Do it right away: until there is a PIN, anyone on your network can choose it."
+    fi
 else
     say "Installed, not started. Start with:  sudo systemctl enable --now oarlink"
 fi
