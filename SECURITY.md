@@ -8,7 +8,7 @@ It is looked at as soon as possible. A fix goes into a new release on PyPI, whic
 
 ## Supported versions
 
-Only the newest release is fixed. Oarlink is in its early releases (0.2.x).
+Only the newest release gets fixes.
 
 ## What Oarlink protects
 

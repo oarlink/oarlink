@@ -489,7 +489,7 @@ function renderRowing(st) {
       const name = effortName(effort);
       text = `INTERVAL ${effort.index}${name ? ` · ${name.toUpperCase()}` : ""}`;
       colour = ZONE_COLOURS[name] || C.amber;
-      sub = effort.avg_power_w ? `average ${effort.avg_power_w} W · ${effort.strokes} strokes` : "";
+      sub = effort.avg_power_w ? `average ${effort.avg_power_w} W` : "";  // no more: the cue sits beside it
     } else if (recovery) {
       text = "RECOVERY"; colour = ZONE_COLOURS.Recovery;
     } else if (!curve || coach.mode === "warmup") {
