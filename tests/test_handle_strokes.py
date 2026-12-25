@@ -3,6 +3,7 @@
 import asyncio
 import math
 import random
+import statistics
 from typing import ClassVar
 
 import pytest
@@ -96,6 +97,37 @@ def test_the_live_bar_and_the_sessions_figures():
     whole = h.summary(samples[0][0], end)
     assert whole["strokes"] >= 19 and whole["spm"] == pytest.approx(19.4, abs=0.5)
     assert h.summary(end + 100, end + 200) is None
+
+
+def seat_of(factor, start=100.0):
+    """A seat that goes `factor` times as far as the handle in each drive, 45 cm at most."""
+
+    def window(a, b):
+        out = []
+        for k in range(int(a * 100), int(b * 100) + 1):
+            at = (k / 100 - start) % (DRIVE + RECOVERY)
+            gone = 70 * (1 - math.cos(math.pi * at / DRIVE)) if at < DRIVE else 0.0
+            out.append((k / 100, 60.0 - min(45.0, gone * factor)))
+        return out
+
+    return window
+
+
+@pytest.mark.parametrize("factor", [0.8, 1.2])
+def test_the_rowing_style_factor(factor):
+    h = HandleSensor()
+    h.seat = seat_of(factor)
+    samples = rowing(40)
+    feed(h, samples)
+    got = h.summary(samples[0][0], samples[-1][0])
+    assert got["style_pct"] == pytest.approx(factor * 100, abs=8) and got["style_strokes"] >= 30
+    assert statistics.median(s.length_cm for s in h.strokes) == pytest.approx(140, abs=5)
+    # without a seat sensor, or with one that sends nothing, there is none
+    for seat in (None, lambda a, b: []):
+        h = HandleSensor()
+        h.seat = seat
+        feed(h, samples)
+        assert "style_pct" not in h.summary(samples[0][0], samples[-1][0])
 
 
 def test_the_other_route_takes_over():
@@ -225,3 +257,5 @@ def test_saved_and_shown_with_the_session(tmp_path):
     # a rower or seat sensor that timed it goes first
     own = {**record, "coach": {"rhythm": {"easy": {"ratio": 2.0}}, "findings": ["x"]}}
     assert session_views.view(own)["findings"] == ["x"]
+    both = {**own, "phone_rhythm": {**figures, "style_pct": 112}}
+    assert [x[:27] for x in session_views.view(both)["findings"]] == ["x", "Rowing style factor 112 %: "]

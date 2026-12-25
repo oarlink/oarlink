@@ -132,7 +132,11 @@ The coach's data:
   stroke grows with the stroke rate (Kleshnev, on the water: about 30 % at 15 strokes a minute,
   40 % at 22, 50 % at 32), so at a low rate a recovery of one and a half to two and a half times
   the drive is normal, and a calm recovery with a sharp drive is the aim. phone_rhythm: the same
-  over the whole session, timed by a phone on the handle, for a rower that doesn't send it.
+  over the whole session, timed by a phone on the handle, for a rower that doesn't send it. Its
+  style_pct, with a seat sensor too, is Kleshnev's Rowing Style Factor: the seat's way as a share of
+  the handle's over the
+  first fifth of the stroke. He aims at about 90 %; well above 100 % the seat runs ahead of the
+  handle, under 80 % the back opens early. One stroke's value scatters by 10 points or more.
 - technique (with a seat sensor): rhythm (the drive's share of the stroke, lower is better),
   legs_rhythm (the leg push's share), legs_stopped (the seat still at the back while the body
   swings, higher is better), style (when in the drive the legs reach their top speed; lower is

@@ -1110,6 +1110,8 @@ class Runtime:
             from .handle import HandleSensor, HandleWriter, phyphox_loop
 
             handle = HandleSensor()
+            if coach is not None and coach.seat is not None:
+                handle.seat = coach.seat_window
             if s.handle.phyphox != "off":
                 setting = s.handle.phyphox
                 background.append(lambda: phyphox_loop(handle, setting))

@@ -73,9 +73,11 @@ def view(record: dict[str, Any], marks: dict[str, Any] | None = None) -> dict[st
             rows = strokes(record)
             out["bests"] = session_bests(rows)
             out["steadiness"] = steadiness(rows, out.get("steady_power_w"))
-    if (phone := record.get("phone_rhythm")) and not (out.get("rhythm") or {}).get("easy"):
-        out["phone_rhythm"] = phone
-        out["findings"] = [*(out.get("findings") or []), _phone_line(phone)]
+    if phone := record.get("phone_rhythm"):
+        lines = [] if (out.get("rhythm") or {}).get("easy") else [_phone_line(phone)]
+        if phone.get("style_pct"):
+            lines.append(_style_line(phone["style_pct"]))
+        out["findings"] = [*(out.get("findings") or []), *lines]
     marks = marks or {}
     out["uploads"] = {
         "intervals_activity": bool((marks.get("intervals") or {}).get("activity_id")),
@@ -105,6 +107,16 @@ def _phone_line(r: dict[str, Any]) -> str:
     if r["spm"] > rhythm.LOW_RATE_SPM:
         return line + "."
     return f"{line}; aim 1:{rhythm.aim_ratio(r['spm']):.1f}."
+
+
+def _style_line(pct: int) -> str:
+    """Kleshnev's Rowing Style Factor (4.1.7), from a seat sensor and a phone on the handle together. No
+    verdict: 20 ms between the two sensors moves it by 4 to 11 points."""
+    return (
+        f"Rowing style factor {pct} %: how far the seat went while the handle went the first fifth of the "
+        "stroke. Kleshnev aims at about 90 % on the water; over 100 % the seat runs ahead of the handle, "
+        "under 80 % the back opens early. Use it to compare your own rows."
+    )
 
 
 def strokes(record: dict[str, Any]) -> list[dict[str, Any]]:

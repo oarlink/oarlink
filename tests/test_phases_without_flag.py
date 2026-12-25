@@ -38,7 +38,7 @@ def rowed():
     seat = Seat()
     track = PodTrack(seat.add)
     out = CoachOutput(ftp_w=185)
-    out.seat, out.coach.seat_window = seat, out._seat_window
+    out.seat, out.coach.seat_window = seat, out.seat_window
     session, decoder, seen, live = SessionManager(CAPABILITIES), SmartRowDecoder(), [], []
     came = [(t + 100, 0, bytes.fromhex(h)) for t, h in rows("smartrow_no_flags_2026-12-22.csv")]
     came += [(t + 100, 1, float(g)) for t, g in rows("pod_seat_2026-12-22.csv")]

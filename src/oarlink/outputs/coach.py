@@ -123,7 +123,7 @@ class CoachOutput:
                 self.seat = SeatSensor(seat_sensor)
             if raw_data:
                 self.seat_writer = SeatWriter(str(sessions_dir), self.seat)
-            self.coach.seat_window = self._seat_window
+            self.coach.seat_window = self.seat_window
         self.strokes_seen = 0
         self._flag_on = 0.0  # drive flag edges (the source's DRIVE_START / RECOVERY_START)
         self._flag_off = 0.0
@@ -258,7 +258,8 @@ class CoachOutput:
 
     # ------------------------------------------------------------------ around the coach
 
-    def _seat_window(self, start: float, end: float) -> list[tuple[float, float]]:
+    def seat_window(self, start: float, end: float) -> list[tuple[float, float]]:
+        """The seat sensor's readings between two times: (time, cm; most at the front)."""
         from ..seat import good
 
         if self.seat is None:

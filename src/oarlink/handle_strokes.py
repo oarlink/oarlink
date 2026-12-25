@@ -11,15 +11,21 @@ and the two moments that speed is zero are the catch and the finish:
   was, and those two facts take the drift out;
 - so a stroke's catch and finish are known at the fastest moment of the next drive, a stroke later.
 
-What it can't give is a length: over one stroke that is some 30 cm out. The recordings it was checked
+With the drive's ends known, adding up its speed gives the way the handle went (the median over a row
+was 132 cm where the SmartRow gave 138). Together with a seat sensor that gives Kleshnev's Rowing
+Style Factor (4.1.7): how far the seat goes while the handle goes the first fifth of the stroke.
+
+The recordings it was checked
 with, against a SmartRow's finish and a seat pod's catch, are in the notes of 23 to 25 December 2026.
 """
 
 from __future__ import annotations
 
+import itertools
 import math
 import statistics
 from collections import deque
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 STEP_S = 0.02
@@ -27,11 +33,13 @@ GAP_S = 0.5  # a longer gap in the samples starts again
 AXIS_S = 20.0  # how long the direction is learnt over
 AXIS_FROM_S = 3.0
 LEAK_S = 0.8  # the rough speed, only to find each drive's fastest moment
-SMOOTH_N = 5  # samples averaged (0.1 s)
+SMOOTH_N = 5  # samples averaged (0.1 s): what comes out belongs to the middle one
 PERIOD_MIN_S, PERIOD_MAX_S = 1.1, 6.0  # 55 a minute to 10; longer is a pause
 FAST_MIN = 0.5  # m/s: a drive slower than this is someone moving the phone about
 FALL = 0.6  # past the fastest moment once the rough speed is down to this share of it
 AIM_AT = 0.45  # ... and a drive is one that reaches this share of the ones before it
+WAY_STEP_S, WAY_N = 0.04, 25  # the start of the drive: 1 s
+EARLY = 0.2  # the part of the stroke the Rowing Style Factor is about
 SHARE_LO, SHARE_HI = 0.15, 0.65  # of the stroke spent on the drive; outside it, not a rowing stroke
 
 
@@ -42,6 +50,8 @@ class HandleStroke:
     catch: float
     finish: float
     next_catch: float
+    way: tuple[float, ...] = ()  # cm the handle has gone, every WAY_STEP_S from the catch on
+    length_cm: float = 0.0
 
     @property
     def drive_s(self) -> float:
@@ -50,6 +60,27 @@ class HandleStroke:
     @property
     def recovery_s(self) -> float:
         return self.next_catch - self.finish
+
+
+def style_factor(
+    strokes: Sequence[HandleStroke], seat: Mapping[float, Sequence[float]]
+) -> tuple[float, int] | None:
+    """(Rowing Style Factor in %, strokes) over a row: the median. seat: by a stroke's catch, how far the
+    seat has gone from the front at the same moments as the stroke's way. A single stroke scatters by some
+    10 points, so only the row's figure says something."""
+    lengths = [s.length_cm for s in strokes if s.length_cm > 0]
+    if not lengths:
+        return None
+    early = EARLY * statistics.median(lengths)
+    got = []
+    for s in strokes:
+        gone = seat.get(s.catch)
+        k = next((i for i, w in enumerate(s.way) if w >= early), None)
+        if not k or gone is None or len(gone) <= k:
+            continue
+        part = (early - s.way[k - 1]) / (s.way[k] - s.way[k - 1])
+        got.append((gone[k - 1] + (gone[k] - gone[k - 1]) * part) / early * 100)
+    return (statistics.median(got), len(got)) if got else None
 
 
 class HandleStrokes:
@@ -103,6 +134,7 @@ class HandleStrokes:
         self._raw.append(a)
         n = len(self._raw)
         x, y, z = (sum(r[i] for r in self._raw) / n for i in range(3))
+        t -= (n - 1) / 2 * STEP_S
         self._kept.append((t, x, y, z))
         self._learn(x, y, z)
         if self._n * STEP_S < AXIS_FROM_S:
@@ -162,6 +194,17 @@ class HandleStrokes:
             return None
         return self._stroke(before, at)
 
+    def _travel(self, catch: float, finish: float) -> tuple[tuple[float, ...], float]:
+        """The handle's way through a drive: it stands still at both ends."""
+        acc = [self._way * self._along(*r[1:]) for r in self._kept if catch <= r[0] <= finish]
+        speeds = [v * STEP_S for v in itertools.accumulate(acc)]
+        if not speeds:
+            return (), 0.0
+        off, n = speeds[-1], len(speeds)
+        way = list(itertools.accumulate((v - off * (i + 1) / n) * STEP_S * 100 for i, v in enumerate(speeds)))
+        every = round(WAY_STEP_S / STEP_S)
+        return (0.0, *(round(w, 1) for w in way[every - 1 :: every][: WAY_N - 1])), way[-1]
+
     def _right_way(self, speeds: list[float]) -> bool:
         """The drive is the faster way: turns the axis round when the strokes say it lies the wrong way."""
         self._votes = min(6, self._votes + 1) if sum(s**3 for s in speeds) > 0 else self._votes - 1
@@ -201,6 +244,6 @@ class HandleStrokes:
         done, self._catch = when(finish), when(catch)
         if caught is None:
             return None
-        stroke = HandleStroke(caught, done, self._catch)
+        stroke = HandleStroke(caught, done, self._catch, *self._travel(caught, done))
         share = stroke.drive_s / (stroke.next_catch - stroke.catch)
         return stroke if SHARE_LO <= share <= SHARE_HI else None

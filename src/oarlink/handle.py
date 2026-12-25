@@ -34,18 +34,21 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import ipaddress
+import itertools
 import logging
 import socket
 import statistics
 import subprocess
 import threading
 import time
+from bisect import bisect_left
 from collections import deque
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from . import rhythm
-from .handle_strokes import HandleStroke, HandleStrokes
+from . import phases, rhythm
+from .handle_strokes import WAY_STEP_S, HandleStroke, HandleStrokes, style_factor
 from .seat import SeatWriter
 
 log = logging.getLogger(__name__)
@@ -57,6 +60,8 @@ STOPPED_FOR_S = 600.0  # a phone that sent this recently and doesn't now has sto
 PAUSED_S = 0.5  # phyphox's clock this far behind, PAUSED_POLLS times in a row: it was paused
 PAUSED_POLLS = 3
 STROKES_KEPT = 10_000
+STYLE_MIN = 20  # strokes timed with a seat sensor too, for the Rowing Style Factor
+FRONT_S = 0.4  # the seat turns up to this long before the handle
 PHYPHOX_PORTS = (8080, 80)  # Android, iPhone
 PHYPHOX_LOST_S = 10.0
 PHYPHOX_LOOK_S = 10.0
@@ -94,6 +99,9 @@ class HandleSensor:
         self._timed: str | None = None  # the route whose strokes are timed
         self._timer = HandleStrokes()
         self.strokes: deque[HandleStroke] = deque(maxlen=STROKES_KEPT)
+        # A seat sensor's (time, cm; most at the front) from one time to another, when there is one
+        self.seat: Callable[[float, float], list[tuple[float, float]]] | None = None
+        self._seat_ways: deque[tuple[float, tuple[float, ...]]] = deque(maxlen=STROKES_KEPT)
 
     # ------------------------------------------------------------------ in
 
@@ -109,9 +117,13 @@ class HandleSensor:
                 self._timed is None or t - self._last.get(self._timed, 0.0) > LIVE_S
             ):
                 self._timed, self._timer = route, HandleStrokes()
-            if route == self._timed:
-                self.strokes.extend(self._timer.add(t, ax, ay, az))
+            new = self._timer.add(t, ax, ay, az) if route == self._timed else []
+            self.strokes.extend(new)
         self._count.append(time.monotonic())
+        for s in new:
+            if self.seat is not None and (gone := _seat_way(self.seat, s)):
+                with self._lock:
+                    self._seat_ways.append((s.catch, gone))
 
     def add_browser(
         self,
@@ -186,7 +198,13 @@ class HandleSensor:
             inside = [s for s in self.strokes if start - 5.0 <= s.catch and s.finish <= end + 5.0]
         if len(inside) < rhythm.MIN_STROKES:
             return None
-        return {"strokes": len(inside), **_medians(inside)}
+        out = {"strokes": len(inside), **_medians(inside)}
+        with self._lock:
+            seat = dict(self._seat_ways)
+        style = style_factor(inside, seat)
+        if style is not None and style[1] >= STYLE_MIN:
+            out["style_pct"], out["style_strokes"] = round(style[0]), style[1]
+        return out
 
     def since(self, seq: int, mono_from: float = float("-inf")) -> list[tuple[Any, ...]]:
         out = []
@@ -212,6 +230,27 @@ class HandleSensor:
             "stopped": not live and newest is not None and now - newest < STOPPED_FOR_S,
             "phyphox": self.phyphox_at,
         }
+
+
+def _seat_way(
+    seat: Callable[[float, float], list[tuple[float, float]]], s: HandleStroke
+) -> tuple[float, ...] | None:
+    """How far the seat has gone from the front, at the moments of the stroke's way."""
+    end = s.catch + WAY_STEP_S * (len(s.way) - 1)
+    readings = seat(s.catch - FRONT_S, end + 0.1)
+    times = [t for t, _ in readings]
+    if len(readings) < 10 or times[0] > s.catch or times[-1] < end:
+        return None
+    if any(b - a > phases.MAX_GAP_S for a, b in itertools.pairwise(times)):
+        return None
+    front = max(cm for t, cm in readings if t <= s.catch)
+    out = []
+    for i in range(len(s.way)):
+        t = s.catch + i * WAY_STEP_S
+        k = max(1, min(len(times) - 1, bisect_left(times, t)))
+        (ta, a), (tb, b) = readings[k - 1], readings[k]
+        out.append(round(front - (a + (b - a) * (t - ta) / (tb - ta) if tb > ta else b), 1))
+    return tuple(out)
 
 
 def _medians(strokes: list[HandleStroke]) -> dict[str, Any]:

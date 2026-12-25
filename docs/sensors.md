@@ -35,7 +35,9 @@ Many rowers send no more than power, rate and distance. A phone strapped to the 
 
 Turn it on under **Settings, Sensors on the rower**. Then, on the live page, **Options, Phone on handle** shows a QR code: open it on the phone, accept Oarlink's own certificate once (browsers give the motion sensors only over https) and tap **Start**. Strap the phone firmly to the handle, any way round, and leave its screen on with the page open. The page says in large words whether it measures. If the Wi-Fi drops, the phone keeps up to a quarter of an hour and sends it later; the live page says so when the phone stopped.
 
-What to expect: a stroke shows one stroke later, as the next drive has to come first. The first strokes of a session, the first after a pause and the last are therefore not timed. In four sessions of one rower the phone timed 342 of some 350 strokes, and found the end of the drive about 0.03 s late against a SmartRow, give or take 0.05 s. It gives no stroke length: that came out some 30 cm wrong.
+What to expect: a stroke shows one stroke later, as the next drive has to come first. The first strokes of a session, the first after a pause and the last are therefore not timed. In four sessions of one rower the phone timed 342 of some 350 strokes, and found the end of the drive at the same moment as a SmartRow, give or take 0.05 s. A single stroke's length is not shown: it can be 10 cm out.
+
+With a [seat sensor](#seat-sensor) as well, the session also gets Kleshnev's **rowing style factor**: how far the seat goes while the handle goes the first fifth of the stroke. About 90 % is his aim on the water. Well over 100 % the seat runs ahead of the handle, under 80 % the back opens early. It is one figure per session, to compare your own rows with.
 
 The free **phyphox** app works too (choose **Find it on the network** under it, and turn on remote access in phyphox).
 
