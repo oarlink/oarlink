@@ -9,7 +9,13 @@ The coach is on by default and works from the force curve: a SmartRow pulley, a 
 - **Full screen.** The live page is made for the whole screen, without the browser's bars: tap **Full screen** at the top before you row (on a phone: under **Options**). It stays on when you open **Settings** or **Devices**. Oarlink remembers it on that device: the next time you open the live page, the first tap anywhere brings full screen back (a browser doesn't let a page do so by itself). Tap **Exit full screen** under **Options** to leave it for good. The button is not there where the browser has no full screen, such as on an iPhone. To open Oarlink from an icon, choose **Add to home screen** in the browser's menu.
 - **Your Easy stroke.** In the warm-up the curve area shows your Easy shape from your last row; then the coach learns today's, and each stroke is drawn over it.
 - **Efforts.** The coach finds your harder efforts by itself, compares each with your Easy stroke, and cues you during it: stronger finish, earlier push, longer strokes, better transition. Between efforts it cues your Easy rowing. **Stronger finish** is a short reminder: about five strokes, once per effort or stretch of Easy rowing. A finish that keeps fading is often tiredness or strength, so the coach then keeps quiet about it, shows **…** unless there is something else to say, and tells you in the summary.
-- **Rhythm.** The drive against the recovery, with an aim that moves with your stroke rate: about 1:2.2 at 20 strokes a minute, 1:1.5 at 30.
+- **Rhythm.** The drive against the recovery, with an aim that moves with your stroke rate: about 1:2.2 at 20 strokes a minute, 1:1.5 at 30. With a seat sensor the bar under the curve shows one stroke in its parts, each as wide as it lasts:
+  - **legs**: the seat moves back;
+  - **body + arms**: the seat has stopped, the handle still comes to you;
+  - **hands away**: from the finish until the seat moves again, the time for your hands and body to go forward;
+  - **slide**: the seat rolls forward to the catch.
+
+  The small white marks at the edges are where the drive would end at the aim. At the right: how long the drive took, and the drive against the recovery.
 - **Planned workouts.** A FIT workout file in the workouts folder (`/var/lib/oarlink/workouts`, for example exported from intervals.icu) is followed from your next stroke, with each step's target, a countdown and beeps.
 - **Your numbers.** FTP, W′ and heart-rate zones from **Settings, Coach**, or from intervals.icu once linked. Without an FTP, the power zones are set from today's Easy rowing.
 - **On the page.** **Options, Voice** says the cues out loud (on that tablet or phone; off until you turn it on); **Live cues** off rows without cues, with the summary afterwards.

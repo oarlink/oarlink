@@ -69,7 +69,10 @@ let scratchCanvas = null;
 // recovery (grey), a tick where the drive would end at the aim (1:2), and the figures at the right.
 // As display/screens.py phase_segments: the stroke's parts with the seat sensor, catch to catch.
 const PHASE_COLOURS = { slack: "#285282", get legs() { return C.blue; }, body: "#a0d2fa", parked: "#787878", slide: "#343434", get early() { return C.amber; } };
-const PHASE_NAMES = { slack: "slack", legs: "legs", body: "body", parked: "still", slide: "slide", early: "early" };
+// What you do in each part, and a shorter word where that has no room. "Still" (the seat's word) read as
+// nonsense between body and slide (25 Dec 2026).
+const PHASE_NAMES = { slack: ["slack"], legs: ["legs"], body: ["body + arms", "body"], parked: ["hands away", "away"],
+                      slide: ["slide"], early: ["early"] };
 const PHASE_TEXT = { slack: "#fff", get legs() { return C.bg; }, body: "#000", parked: "#000", slide: "#fff", get early() { return C.bg; } };
 function phaseSegments(rhythm) {
   const ph = rhythm.phases || {}, drive = rhythm.drive_s, recovery = rhythm.recovery_s;
@@ -101,8 +104,11 @@ function plotRhythm(g, x, y, w, h, rhythm) {
     for (const [part, share] of segs) {  // a 1-pixel gap between parts
       g.fillStyle = PHASE_COLOURS[part]; g.fillRect(at, y, Math.max(0, w * share - 1), h);
       // WCAG 1.4.1: each part named where it has room, not told only by its shade (21 Dec 2026)
-      const name = PHASE_NAMES[part], tw = g.measureText(name).width;
-      if (tw + 10 < w * share && at + tw + 6 < roomRight) {
+      const name = PHASE_NAMES[part].find((n) => {
+        const tw = g.measureText(n).width;
+        return tw + 10 < w * share && at + tw + 6 < roomRight;
+      });
+      if (name) {
         g.fillStyle = PHASE_TEXT[part]; g.textAlign = "left"; g.textBaseline = "middle";
         g.fillText(name, at + 5, y + h / 2 + 1);
       }
@@ -117,7 +123,12 @@ function plotRhythm(g, x, y, w, h, rhythm) {
     if (dw + g.measureText("recovery").width * 2.6 < w) { g.fillStyle = C.fg; g.fillText("recovery", x + dw + 5, y + h / 2 + 1); }
   }
   const aim = x + w / (1 + (rhythm.aim ?? 2));
-  g.strokeStyle = C.fg; g.lineWidth = 2; g.beginPath(); g.moveTo(aim, y - 2); g.lineTo(aim, y + h + 2); g.stroke();
+  // Above and below the words, not through them; its dark edge shows it on the light parts
+  const notch = Math.max(4, h * 0.2);
+  for (const [colour, width] of [[C.bg, 5], [C.fg, 2.5]]) {
+    g.strokeStyle = colour; g.lineWidth = width; g.beginPath();
+    g.moveTo(aim, y - 2); g.lineTo(aim, y + notch); g.moveTo(aim, y + h - notch); g.lineTo(aim, y + h + 2); g.stroke();
+  }
   g.font = `${Math.round(h * 0.62)}px system-ui, sans-serif`; g.fillStyle = segs ? PHASE_TEXT.slide : C.dim; g.textAlign = "right";
   g.textBaseline = "middle";
   g.fillText(`${drive.toFixed(1)} s · 1:${rhythm.ratio.toFixed(1)}`, x + w - 8, y + h / 2 + 1);
@@ -2338,7 +2349,7 @@ function partsCard(s) {
   const spans = partsBar(g, bx, by, bw, bh, bar(easy));
   const secs = { slack: ph.load, legs: ph.load > 0 ? ph.legs - ph.load : ph.legs, early: -ph.load, body: ph.body,
                  parked: ph.parked, slide: ph.slide };
-  const names = { slack: "to load", legs: "legs", early: "arms first", body: "body+arms", parked: "parked", slide: "slide" };
+  const names = { slack: "to load", legs: "legs", early: "arms first", body: "body+arms", parked: "hands away", slide: "slide" };
   let lastRight = -1e9;  // a label that would run into the one before drops to a second line
   spans.forEach(([part, a, b]) => {
     if (b - a < 12) return;
@@ -2363,13 +2374,13 @@ function partsCard(s) {
     text(label, bx, y + 30, 26, C.fg, true);
     partsBar(g, sbx, y + 8, sbw, 44, bar(x));
     text(`1:${x.ratio.toFixed(1)}`, bx + bw, y + 22, 28, C.fg, true, "right");
-    text(`parked ${x.phases.parked == null ? "–" : x.phases.parked.toFixed(1)} s`, bx + bw, y + 54, 20, C.dim, false, "right");
+    text(`hands away ${x.phases.parked == null ? "–" : x.phases.parked.toFixed(1)} s`, bx + bw, y + 54, 20, C.dim, false, "right");
   });
   // The key.
   const ky = ty + 60 + rowsOf.length * rowH + 50;
   const early = ph.load != null && ph.load <= 0;
   const key = [["slack", "legs, before the handle takes load"], ["legs", "legs"], ["body", "body and arms"],
-               ["parked", "parked: hands away, body over"], ["slide", "slide"],
+               ["parked", "hands away and body over, seat still"], ["slide", "slide"],
                ...(early ? [["early", "handle loaded before the seat moved"]] : []), ["aim", "where the drive would end at the aim for this rate"]];
   key.forEach(([part, label], k) => {
     const x = P + (k % 2) * (W / 2), y = ky + Math.floor(k / 2) * 44;

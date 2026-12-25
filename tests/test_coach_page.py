@@ -276,6 +276,12 @@ def test_the_voice_says_looks_good_once():
     assert "text === CUES.good[0] || now - lastSaid.at < VOICE_REPEAT_S" in js
 
 
+def test_the_parts_of_the_stroke_are_named_by_what_you_do():
+    """25 Dec 2026, David: legs, body, still, slide didn't explain itself."""
+    js = (WEB / "coach.js").read_text(encoding="utf-8")
+    assert 'body: ["body + arms", "body"], parked: ["hands away", "away"]' in js and '"still"' not in js
+
+
 def test_done_asks_for_a_second_tap():
     js = (WEB / "coach.js").read_text(encoding="utf-8")
     assert "if (!doneTimer) return askDone(true);" in js
