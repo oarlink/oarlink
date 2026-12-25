@@ -252,7 +252,9 @@ button.accent { border-color: var(--green); color: var(--green); }
 #pipVideo { position: fixed; width: 2px; height: 2px; opacity: 0; pointer-events: none; bottom: 0; right: 0; }
 a.btn { text-decoration: none; display: inline-block; }
 #note { color: var(--fg); } #note.warn { color: var(--amber); }
-#drillBtn.on { border-color: var(--amber); color: var(--amber); }
+#drillBtn.on, #doneBtn.ask { border-color: var(--amber); color: var(--amber); }
+#doneBtn { min-width: 5.2em; }  /* as wide as Finish?: the header keeps still */
+#where .hr-ok { color: var(--green); }
 
 /* The phone on the handle: its QR code */
 #handleDlg { background: #111; color: #eee; border: 1px solid #333; border-radius: 16px; max-width: min(26em, 92vw);

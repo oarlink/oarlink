@@ -274,12 +274,15 @@ function plotCurve(g, bx, by, w, h, curve, steady, colour, gapHalf = "back", lab
     }
     g.restore();
   }
-  const pts = (vals) => [0, ...vals].map((v, i, a) => [x0 + i * (x1 - x0) / (a.length - 1), y1 - (y1 - y0) * v / top]);
-  // Half-way along the steady drive (samples are spaced by distance; as coach.drive_end), +1 for the leading 0.
+  // A curve starts at 0. The pulley sends that 0 itself; another in front drew a flat stretch before
+  // every stroke (25 Dec 2026).
+  const lead = (curve.length ? curve : steady)[0] > 0 ? 1 : 0;
+  const pts = (vals) => (lead ? [0, ...vals] : vals).map((v, i, a) => [x0 + i * (x1 - x0) / (a.length - 1), y1 - (y1 - y0) * v / top]);
+  // Half-way along the steady drive (samples are spaced by distance; as coach.drive_end), after the leading 0 if there is one.
   const ref = steady.length ? steady : curve, topRef = Math.max(1, ...ref);
   let end = ref.length - 1;
   while (end > 0 && !(ref[end] > 0.05 * topRef)) end--;
-  const mid = x0 + (x1 - x0) * (end / 2 + 1) / ((curve.length || steady.length || 24) + 1);
+  const mid = x0 + (x1 - x0) * (end / 2 + lead) / ((curve.length || steady.length || 24) - 1 + lead);
   const line = (p, col, width) => {
     g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
     g.strokeStyle = col; g.lineWidth = width; g.lineJoin = "round"; g.stroke();
@@ -314,8 +317,8 @@ function plotCurve(g, bx, by, w, h, curve, steady, colour, gapHalf = "back", lab
   if (pc && stall && stall.sample >= 0 && stall.sample < curve.length - 1) {
     // BETTER TRANSITION (as screens.py): the stretch after the peak where the fall stalls, drawn over
     // in white (this stroke's; grey where the recent strokes stalled when this one didn't), labelled.
-    const k = stall.sample + 1;  // +1: the leading zero
-    const until = Math.min(Math.max(stall.until ?? stall.sample + 1, stall.sample + 1), curve.length - 1) + 1;
+    const k = stall.sample + lead;
+    const until = Math.min(Math.max(stall.until ?? stall.sample + 1, stall.sample + 1), curve.length - 1) + lead;
     const mark = stall.now ? C.fg : C.dim, seg = pc.slice(k, until + 1);
     line(seg, mark, 6 * scale);
     const cx = (seg[0][0] + seg[seg.length - 1][0]) / 2, cy = Math.min(seg[0][1], seg[seg.length - 1][1]);
@@ -569,7 +572,7 @@ function renderRowing(st) {
   if (m.heart_rate_bpm && !hrz) footer += ` · ♥ ${m.heart_rate_bpm}`;  // else the heart-rate bar shows it
   if (m.temperature_c !== null && m.temperature_c !== undefined) footer += ` · ${m.temperature_c.toFixed(1)} °C`;
   if (!rowing && !ready) footer += " · paused";
-  if (coach && !effort && !ready) footer += coach.mode === "warmup" ? "" : ` · Easy ${coach.steady_power_w} W`;
+  if (coach && !effort && !ready) footer += coach.mode === "warmup" ? "" : ` · Easy average ${coach.steady_power_w} W`;  // not the watts of now, above
   put($("rFooter"), footer.replace(/^ · /, ""));
   putClass($("rFooter"), rowing ? "footer" : "footer idle");
 }
@@ -903,10 +906,12 @@ function draw() {
   }
   const connected = st.stage === "connected";
   putClass($("dot"), `dot ${connected ? "ok" : "warn"}`);
-  const strap = st.heart_rate ? (st.heart_rate.connected ? ` · ♥ ${st.heart_rate.name || "strap"}` : " · ♥ looking for strap") : "";
-  put($("where"), connected ? `${st.pulley || "Rower"} connected` + strap +
-    (st.coach ? "" : st.coach_note ? ` · ${st.coach_note}` : "")
-    : `Waiting for the rower${st.pulley ? ` (${st.pulley})` : ""}`);
+  // The heart is green once the strap is connected, like the rower's dot: grey read as "not connected"
+  const strap = st.heart_rate ? (st.heart_rate.connected
+    ? ` · <span class="hr-ok">♥</span> ${esc(st.heart_rate.name || "strap")}` : " · ♥ looking for strap") : "";
+  putHtml($("where"), connected ? esc(`${st.pulley || "Rower"} connected`) + strap +
+    (st.coach ? "" : st.coach_note ? esc(` · ${st.coach_note}`) : "")
+    : esc(`Waiting for the rower${st.pulley ? ` (${st.pulley})` : ""}`));
   const coach = st.coach;
   renderHistory(coach);
   renderWorkout(st);
@@ -2966,7 +2971,7 @@ function drawPipView() {
     else text(rowing ? `${fmtPace(m.pace_s_per_500m)} /500m · ${rateValue(st).toFixed(1)} spm` : "paused",
               W / 2, H * 0.52, 30, rowing ? C.fg : C.dim, "center", false);
     if (coach && coach.intensity === "Recovery") text("RECOVERY", W / 2, H * 0.70, 30, C.blue, "center");
-    else text(coach ? (coach.mode === "warmup" ? "coach: learning your Easy rowing" : `coach ready · Easy ${coach.steady_power_w} W`)
+    else text(coach ? (coach.mode === "warmup" ? "coach: learning your Easy rowing" : `coach ready · Easy average ${coach.steady_power_w} W`)
                     : "coach off", W / 2, H * 0.70, 22, C.dim, "center", false);
     footer();
   }
@@ -3092,21 +3097,32 @@ async function keepAwake() {
 document.addEventListener("visibilitychange", keepAwake);  // the lock is dropped whenever the page is hidden
 keepAwake();
 
-// Over plain http (no wake lock): a tiny silent video playing on a loop keeps most phones' screens on
-// (the trick NoSleep.js uses). Browsers only let it start from a tap, so the first tap on the page starts it.
+// Over plain http (no wake lock) a silent video keeps the screen on. Browsers count it only when
+// (their sources, 25 Dec 2026, after a tablet went dark in the middle of a row):
+// - Chrome (video_wake_lock.cc): it covers over 20 % of the view. So it lies over the whole page,
+//   invisible and out of reach of taps. Muted, it may start without a tap.
+// - Safari (HTMLMediaElement::shouldDisableSleep): it has sound that isn't muted (this one's is
+//   silence) and no loop. So there it jumps back before its end, and starts at the first tap.
 const AWAKE_MP4 = "data:video/mp4;base64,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";
+const SAFARI = /^Apple/.test(navigator.vendor || "");  // every browser on an iPhone or iPad
 const awakeVideo = Object.assign(document.createElement("video"),
-  { muted: true, loop: true, playsInline: true, src: AWAKE_MP4 });
-awakeVideo.setAttribute("playsinline", ""); awakeVideo.setAttribute("muted", "");
-awakeVideo.style.cssText = "position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:0;bottom:0";
+  { muted: !SAFARI, loop: !SAFARI, playsInline: true, src: AWAKE_MP4 });
+awakeVideo.setAttribute("playsinline", ""); if (!SAFARI) awakeVideo.setAttribute("muted", "");
+awakeVideo.style.cssText = "position:fixed;inset:0;width:100%;height:100%;object-fit:fill;opacity:0;pointer-events:none;z-index:-1";
+if (SAFARI) {
+  awakeVideo.addEventListener("timeupdate", () => { if (awakeVideo.currentTime > 2) awakeVideo.currentTime = 0.1; });
+  // its silence goes beside music from another app, not in its place
+  try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; } catch (e) { /* older: as it is */ }
+}
 awakeVideo.setAttribute("aria-hidden", "true"); awakeVideo.tabIndex = -1;  // nothing to see or hear
 document.body.appendChild(awakeVideo);
 async function awakeByVideo() {
   if (wakeLock || "wakeLock" in navigator && window.isSecureContext) return;  // the real lock is there
   if (document.visibilityState === "visible" && awakeVideo.paused) awakeVideo.play().catch(() => {});
 }
-document.addEventListener("pointerdown", awakeByVideo, { passive: true });
+for (const e of ["pointerdown", "touchend", "click"]) document.addEventListener(e, awakeByVideo, { passive: true, capture: true });
 document.addEventListener("visibilitychange", awakeByVideo);
+awakeByVideo();
 
 // ------------------------------------------------------------------ drills, discard, done (Oarlink)
 // SmartRowBridge had these on its screen's buttons; here they are on the page, behind the PIN of the
@@ -3223,7 +3239,20 @@ $("discardBtn").addEventListener("click", () => {
     sessionAction("discard");
   }
 });
-$("doneBtn").addEventListener("click", () => sessionAction("finish"));
+// Done asks for a second tap: one that missed Full screen ended a row (25 Dec 2026), and an upload
+// can't be taken back.
+let doneTimer = null;
+function askDone(on) {
+  clearTimeout(doneTimer);
+  doneTimer = on ? setTimeout(() => askDone(false), 5000) : null;
+  put($("doneBtn"), on ? "Finish?" : "Done");
+  $("doneBtn").classList.toggle("ask", on);
+}
+$("doneBtn").addEventListener("click", () => {
+  if (!doneTimer) return askDone(true);
+  askDone(false);
+  sessionAction("finish");
+});
 
 poll();
 

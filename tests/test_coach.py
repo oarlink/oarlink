@@ -114,6 +114,25 @@ def test_stronger_finish_is_a_short_reminder_once_per_effort():
     assert cues(30, 150, skew=0.7).count("finish") == FINISH_CUE_STROKES  # the next effort: a new reminder
 
 
+def test_a_reminder_that_started_stays_for_its_strokes():
+    """25 Dec 2026, on the rower: the average dipped below the line for two strokes, so the cue
+    flashed by, was missed, and had had its turn for the rest of the row."""
+    out = CoachOutput(ftp_w=185)
+    r = Rower(out)
+    out.clock = lambda: r.t
+    r.row(200, 105)
+    seen = []
+    while "finish" not in seen and len(seen) < 60:
+        r.row(1, 105, skew=0.7)
+        seen.append(out.coach.state(r.t)["cue"])
+    for _ in range(20):  # the usual finish again from the very next stroke
+        r.row(1, 105)
+        seen.append(out.coach.state(r.t)["cue"])
+    start = seen.index("finish")
+    assert seen[start : start + FINISH_CUE_STROKES] == ["finish"] * FINISH_CUE_STROKES
+    assert seen.count("finish") == FINISH_CUE_STROKES and seen[-1] == "good"
+
+
 def test_easy_rowing_gets_the_short_reminder_too():
     out = CoachOutput(ftp_w=185)
     r = Rower(out)

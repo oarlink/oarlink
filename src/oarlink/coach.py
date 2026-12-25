@@ -1679,9 +1679,11 @@ class IntervalCoach:
         finish.low = ratio < t.finish_cue or (finish.low and ratio < t.finish_clear)
         if finish.low:
             finish.low_at.append(self.last_time or 0.0)
-            if not finish.over and finish.shown < FINISH_CUE_STROKES:
-                finish.shown += 1
-                return "finish"
+        # Once started it stays for its strokes, also when the average climbs back over the line: on
+        # 25 Dec 2026 it showed for two strokes, was missed, and had had its turn for the rest of the row.
+        if not finish.over and (finish.low or finish.shown) and finish.shown < FINISH_CUE_STROKES:
+            finish.shown += 1
+            return "finish"
         finish.over = finish.over or finish.shown > 0
         if late > t.legs_cue or (previous == "legs" and late > t.legs_clear):
             return "legs"

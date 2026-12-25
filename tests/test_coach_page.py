@@ -262,6 +262,20 @@ def test_the_cue_sits_in_the_banner_and_done_keeps_its_place():
     assert buttons == sorted(buttons)  # what comes and goes stands before what stays
 
 
+def test_the_silent_video_keeps_the_screen_on():
+    """25 Dec 2026: the tablet went dark in the middle of a row. Chrome counts a muted video only over
+    20 % of the view, Safari only one that has sound on and doesn't loop."""
+    js = (WEB / "coach.js").read_text(encoding="utf-8")
+    assert "muted: !SAFARI, loop: !SAFARI" in js
+    style = js[js.index("awakeVideo.style.cssText") :].split("\n")[0]
+    assert "width:100%;height:100%" in style and "pointer-events:none" in style
+
+
+def test_done_asks_for_a_second_tap():
+    js = (WEB / "coach.js").read_text(encoding="utf-8")
+    assert "if (!doneTimer) return askDone(true);" in js
+
+
 def test_the_intervals_come_with_the_first_one():
     """24 Dec 2026, David: he seldom rows them; the empty table was a waste of the screen."""
     js = (WEB / "coach.js").read_text(encoding="utf-8")

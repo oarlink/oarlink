@@ -20,7 +20,7 @@ The coach times each part of the stroke (legs, body, arms, the recovery) and gra
 
 ## After the row
 
-Tap **Done** and the summary of your row opens; it makes way for the live page when you row again. Without Done the session ends two minutes after your last stroke, and **Your last row** on the live page opens its summary.
+Tap **Done**, then **Finish?**, and the summary of your row opens; it makes way for the live page when you row again. Without Done the session ends two minutes after your last stroke, and **Your last row** on the live page opens its summary.
 
 The session's summary lists your efforts, each with its power, rate, heart rate and how its stroke held its shape, and findings on the whole row: rhythm, heart-rate drift at the same Easy power, W′ balance, ladders. A few figures after Valery Kleshnev, *The Biomechanics of Rowing* (2nd edition, 2020), each given beside his values from rowing on the water:
 
