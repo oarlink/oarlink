@@ -370,6 +370,27 @@ function trioGeometry(balance) {  // in % of the width
   return { steady: [left, w], force: [left + Math.max(-BAR_RANGE, Math.min(BAR_RANGE, balance)) * SHIFT_PER_UNIT * w, w] };
 }
 
+// A clock on the live page runs on this device between two answers of the Pi: drawn only when one came
+// in, a second took 0.75 to 1.25 s (24 Dec 2026, David). Whole seconds, as a clock shows them; a late
+// answer never sets it back. `dir` -1: it counts down.
+const clocks = {};
+let readAt = 0;  // when the last answer came in
+function clockS(key, value, runs, dir = 1) {
+  const age = runs ? Math.min(2.5, Math.max(0, performance.now() / 1000 - readAt)) : 0;
+  let s = dir > 0 ? Math.floor(value + age + 0.001) : Math.max(0, Math.ceil(value - age - 0.001));
+  const was = clocks[key.what];
+  if (runs && was && was.key === key.id && s === was.s - dir) s = was.s;
+  clocks[key.what] = { key: key.id, s };
+  return s;
+}
+const effortS = (e) => clockS({ what: "effort", id: e.index }, e.elapsed_s, true);
+// Any of the clocks on the page a second further since it was drawn?
+let clocksDrawn = "";
+function clocksNow(st) {
+  const c = st.coach, e = c && c.live, w = c && c.workout && c.workout.state === "running" ? c.workout : null;
+  return [withSession(st).elapsed_s, e ? effortS(e) : "", w ? wkLeft(w) : ""].join("|");
+}
+
 // The numbers with the session's own time and metres (status.session), not the rower's totals since it
 // connected: those kept counting after Done, and before the first stroke (19 Dec 2026). With nothing
 // recorded (no session status at all) the rower's totals; between sessions 0.
@@ -377,7 +398,7 @@ function withSession(st) {
   const m = (st && st.metrics) || {}, s = st && st.session;
   if (!s) return m;
   // the strokes too: the rower keeps counting after Done ("109 strokes" beside 0:00, 22 Dec 2026)
-  return s.session ? { ...m, elapsed_s: s.elapsed_s ?? 0, distance_m: s.distance_m ?? 0, stroke_count: s.strokes ?? m.stroke_count }
+  return s.session ? { ...m, elapsed_s: clockS({ what: "session", id: s.session }, s.elapsed_s ?? 0, !!st.rowing), distance_m: s.distance_m ?? 0, stroke_count: s.strokes ?? m.stroke_count }
     : { ...m, elapsed_s: 0, distance_m: 0, stroke_count: 0 };
 }
 
@@ -513,7 +534,7 @@ function renderRowing(st) {
   if (wkr) {
     put($("rTimeLabel"), "LEFT IN STEP"); set("rTime", wkLeft(wkr)); put($("rDist"), session);
   } else if (effort) {
-    put($("rTimeLabel"), "INTERVAL TIME"); set("rTime", fmtTime(effort.elapsed_s)); put($("rDist"), session);
+    put($("rTimeLabel"), "INTERVAL TIME"); set("rTime", fmtTime(effortS(effort))); put($("rDist"), session);
   } else {
     put($("rTimeLabel"), "TIME"); set("rTime", fmtTime(m.elapsed_s));
     put($("rDist"), `${(m.distance_m ?? 0).toLocaleString("en-US")} m`);
@@ -603,7 +624,7 @@ function renderHistory(coach) {
     ? (i.balance >= 1 ? "late" : i.balance <= -1 ? "faded" : "good") : signed(i.finish_pct, "%");
   const hr = items.some((i) => i.hr_avg);  // the heart-rate column only with a strap
   const row = (i, now) => `<tr class="${now ? "now" : ""}"><td class="n">${i.index}</td>` +
-    `<td>${fmtTime(i.duration_s ?? i.elapsed_s)}</td><td><b>${i.power_w ?? i.avg_power_w ?? "–"}</b></td>` +
+    `<td>${fmtTime(now ? effortS(i) : i.duration_s)}</td><td><b>${i.power_w ?? i.avg_power_w ?? "–"}</b></td>` +
     `<td>${i.pace_s ? fmtPace(i.pace_s) : "–"}</td><td>${i.stroke_rate_spm ? Math.round(i.stroke_rate_spm) : "–"}</td>` +
     (hr ? `<td>${i.hr_avg || "–"}</td>` : "") +
     `<td style="color:${now ? C.dim : shapeColour(i)}">${now ? "…" : shape(i)}</td></tr>`;
@@ -623,7 +644,7 @@ function message(title, text, dot) {
 }
 
 // ------------------------------------------------------------------ planned workout (workout.py)
-const wkLeft = (w) => w.kind === "time" ? fmtTime(w.left) : `${w.left} m`;
+const wkLeft = (w) => w.kind === "time" ? fmtTime(w.left_s == null ? w.left : clockS({ what: "step", id: w.step }, w.left_s, true, -1)) : `${w.left} m`;
 const wkTarget = (w) => w.target_w === null || w.target_w === undefined ? "free"
   : (w.low_w !== null && w.high_w !== null && w.low_w !== w.high_w ? `${w.low_w}–${w.high_w}` : `${w.target_w}`);
 function wkNext(w) {
@@ -896,10 +917,14 @@ setInterval(() => {  // ten times a second (slower when the browser holds this p
   if (!w || w.state !== "running") beepedFor = null;  // between workouts: one run again beeps again
   const cd = countdown(state);
   scheduleBeeps(cd);
-  if (renderCountdown(cd)) drawPip();
+  const counted = renderCountdown(cd);
+  const ticked = state && failures < 3 && clocksNow(state) !== clocksDrawn;
+  if (ticked) render();
+  if (counted || ticked) drawPip();
 }, 100);
 
 function render() {
+  if (state) clocksDrawn = clocksNow(state);
   const drawn = draw();
   hide($("close"), drawn !== "summary");
   if (!drawn) hide($("wk"), true);  // else renderWorkout decides
@@ -975,7 +1000,8 @@ async function poll() {
     if (!r.ok) throw new Error(r.status);
     const next = await r.json();
     const same = state && next.time === state.time;  // Oarlink hasn't changed it since the last look
-    state = next;
+    state = next; readAt = performance.now() / 1000;
+    noteRowing(state);
     sessionButtons(state);
     showFullButton();
     showAlerts(state.problems, state.batteries, state.rowing);
@@ -991,6 +1017,7 @@ async function poll() {
     }
   } finally {
     clearTimeout(timer);
+    stayAwake();
     setTimeout(poll, POLL_MS);  // the next one only after this one: no pile-up, never out of order
   }
   drawPip();
@@ -2918,7 +2945,7 @@ function drawPipView() {
     // Power, rate and the effort's (or step's) time, as in every view.
     const watts = wk && wk.power_w != null ? wk.power_w : live.power_w;
     metricsTop([[String(watts), "WATTS", C.fg], rate(),
-                [wk ? wkLeft(wk) : fmtTime(live.elapsed_s), wk ? "LEFT IN STEP" : `${(live.intensity || "EFFORT").toUpperCase()} ${live.index}`, C.fg]], watts);
+                [wk ? wkLeft(wk) : fmtTime(effortS(live)), wk ? "LEFT IN STEP" : `${(live.intensity || "EFFORT").toUpperCase()} ${live.index}`, C.fg]], watts);
     hrBottom();
     const [, curveColour] = CUES[live.cue] || ["", C.fg];
     const top = TOP_H + 4, cueY = H - (hr ? HR_H : 8) - CUE_H - 4;
@@ -3099,24 +3126,36 @@ if (window.isSecureContext && "serviceWorker" in navigator) {
   navigator.serviceWorker.register("/sw.js").catch(() => {});
 }
 
-let wakeLock = null;
+// Only while rowing (25 Dec 2026, David): waiting for the rower or for the Pi, the screen may go dark.
+// A short pause still counts, and so does a dropped connection; a workout's rests may last longer.
+const AWAKE_PAUSE_S = 120, AWAKE_REST_S = 600;
+let awakeUntil = 0, wakeLock = null, askingLock = false;
+const awakeWanted = () => performance.now() / 1000 < awakeUntil;
+function noteRowing(st) {  // every fresh answer of the Pi
+  if (st.stage === null || st.age_s === null || st.age_s > STALE_S) return;  // old news
+  const resting = !!(st.coach && st.coach.workout && st.coach.workout.state === "running");
+  if (st.rowing) awakeUntil = performance.now() / 1000 + (resting ? AWAKE_REST_S : AWAKE_PAUSE_S);
+  else if (st.session && !st.session.session) awakeUntil = 0;  // Done
+}
 async function keepAwake() {
-  if (!("wakeLock" in navigator) || document.visibilityState !== "visible" || wakeLock) return;
+  if (!awakeWanted()) { if (wakeLock) wakeLock.release().catch(() => {}); return; }
+  if (!("wakeLock" in navigator) || document.visibilityState !== "visible" || wakeLock || askingLock) return;
+  askingLock = true;
   try {
     wakeLock = await navigator.wakeLock.request("screen");
     // No "screen on" in the header (21 Dec 2026, David: what is it for?): nothing to do about it
     wakeLock.addEventListener("release", () => { wakeLock = null; });
   } catch (e) { /* not allowed here (battery saver, not secure, ...): the screen times out as usual */ }
+  askingLock = false;
 }
-document.addEventListener("visibilitychange", keepAwake);  // the lock is dropped whenever the page is hidden
-keepAwake();
 
 // Over plain http (no wake lock) a silent video keeps the screen on. Browsers count it only when
 // (their sources, 25 Dec 2026, after a tablet went dark in the middle of a row):
 // - Chrome (video_wake_lock.cc): it covers over 20 % of the view. So it lies over the whole page,
 //   invisible and out of reach of taps. Muted, it may start without a tap.
 // - Safari (HTMLMediaElement::shouldDisableSleep): it has sound that isn't muted (this one's is
-//   silence) and no loop. So there it jumps back before its end, and starts at the first tap.
+//   silence) and no loop. So there it jumps back before its end. It may only start by itself after
+//   a tap has started it once: the first tap does, also before rowing, and stops it again.
 const AWAKE_MP4 = "data:video/mp4;base64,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";
 const SAFARI = /^Apple/.test(navigator.vendor || "");  // every browser on an iPhone or iPad
 const awakeVideo = Object.assign(document.createElement("video"),
@@ -3130,13 +3169,18 @@ if (SAFARI) {
 }
 awakeVideo.setAttribute("aria-hidden", "true"); awakeVideo.tabIndex = -1;  // nothing to see or hear
 document.body.appendChild(awakeVideo);
-async function awakeByVideo() {
+let videoTapped = !SAFARI;
+function awakeByVideo(tapped) {
   if (wakeLock || "wakeLock" in navigator && window.isSecureContext) return;  // the real lock is there
-  if (document.visibilityState === "visible" && awakeVideo.paused) awakeVideo.play().catch(() => {});
+  const wanted = awakeWanted() && document.visibilityState === "visible";
+  if (awakeVideo.paused && (wanted || tapped && !videoTapped)) awakeVideo.play().catch(() => {});
+  if (tapped) videoTapped = true;
+  if (!wanted && !awakeVideo.paused) awakeVideo.pause();
 }
-for (const e of ["pointerdown", "touchend", "click"]) document.addEventListener(e, awakeByVideo, { passive: true, capture: true });
-document.addEventListener("visibilitychange", awakeByVideo);
-awakeByVideo();
+function stayAwake() { keepAwake(); awakeByVideo(false); }  // after every look at the Pi, also a failed one
+// touchend and click only: Safari doesn't take the start of a touch for a tap
+for (const e of ["touchend", "click"]) document.addEventListener(e, () => awakeByVideo(true), { passive: true, capture: true });
+document.addEventListener("visibilitychange", stayAwake);  // the lock is dropped whenever the page is hidden
 
 // ------------------------------------------------------------------ drills, discard, done (Oarlink)
 // SmartRowBridge had these on its screen's buttons; here they are on the page, behind the PIN of the

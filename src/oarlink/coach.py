@@ -2058,7 +2058,7 @@ class IntervalCoach:
             out["live"] = {
                 "index": len(self.intervals) + 1,
                 "intensity": self.intensity(statistics.fmean(stroke_power(s) for s in strokes)),
-                "elapsed_s": round(max(0.0, now - first.time)),
+                "elapsed_s": round(max(0.0, now - first.time), 1),  # the page runs on from here
                 "strokes": len(strokes),
                 "power_w": round(statistics.fmean(stroke_power(s) for s in strokes[-3:])),
                 "avg_power_w": round(statistics.fmean(stroke_power(s) for s in strokes)),

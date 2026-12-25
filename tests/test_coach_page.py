@@ -277,6 +277,22 @@ def test_the_two_quarter_charts_share_one_scale():
     assert "chartArea(cv, top, 0, !!newton)" in js and "chartArea(pv, top, 0, !!newton)" in js
 
 
+def test_the_screen_stays_on_only_while_rowing():
+    """25 Dec 2026, David: not while waiting for the rower or when the Pi can't be reached."""
+    js = (WEB / "coach.js").read_text(encoding="utf-8")
+    assert "if (st.rowing) awakeUntil = performance.now() / 1000" in js
+    assert "else if (st.session && !st.session.session) awakeUntil = 0;" in js
+    assert "clearTimeout(timer);\n    stayAwake();" in js  # after a failed look at the Pi as well
+    assert "\nkeepAwake();" not in js and "\nawakeByVideo();" not in js  # not when the page opens
+
+
+def test_the_live_clocks_run_between_two_answers():
+    """24 Dec 2026, David: a second took 0.75 to 1.25 s, drawn only when an answer came in."""
+    js = (WEB / "coach.js").read_text(encoding="utf-8")
+    assert "clocksNow(state) !== clocksDrawn" in js and "if (ticked) render();" in js
+    assert "fmtTime(effort.elapsed_s)" not in js and "fmtTime(live.elapsed_s)" not in js
+
+
 def test_the_voice_says_looks_good_once():
     js = (WEB / "coach.js").read_text(encoding="utf-8")
     assert "text === CUES.good[0] || now - lastSaid.at < VOICE_REPEAT_S" in js

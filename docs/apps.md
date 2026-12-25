@@ -17,7 +17,7 @@ Turn the rower on or start rowing, then look for the device below in your app.
 | The SmartRow app | the pulley's own name (Oarlink's copy) | With a SmartRow and a dongle. The app keeps working while Oarlink reads the pulley. |
 | The Quiske app | **\<pod's name\> Oarlink** | With the Quiske pod as seat sensor and a dongle. The pod takes one app at a time; through the copy, the app drives the pod while Oarlink reads along. |
 | Apps that take heart rate only from a sensor of their own (such as CityRow) | **Oarlink HR** | Off by default. It works on its own, whatever else you turn on, and passes on the heart rate of your strap or your rower. Most rowing apps don't need it: they read heart rate from Oarlink. |
-| A Garmin watch with a Connect IQ rowing app | in the app: the pulley's copy, or **Oarlink** | Tried with Rower.IQ on a Fenix: pace, stroke rate, distance, work per stroke and force came through. |
+| A Garmin watch with a Connect IQ rowing app | in the app: the pulley's copy, or **Oarlink** | Tried with Rower.IQ on a Fenix: pace, stroke rate, distance, work per stroke and force came through. Rower.IQ also comes as a data field for Garmin's own Row Indoor app; tried on the pulley's copy for 45 minutes without a hitch. In that row, with pauses, the distance and strokes the field saved came out too high (9,932 m for 8,805 m rowed), as if it counted on in the pauses; the numbers Garmin takes over ANT+ were right. |
 | Home Assistant | MQTT | See [Sessions and services](sessions.md#mqtt-and-home-assistant). |
 
 ## Bluetooth dongles and places
