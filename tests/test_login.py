@@ -14,7 +14,7 @@ from weblogin import log_in
 
 from oarlink import settings as settings_mod
 from oarlink import web as web_mod
-from oarlink.web import COOKIE, HEALTH, LOGIN_S, OPEN, WebServer, _from_this_pi
+from oarlink.web import COOKIE, HEALTH, LOGIN_S, OPEN, RESTORE, WebServer, _from_this_pi
 
 WEB = Path(web_mod.__file__).parent
 
@@ -51,9 +51,11 @@ def test_every_route_needs_a_login_but_the_open_ones(tmp_path):
     async def scenario(client, h):
         closed = []
         for method, path in sorted(set(routes)):
-            r = await client.request(
-                method, path, headers=h, json={} if method == "POST" else None, allow_redirects=False
-            )
+            if path == RESTORE:  # the one that takes a zip
+                body = {"data": b"x", "headers": {**h, "Content-Type": "application/zip"}}
+            else:
+                body = {"json": {} if method == "POST" else None, "headers": h}
+            r = await client.request(method, path, allow_redirects=False, **body)
             refused = r.status == 401 or r.headers.get("Location", "").startswith("/login?next=")
             if (method, path) in OPEN or path == HEALTH:
                 own_key = path == "/mcp"  # off here: 404

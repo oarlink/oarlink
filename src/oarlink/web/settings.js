@@ -186,6 +186,7 @@ function showSettings() {
   if (!$("settings").hidden) return;  // once: settings-nav.js then says which part shows
   $("settings").hidden = false;
   $("pi-actions").hidden = false;
+  loadBackup();
 }
 
 // Updates (selfupdate.py): Oarlink checks PyPI; installing hands a checked wheel to a helper,
@@ -402,6 +403,45 @@ async function link(button, path, body, field) {
   }
 }
 $("b-intervals").addEventListener("click", () => link($("b-intervals"), "/api/link/intervals", { api_key: $("k-intervals").value }, "k-intervals"));
+// A copy of all sessions, and back (session_backup.py)
+const megabytes = (b) => (b < 1e6 ? "less than 1 MB" : `${Math.round(b / 1e6)} MB`);
+const sessionsText = (n) => `${n} session${n === 1 ? "" : "s"}`;
+async function loadBackup() {
+  try {
+    const c = await api("/api/sessions/contents");
+    put($("backup-what"), (c.sessions ? `${sessionsText(c.sessions)} on the Pi's SD card. ` : "No sessions on this Pi yet. ")
+      + "Keep a copy somewhere else, in case the card fails or you set up a new one.");
+    hide($("backup-get"), !c.sessions);
+    hide($("backup-get-raw"), !c.raw_bytes);
+    put($("backup-get-raw"), `With the sensors' raw data (${megabytes(c.bytes + c.raw_bytes)} before packing)`);
+  } catch (e) { /* the text in the page still fits */ }
+}
+$("backup-put").addEventListener("click", () => $("backup-file").click());
+$("backup-file").addEventListener("change", async () => {
+  const file = $("backup-file").files[0];
+  if (!file) return;
+  const tell = (text) => put($("backup-state"), text);
+  $("backup-put").disabled = true;
+  tell(`Putting back the sessions in ${file.name}. Keep this page open…`);
+  try {
+    const r = await fetch("/api/sessions/restore", { method: "POST", headers: { "Content-Type": "application/zip" }, body: file });
+    if (r.status === 401) { toLogin(); return; }
+    const a = await r.json().catch(() => ({}));
+    if (!r.ok) { tell(a.error || `Oarlink answered ${r.status}. Try again.`); return; }
+    tell([
+      a.added ? `${sessionsText(a.added)} put back.` : "Nothing to put back.",
+      a.already && `${sessionsText(a.already)} already on the Pi, left as ${a.already === 1 ? "it was" : "they were"}.`,
+      a.unreadable && `${sessionsText(a.unreadable)} could not be read.`,
+    ].filter(Boolean).join(" "));
+    loadBackup();
+  } catch (e) {
+    tell("Can't reach Oarlink. Check that the Pi is on, then choose the file again: what is back already is left as it is.");
+  } finally {
+    $("backup-put").disabled = false;
+    $("backup-file").value = "";  // the same file can be chosen again
+  }
+});
+
 $("b-claude").addEventListener("click", () => link($("b-claude"), "/api/link/claude", { api_key: $("k-claude").value }, "k-claude"));
 $("b-peloton").addEventListener("click", () => link($("b-peloton"), "/api/link/peloton", { pasted: $("k-peloton").value }, "k-peloton"));
 $("b-mqtt").addEventListener("click", async () => {

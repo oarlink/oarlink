@@ -23,10 +23,12 @@ from pathlib import Path
 from typing import Any
 
 from . import fit, recording, uploads
-from .coach import dips, on_samples, peak_position, stroke_shape
+from .coach import dips, peak_position, stroke_shape
+from .session_digests import Digests, Stamp
 
 EASY_FROM_S = 120.0  # Easy rowing for the dips: after the warm-up (coach.FRESH_FROM_S) ...
 AFTER_EFFORT_S = 35.0  # ... and not in an effort or this soon after one (rhythm.AFTER_EFFORT_S)
+KEEP_WHOLE = 20  # sessions kept in memory as their page shows them
 UPLOAD_NAMES = {"intervals": "intervals.icu", "strava": "Strava"}
 
 # ---------------------------------------------------------------------------- one session
@@ -92,8 +94,9 @@ def view(record: dict[str, Any], marks: dict[str, Any] | None = None) -> dict[st
 
 
 def strokes(record: dict[str, Any]) -> list[dict[str, Any]]:
-    """The session's strokes as SmartRowBridge's strokes file had them (t from the first stroke)."""
-    rows = fit.strokes(record)
+    """The session's strokes as SmartRowBridge's strokes file had them (t from the first stroke), each
+    with the power, rate and force curve of one and the same stroke (fit.whole_strokes)."""
+    rows = fit.whole_strokes(record)
     t0 = rows[0]["t"] if rows else 0.0
     for row in rows:
         row["t"] = round(row["t"] - t0, 2)
@@ -108,9 +111,10 @@ class SessionViews:
 
     def __init__(self, directory: Path) -> None:
         self.directory = directory
-        self._cache: dict[str, tuple[tuple[float, int, float], dict[str, Any]]] = {}
+        self._cache: dict[str, tuple[Stamp, dict[str, Any]]] = {}  # the last few, whole
+        self._digests = Digests(directory)  # of all of them, what the list and Progress show
 
-    def _stamp(self, session_id: str) -> tuple[float, int, float] | None:
+    def _stamp(self, session_id: str) -> Stamp | None:
         try:
             st = recording.session_path(self.directory, session_id).stat()
         except (OSError, ValueError):
@@ -134,15 +138,15 @@ class SessionViews:
         except (OSError, ValueError):
             return None
 
-    def session(self, session_id: str) -> dict[str, Any] | None:
-        """One session's view, or None."""
+    def session(self, session_id: str, record: dict[str, Any] | None = None) -> dict[str, Any] | None:
+        """One session's view, or None; `record` when it has been read already."""
         stamp = self._stamp(session_id) if recording.ID_PATTERN.match(session_id) else None
         if stamp is None:
             return None
         cached = self._cache.get(session_id)
         if cached is not None and cached[0] == stamp:
             return cached[1]
-        record = self.record(session_id)
+        record = record or self.record(session_id)
         if record is None:
             return None
         out = view(record, uploads.read_marks(self.directory, session_id))
@@ -155,6 +159,8 @@ class SessionViews:
                 for k in ("summary", "went_well", "to_watch", "next_session", "next_workout")
                 if k in claude
             }
+        for old in list(self._cache)[: max(0, len(self._cache) - KEEP_WHOLE + 1)]:
+            self._cache.pop(old, None)
         self._cache[session_id] = (stamp, out)
         return out
 
@@ -164,50 +170,62 @@ class SessionViews:
             return None
         return strokes(record) or None
 
+    def _digest(self, session_id: str) -> dict[str, Any] | None:
+        """{"headline", "point"} of one session: its line in the list, and its numbers for Progress
+        (None when it is not complete or too short); worked out once, then kept on the card."""
+        stamp = self._stamp(session_id)
+        if stamp is None:
+            return None
+        if (kept := self._digests.get(session_id, stamp)) is not None:
+            return kept
+        raw = self.record(session_id)
+        record = self.session(session_id, raw) if raw is not None else None
+        if raw is None or record is None:
+            return None
+        intervals = record.get("intervals") or []
+        headline = {
+            "id": record.get("id", session_id),
+            "started_at": record.get("started_at"),
+            "complete": record.get("complete", False),
+            "rowing_s": record.get("rowing_s", 0),
+            "distance_m": record.get("distance_m", 0),
+            "avg_power_w": record.get("avg_power_w", 0),
+            "intervals": len(intervals),
+            "short": sum(1 for i in intervals if i.get("rating") == "short"),
+            "drill": bool(record.get("drill")),
+        }
+        point = None
+        if record.get("complete") and record.get("rowing_s", 0) >= 300:
+            point = session_point(record)
+            # the strokes are in the saved record, the zones in its view (21 Dec 2026: the view
+            # alone gave no time per zone on the Pi)
+            point["zones"] = zone_seconds(
+                {**raw, "power_bands": record.get("power_bands"), "hr_zones": record.get("hr_zones")}
+            )
+        digest = {"headline": headline, "point": point}
+        self._digests.put(session_id, stamp, digest)
+        return digest
+
+    def _all(self) -> list[dict[str, Any]]:
+        """Every saved session's digest, newest first."""
+        ids = recording.list_ids(self.directory)
+        out = [d for i in reversed(ids) if (d := self._digest(i)) is not None]
+        self._digests.keep_only(ids)
+        return out
+
     def list_sessions(self) -> list[dict[str, Any]]:
         """Newest first: the headline of every saved session (for the page's history)."""
-        ids = recording.list_ids(self.directory)
-        for gone in set(self._cache) - set(ids):
-            del self._cache[gone]
-        out = []
-        for session_id in reversed(ids):
-            record = self.session(session_id)
-            if record is None:
-                continue
-            intervals = record.get("intervals") or []
-            out.append(
-                {
-                    "id": record.get("id", session_id),
-                    "started_at": record.get("started_at"),
-                    "complete": record.get("complete", False),
-                    "rowing_s": record.get("rowing_s", 0),
-                    "distance_m": record.get("distance_m", 0),
-                    "avg_power_w": record.get("avg_power_w", 0),
-                    "intervals": len(intervals),
-                    "short": sum(1 for i in intervals if i.get("rating") == "short"),
-                    "drill": bool(record.get("drill")),
-                }
-            )
-        return out
+        return [d["headline"] for d in self._all()]
 
     def progress(self, weeks: int | None = None, now: float | None = None) -> dict[str, Any]:
         """Trends over the saved sessions: per session, per week, and a few plain sentences."""
         now = time.time() if now is None else now
         oldest = now - weeks * 7 * 86400 if weeks else 0
-        points = []
-        for entry in reversed(self.list_sessions()):  # oldest first
-            if not entry["complete"] or (entry.get("started_at") or 0) < oldest:
-                continue
-            record = self.session(entry["id"])
-            if record is not None and record.get("rowing_s", 0) >= 300:
-                point = session_point(record)
-                # the strokes are in the saved record, the zones in its view (21 Dec 2026: the view
-                # alone gave no time per zone on the Pi)
-                raw = self.record(entry["id"]) or {}
-                point["zones"] = zone_seconds(
-                    {**raw, "power_bands": record.get("power_bands"), "hr_zones": record.get("hr_zones")}
-                )
-                points.append(point)
+        points = [
+            dict(d["point"])
+            for d in reversed(self._all())  # oldest first
+            if d["point"] is not None and (d["headline"].get("started_at") or 0) >= oldest
+        ]
         rowed = points
         points = [p for p in points if not p.get("drill")]  # drills count as rowing done, not in the trends
         by_week: dict[str, dict[str, Any]] = {}
@@ -275,9 +293,7 @@ def add_shape(summary: dict[str, Any]) -> None:
 def add_dips(summary: dict[str, Any], record: dict[str, Any]) -> None:
     """How uneven the force curves run (coach.dips), stroke by stroke from the record's saved curves:
     the mean over the Easy strokes and over each effort's strokes. Any saved session has them."""
-    curves = record.get("force_curves") or {}
-    rows = record.get("rows") or []
-    if not curves or not rows:
+    if not record.get("force_curves") or not record.get("rows"):
         return
     spans = [
         (i, float(i["started_at_s"]), float(i["started_at_s"]) + float(i.get("duration_s") or 0))
@@ -286,12 +302,9 @@ def add_dips(summary: dict[str, Any], record: dict[str, Any]) -> None:
     ]
     easy: list[float] = []
     per: dict[int, list[float]] = {}
-    for key, force in curves.items():
-        try:
-            t = float(rows[int(key)][0])
-        except (ValueError, IndexError, TypeError):
-            continue
-        d = dips(on_samples(force, rows[int(key)][7] if len(rows[int(key)]) > 7 else None))
+    for row in fit.whole_strokes(record):
+        t = float(row["t"])
+        d = dips(row["force_n"]) if row.get("force_n") else None
         if d is None:
             continue
         inside = [k for k, (_, a, b) in enumerate(spans) if a <= t <= b]

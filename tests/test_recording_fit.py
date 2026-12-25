@@ -275,6 +275,12 @@ def test_a_smartrows_figures_of_one_row_are_of_one_stroke():
     assert "drive_s" not in rows[1] and rows[2]["drive_s"] == 1.1 and "drive_s" not in rows[3]
     assert rows[2]["cycle_m"] == pytest.approx(4.0 * 60 / 18)  # 2:05 is 4 m/s, over the stroke's own time
     assert [r["power_w"] for r in rows] == [100, 101, 102, 103]
+    from oarlink import session_views
+
+    shown = session_views.strokes(
+        record
+    )  # the session's page, Claude's report and MCP: the same (25 Dec 2026)
+    assert shown[2]["power_w"] == 102 and shown[2]["force_n"][:3] == [0, 20, 0]
     other = fit.whole_strokes({**record, "source": "Concept2 PM5"})
     assert other[1]["force_n"][:3] == [0, 20, 0] and "cycle_m" not in other[1]
 

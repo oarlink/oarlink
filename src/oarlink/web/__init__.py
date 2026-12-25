@@ -16,7 +16,8 @@ Security (proposal chapter 11.3):
   last use and survives restarts (only a hash of it is kept on the Pi, beside the settings);
 - only requests addressed to the Pi itself are answered (an IP address, its host name, or
   host.local): a web page elsewhere can't reach it through DNS rebinding;
-- every change is a JSON POST whose Origin must be this page (against cross-site requests);
+- every change is a JSON POST (putting sessions back: a zip) whose Origin must be this page (against
+  cross-site requests);
 - five wrong PINs from one device lock its login for a minute;
 - the pages are static, and the Content-Security-Policy allows no script but this server's own
   files. The settings page puts data in with textContent only. The coach page builds some HTML
@@ -34,19 +35,23 @@ import contextlib
 import copy
 import hashlib
 import hmac
+import io
 import ipaddress
 import json
 import logging
 import math
 import secrets
+import shutil
 import socket
+import tempfile
 import threading
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict
+from datetime import datetime
 from importlib import resources
 from pathlib import Path
-from typing import Any
+from typing import IO, Any, cast
 from urllib.parse import quote
 
 from aiohttp import web
@@ -158,6 +163,9 @@ OPEN = {
 }  # fmt: skip
 # Answers the Pi itself only (deploy scripts): the version and whether somebody rows, nothing more.
 HEALTH = "/api/health"
+RESTORE = (
+    "/api/sessions/restore"  # takes a zip (session_backup.py), read in pieces: no limit but the card's room
+)
 SESSION_RUNNING = (
     "A session is being rowed. It is saved as it is now, and rowing on after this starts a new one."
 )
@@ -261,6 +269,29 @@ def page_status(
         "drill": bool(session and session.get("drill")),
         "session": session,
     }
+
+
+class _Outgoing(io.RawIOBase):
+    """A file that a thread writes and the browser gets: each piece waits until the last one is gone."""
+
+    PIECE = 1 << 16
+
+    def __init__(self, response: web.StreamResponse, loop: asyncio.AbstractEventLoop) -> None:
+        self._response, self._loop = response, loop
+        self._waiting = bytearray()
+
+    def writable(self) -> bool:
+        return True
+
+    def write(self, data: Any) -> int:
+        self._waiting += data
+        if len(self._waiting) >= self.PIECE:
+            self.finish()
+        return len(data)
+
+    def finish(self) -> None:
+        piece, self._waiting = bytes(self._waiting), bytearray()
+        asyncio.run_coroutine_threadsafe(self._response.write(piece), self._loop).result()
 
 
 class WebServer:
@@ -404,6 +435,9 @@ class WebServer:
         app.router.add_post("/api/update/install", self._update_install)
         app.router.add_post("/api/session", self._session_action)
         app.router.add_post("/api/session/delete", self._delete_session)
+        app.router.add_get("/api/sessions/contents", self._backup_contents)
+        app.router.add_get("/api/sessions/backup", self._backup)
+        app.router.add_post(RESTORE, self._restore)
         app.router.add_post("/api/uploads/again", self._upload_again)
         app.router.add_post("/api/workout/ready", self._workout_ready)
         app.router.add_get("/setup", self._file("setup.html", "text/html"))
@@ -482,8 +516,9 @@ class WebServer:
             mcp_client = request.path == "/mcp" and origin is None
             if not mcp_client and origin != f"{request.scheme}://{request.host}":
                 return self._json({"error": "cross-site request refused"}, 403)
-            if request.content_type != "application/json":
-                return self._json({"error": "JSON only"}, 415)
+            wanted = "application/zip" if request.path == RESTORE else "application/json"
+            if request.content_type != wanted:  # neither can come from another site's plain form
+                return self._json({"error": f"{wanted} only"}, 415)
         key = self._login_of(request)
         way = "GET" if request.method == "HEAD" else request.method
         if (
@@ -1208,6 +1243,71 @@ class WebServer:
             return self._json({"error": f"The Pi could not move it ({why})."}, 500)
         log.info("Session %s deleted (web page): moved to %s", session_id, directory / recording.DISCARDED)
         return self._json({"ok": True})
+
+    async def _backup_contents(self, _request: web.Request) -> web.Response:
+        """What a download of all sessions holds (session_backup.py)."""
+        from .. import session_backup
+
+        if self.sessions is None:
+            return self._json({"sessions": 0, "bytes": 0, "raw_bytes": 0})
+        return self._json(await asyncio.to_thread(session_backup.contents, self.sessions.directory))
+
+    async def _backup(self, request: web.Request) -> web.StreamResponse:
+        """All sessions as one zip, made while it is sent: nothing is written to the card."""
+        from .. import session_backup
+
+        if self.sessions is None:
+            return self._json({"error": "not found"}, 404)
+        name = f"oarlink-sessions-{datetime.now():%Y-%m-%d}.zip"
+        response = web.StreamResponse(
+            headers={
+                **SECURITY_HEADERS,
+                "Content-Type": "application/zip",
+                "Content-Disposition": f'attachment; filename="{name}"',
+                "Cache-Control": "no-store",
+            }
+        )
+        await response.prepare(request)
+        out = _Outgoing(response, asyncio.get_running_loop())
+        file = cast(IO[bytes], out)
+        raw = request.query.get("raw") == "1"
+        try:
+            await asyncio.to_thread(session_backup.write_zip, self.sessions.directory, file, raw)
+            await asyncio.to_thread(out.finish)
+            await response.write_eof()
+        except ConnectionError:
+            log.info("The download of the sessions was stopped")
+        return response
+
+    async def _restore(self, request: web.Request) -> web.Response:
+        """Put the sessions of such a zip back. The zip waits on the card, not in memory (/tmp is memory)."""
+        if (refused := self._need_login(request)) is not None:
+            return refused
+        from .. import session_backup
+
+        if self.sessions is None:
+            return self._json({"error": "Sessions are not saved on this Pi: turn that on first."}, 409)
+        if self._session_running():
+            return self._json(
+                {"error": "A session is being rowed. Put the others back when it is done."}, 409
+            )
+        directory = self.sessions.directory
+        try:
+            directory.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryFile(dir=directory) as f:
+                async for chunk in request.content.iter_chunked(1 << 20):
+                    if shutil.disk_usage(directory).free < session_backup.KEEP_FREE:
+                        return self._json({"error": "There is not enough room on the Pi's SD card."}, 507)
+                    await asyncio.to_thread(f.write, chunk)
+                counts = await asyncio.to_thread(session_backup.restore, directory, f)
+        except session_backup.BackupError as exc:
+            return self._json({"error": str(exc)}, 400)
+        except OSError as exc:
+            from ..recording import why_not_saved
+
+            return self._json({"error": f"The Pi could not save them ({why_not_saved(exc)})."}, 500)
+        log.info("Sessions put back (web page): %s", counts)
+        return self._json({"ok": True, **counts})
 
     async def _upload_again(self, request: web.Request) -> web.Response:
         """Send again on a session's page: to where it was turned down (uploads.Uploader.again)."""

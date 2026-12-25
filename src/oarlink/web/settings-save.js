@@ -148,7 +148,7 @@
 
   function changedAt(target) {
     if (!saved || !target.id && !target.name) return;
-    if (target.type === "password" || target.readOnly) return;  // a key has its own button
+    if (target.type === "password" || target.type === "file" || target.readOnly) return;  // these have their own button
     if (target.type === "number" && window.settingsFields) {
       const problem = window.settingsFields.check(target);
       window.settingsFields.errorAt(target, problem);

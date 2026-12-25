@@ -8,6 +8,10 @@ Every session is saved on the Pi, in `/var/lib/oarlink/sessions`; a running one 
 
 To remove a session later, open it and choose **Delete session** at the bottom. It then leaves Sessions and Progress. Its files go to `/var/lib/oarlink/sessions/discarded` on the Pi, so a mistake can be undone by moving them back. What was already sent to Strava or intervals.icu stays there: delete it there too.
 
+**A copy of all sessions**: the Pi's SD card is the only place they are, until you download them. **Settings, Sessions and uploads, Download all sessions** gives one zip file, with what was uploaded where and Claude's reports, so nothing is sent twice. **Put sessions back** reads such a file on this Pi or a new one; a session that is there already is left as it is. Settings, keys and the PIN are not in it.
+
+Oarlink deletes no sessions by itself. Under **Alerts** it warns when the SD card is almost full.
+
 **Sessions**, in the bar on every page, shows each saved session: the row over time, the efforts as a table, what the coach saw, Claude's report, and pictures for Strava. **Progress** shows the weeks.
 
 With a rower that sends the force curve, a session also shows **your stroke, quarter by quarter**: the average curve of the first and the last quarter of your Easy rowing, and the force at one place in the drive, stroke by stroke. It shows where in the stroke you lose force as you tire. Efforts, the 35 seconds after them and the first two minutes are left out, so that like is compared with like; a change is only named when it is 5% or more and larger than the strokes' own variation. It needs 40 such strokes; a short row without efforts is taken whole, if it has 40 in all. Drills are left out.

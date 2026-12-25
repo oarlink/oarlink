@@ -44,7 +44,7 @@ from .settings import sync_dir
 log = logging.getLogger(__name__)
 
 # A session's files beside its .json: the seat, the handle phone, the pod (as used and raw), the
-# pulley's messages and the WitMotion's (raw_capture.py). Trimmed, discarded and pruned with it.
+# pulley's messages and the WitMotion's (raw_capture.py). Trimmed and discarded with it.
 RAW_SUFFIXES = (
     ".seat.csv",
     ".handle.csv",
@@ -63,7 +63,6 @@ MIN_STROKES = 30
 END_AFTER_S = 120.0
 REFRESH_S = 60.0  # 13 Dec 2026 review: was 300, so a power cut could lose 5 minutes
 RETRY_S = 30.0  # a session that could not be written is tried again this often
-KEEP = 1000  # newest session files kept (a few tens of kB each)
 COLUMNS = ["t", "distance_m", "strokes", "spm", "power_w", "pace_s", "heart_rate", "length_cm"]
 ID_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{6}(-\d+)?$")
 
@@ -651,7 +650,6 @@ class Recorder:
     def _saved(self, session_id: str) -> None:
         """A complete session is on the card: its uploads (and the rest) can go."""
         self.last_saved = session_id
-        self._prune()
         try:
             self.on_saved(session_id)
         except Exception:
@@ -687,18 +685,6 @@ class Recorder:
         self._forces = {}
         self._times = {}
         self._rr = []
-
-    def _prune(self) -> None:
-        ids = list_ids(self.directory)
-        for old in ids[: max(0, len(ids) - KEEP)]:
-            for path in (
-                self.directory / f"{old}.json",
-                self.directory / f"{old}.uploads.json",
-                self.directory / f"{old}.claude.json",
-                *(self.directory / f"{old}{suffix}" for suffix in RAW_SUFFIXES),
-            ):
-                with contextlib.suppress(OSError):
-                    path.unlink()
 
     def status(self) -> dict[str, Any]:
         out: dict[str, Any] = {

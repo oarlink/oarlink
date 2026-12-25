@@ -254,6 +254,16 @@
         </div>
       </div>
     </div>
+    <!-- 25 Dec 2026: the sessions were on one SD card, with no way to get them all off it or back -->
+    <div class="service" id="backup" role="group" aria-labelledby="backup-title">
+      <p id="backup-title"><b>Copy of your sessions</b></p>
+      <p class="hint" id="backup-what">Your sessions are on the Pi's SD card. Keep a copy somewhere else, in case the card fails or you set up a new one.</p>
+      <a class="btn" id="backup-get" href="/api/sessions/backup" download>Download all sessions</a>
+      <a class="btn" id="backup-get-raw" href="/api/sessions/backup?raw=1" download hidden>With the sensors' raw data</a>
+      <button type="button" id="backup-put">Put sessions back</button>
+      <input type="file" id="backup-file" accept=".zip,application/zip" aria-label="The file with your sessions" hidden>
+      <p class="hint" id="backup-state" role="status"></p>
+    </div>
   </fieldset>
 
   <fieldset id="claude" data-section="Claude's report">

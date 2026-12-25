@@ -30,7 +30,7 @@ from .session_views import SessionViews, strokes
 log = logging.getLogger(__name__)
 
 FILE = "index.sqlite"
-LAYOUT = 1  # bump when the tables change: the index is then built again from the session files
+LAYOUT = 2  # bump when the tables change: the index is then built again from the session files
 MAX_POINTS = 400  # a series longer than this is averaged into this many points
 
 SCHEMA = """
