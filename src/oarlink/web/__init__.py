@@ -156,7 +156,7 @@ def page_language(chosen: str, accept: str, known: Collection[str]) -> str:
     wanted: list[tuple[float, int, str]] = []
     for part in accept.split(","):
         name, _, rest = part.strip().partition(";")
-        m = re.fullmatch(r"\s*q=([01](?:\.\d+)?)\s*", rest)
+        m = re.fullmatch(r"q=([01](?:\.\d{1,3})?)", rest.strip())
         weight = float(m[1]) if m else 1.0
         wanted.append((-weight, len(wanted), name.split("-")[0].lower()))
     return next((code for weight, _, code in sorted(wanted) if weight and code in known), "en")

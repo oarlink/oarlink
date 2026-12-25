@@ -190,6 +190,8 @@ def test_all_six_pages_fit_in_a_phones_bar(browser, waiting, locale):
     page.set_viewport_size({"width": 320, "height": 640})
     page.goto(waiting.url + "/")
     page.locator(".site a").first.wait_for()
+    # as wide as a phone's own letters, and the same on every computer; Linux has a much wider one
+    page.add_style_tag(content=".site a { font-family: Arial, 'Liberation Sans' !important }")
     page.evaluate("document.querySelector('.site a[data-view=classes]').hidden = false")  # with Peloton on
     wide = "[...document.querySelectorAll('.site a')].filter((a) => a.scrollWidth > a.clientWidth).length"
     assert page.evaluate(wide) == 0
