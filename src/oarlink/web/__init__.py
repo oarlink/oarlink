@@ -636,6 +636,13 @@ class WebServer:
         if problems:
             out["problems"] = problems
         out["batteries"] = self._battery_list()
+        if self.handle is not None:
+            phone = self.handle.status()
+            out["phone"] = {
+                "connected": phone["connected"],
+                "stopped": phone["stopped"],
+                "rhythm": self.handle.rhythm(),
+            }
         return self._json(out)
 
     def _problems(self, status: dict[str, Any], control: dict[str, Any] | None) -> list[str]:
@@ -839,7 +846,8 @@ class WebServer:
         now, samples = data.get("now"), data.get("s")
         if not isinstance(now, (int, float)) or not isinstance(samples, list):
             return self._json({"error": "now and s, please"}, 400)
-        return self._json({"taken": self.handle.add_browser(float(now), samples)})
+        taken = self.handle.add_browser(float(now), samples)
+        return self._json({"taken": taken, "strokes": len(self.handle.strokes)})
 
     async def _health(self, _request: web.Request) -> web.Response:
         from .. import __version__

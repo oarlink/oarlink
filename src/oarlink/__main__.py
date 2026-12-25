@@ -1114,6 +1114,8 @@ class Runtime:
                 setting = s.handle.phyphox
                 background.append(lambda: phyphox_loop(handle, setting))
             if recorder is not None:
+                recorder.phone_rhythm = handle.summary
+            if recorder is not None and keep_raw:
                 writer = HandleWriter(s.sessions.directory, handle)
                 rec = recorder
 

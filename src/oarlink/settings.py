@@ -121,7 +121,8 @@ class WebSettings:
 
 @dataclass
 class HandleSettings:
-    # a phone on the handle may send its motion (the page /handle, over https); needs sessions.raw_data
+    # a phone on the handle times the strokes (the page /handle, over https); with sessions.raw_data its
+    # samples are kept too (<id>.handle.csv)
     enabled: bool = False
     https_port: int = 8443  # the handle page's secure address (browsers give it the motion sensors)
     phyphox: str = "off"  # off | auto (look for the phyphox app's remote access) | the phone's address
@@ -381,8 +382,8 @@ def tidy(s: Settings) -> Settings:
         s.uploads.intervals = s.uploads.strava = False
         s.claude.enabled = False
         s.sessions.raw_data = False
-    if not s.sessions.raw_data:  # these two give raw data and nothing else yet
-        s.witmotion.enabled = s.handle.enabled = False
+    if not s.sessions.raw_data:  # it gives raw data and nothing else
+        s.witmotion.enabled = False
     return s
 
 

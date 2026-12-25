@@ -22,7 +22,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from . import fit, recording, uploads
+from . import fit, recording, rhythm, uploads
 from .coach import dips, peak_position, stroke_shape
 from .session_digests import Digests, Stamp
 
@@ -73,6 +73,9 @@ def view(record: dict[str, Any], marks: dict[str, Any] | None = None) -> dict[st
             rows = strokes(record)
             out["bests"] = session_bests(rows)
             out["steadiness"] = steadiness(rows, out.get("steady_power_w"))
+    if (phone := record.get("phone_rhythm")) and not (out.get("rhythm") or {}).get("easy"):
+        out["phone_rhythm"] = phone
+        out["findings"] = [*(out.get("findings") or []), _phone_line(phone)]
     marks = marks or {}
     out["uploads"] = {
         "intervals_activity": bool((marks.get("intervals") or {}).get("activity_id")),
@@ -91,6 +94,17 @@ def view(record: dict[str, Any], marks: dict[str, Any] | None = None) -> dict[st
         ],
     }
     return out
+
+
+def _phone_line(r: dict[str, Any]) -> str:
+    """The rhythm a phone on the handle timed (handle.HandleSensor.summary), for a rower that doesn't."""
+    line = (
+        f"Rhythm (phone on the handle, {r['strokes']} strokes at {r['spm']:.0f} a minute): "
+        f"drive {r['drive_s']:.1f} s, recovery {r['recovery_s']:.1f} s, 1:{r['ratio']:.1f}"
+    )
+    if r["spm"] > rhythm.LOW_RATE_SPM:
+        return line + "."
+    return f"{line}; aim 1:{rhythm.aim_ratio(r['spm']):.1f}."
 
 
 def strokes(record: dict[str, Any]) -> list[dict[str, Any]]:

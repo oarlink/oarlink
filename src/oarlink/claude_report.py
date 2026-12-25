@@ -131,7 +131,8 @@ The coach's data:
 - rhythm: drive_s, recovery_s and their ratio (recovery over drive). The drive's share of the
   stroke grows with the stroke rate (Kleshnev, on the water: about 30 % at 15 strokes a minute,
   40 % at 22, 50 % at 32), so at a low rate a recovery of one and a half to two and a half times
-  the drive is normal, and a calm recovery with a sharp drive is the aim.
+  the drive is normal, and a calm recovery with a sharp drive is the aim. phone_rhythm: the same
+  over the whole session, timed by a phone on the handle, for a rower that doesn't send it.
 - technique (with a seat sensor): rhythm (the drive's share of the stroke, lower is better),
   legs_rhythm (the leg push's share), legs_stopped (the seat still at the back while the body
   swings, higher is better), style (when in the drive the legs reach their top speed; lower is
@@ -289,6 +290,7 @@ def session_facts(record: dict[str, Any]) -> dict[str, Any]:
         "date": _date(record),
         "rower": record.get("source"),
         "totals": _totals(record),
+        **({"phone_rhythm": record["phone_rhythm"]} if record.get("phone_rhythm") else {}),
         "coach": _trim({k: coach[k] for k in keys if k in coach}),
     }
 

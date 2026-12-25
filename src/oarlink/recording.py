@@ -212,6 +212,7 @@ class Recorder:
         uploads_status: Callable[[], dict[str, Any]] | None = None,
         coach_summary: CoachSummary | None = None,
         coach_snapshot: CoachSnapshot | None = None,
+        phone_rhythm: Callable[[float, float], dict[str, Any] | None] | None = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.directory = directory
@@ -224,6 +225,7 @@ class Recorder:
         self.uploads_status = uploads_status
         self.coach_summary = coach_summary
         self.coach_snapshot = coach_snapshot
+        self.phone_rhythm = phone_rhythm  # handle.HandleSensor.summary: a phone on the handle
         self.clock = clock  # only for the time since the last update (so_far)
         self.id: str | None = None
         self.last_saved: str | None = None
@@ -501,6 +503,7 @@ class Recorder:
             **({"stroke_times": {str(k): v for k, v in self._times.items()}} if self._times else {}),
             **({"rr_s": list(self._rr)} if self._rr else {}),
             **({"temperature_c": [list(x) for x in self._temperatures]} if self._temperatures else {}),
+            **self._phone(rows[-1][0] if rows else 0.0),
             **self._coach(),
             **({"drill": True} if self.drill else {}),
         }
@@ -512,6 +515,13 @@ class Recorder:
         if abs(started - self._started_wall) > CLOCK_SET_S:
             log.info("The clock was set by %+.0f s during session %s", started - self._started_wall, self.id)
             self._started_wall = started
+
+    def _phone(self, length_s: float) -> dict[str, Any]:
+        if self.phone_rhythm is None:
+            return {}
+        first = self._first_stroke_time
+        found = self.phone_rhythm(first, first + length_s)
+        return {"phone_rhythm": found} if found else {}
 
     def _coach(self) -> dict[str, Any]:
         if self.coach_summary is None:

@@ -157,10 +157,13 @@ function techTiles(tech, known = true) {
 // over. A stroke that wasn't measured leaves the last values, dimmed after a while and then a dash.
 const SEAT_FRESH_MS = 9000, SEAT_KEEP_MS = 30000;
 let seatShown = { on: false };
-function seatParts(coach, going, now = performance.now()) {
-  if (!coach || !going) { seatShown = { on: false }; return seatShown; }
+// A phone on the handle gives the bar to a rower that doesn't time its own strokes, coach or not.
+function seatParts(coach, going, phone = null, now = performance.now()) {
+  if (!going || (!coach && !phone && !seatShown.on)) { seatShown = { on: false }; return seatShown; }
+  coach = coach || {};
   const s = seatShown, sensor = coach.seat_sensor || !!coach.technique || !!s.tech;
-  const r = coach.rhythm;
+  if (coach.rhythm) s.own = true;  // never the two by turns
+  const r = coach.rhythm || (s.own ? null : phone);
   if (r && (r.source === "seat" ? phaseSegments(r) : !sensor)) { s.rhythm = r; s.rAt = now; }
   if (techWhole(coach.technique)) { s.tech = coach.technique; s.tAt = now; }
   s.on = s.on || (!!s.rhythm && (!!s.tech || !sensor));
@@ -553,7 +556,7 @@ function renderRowing(st) {
   const repeats = ready || (coach && !effort && (recovery || (!CUES[coach.cue] && (!coach.waiting || coach.waiting === "warming up"))));
   hide($("rCue"), !cueOn);
   $("rCue").style.visibility = repeats ? "hidden" : "";  // its place stays, or the curve grows and shrinks
-  const seat = seatParts(coach, !ready);
+  const seat = seatParts(coach, !ready, st.phone && st.phone.rhythm);
   hide($("rRhythm"), !seat.on);
   hide($("rTech"), !seat.on || !seat.tech);
   if (seat.on) {
@@ -603,6 +606,7 @@ function renderRowing(st) {
   let footer = ready ? "" : `${n} stroke${n === 1 ? "" : "s"}`;
   if (m.heart_rate_bpm && !hrz) footer += ` · ♥ ${m.heart_rate_bpm}`;  // else the heart-rate bar shows it
   if (m.temperature_c !== null && m.temperature_c !== undefined) footer += ` · ${m.temperature_c.toFixed(1)} °C`;
+  if (st.phone && st.phone.stopped && !ready) footer += " · the phone on the handle stopped";
   if (!rowing && !ready) footer += " · paused";
   if (coach && !effort && !ready) footer += coach.mode === "warmup" ? "" : ` · Easy average ${coach.steady_power_w} W`;  // not the watts of now, above
   put($("rFooter"), footer.replace(/^ · /, ""));

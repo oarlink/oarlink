@@ -75,9 +75,9 @@ def test_raw_data_is_off_unless_asked_for(tmp_path):
     from oarlink.settings import Settings, from_dict
 
     assert not Settings().sessions.raw_data
-    # the WitMotion and the phone on the handle give nothing else, so they are off with it
+    # the WitMotion gives nothing else, so it is off with it
     off = from_dict({"witmotion": {"enabled": True}, "handle": {"enabled": True}})
-    assert not off.witmotion.enabled and not off.handle.enabled
+    assert not off.witmotion.enabled and off.handle.enabled
     on = from_dict(
         {"sessions": {"raw_data": True}, "witmotion": {"enabled": True}, "handle": {"enabled": True}}
     )

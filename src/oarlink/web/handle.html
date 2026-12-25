@@ -11,8 +11,15 @@
   button { font: inherit; font-size: 22px; width: 100%; padding: 18px; border: 0; border-radius: 14px;
            background: #2e7d32; color: #fff; margin: 12px 0; }
   button.on { background: #444; }
-  .big { font-size: 44px; font-weight: 700; }
-  .dim { color: #999; }
+  button:focus-visible, a:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  a { color: #8ab4f8; }
+  #state { border: 2px solid #888; border-radius: 14px; padding: 14px 16px; margin: 16px 0; }
+  #state.good { border-color: #4caf50; }
+  #state.wait { border-color: #ffb300; }
+  #state.bad { border-color: #ff6b60; background: #3a0d0a; }
+  #state p { margin: 6px 0 0; }
+  .big { font-size: 28px; font-weight: 700; }
+  .dim { color: #aaa; }
   .warn { color: #ffb300; }
   ol { padding-left: 1.2em; }
 </style>
@@ -26,12 +33,15 @@
   <a id="secure-link" href="#">open it here</a>. The phone asks once whether to trust Oarlink's own certificate.</p>
 <ol id="steps">
   <li>Tap <b>Start</b> (the phone may ask to allow motion).</li>
-  <li>Strap the phone to the handle, screen on.</li>
-  <li>Row. Oarlink keeps the handle's movement with the session.</li>
+  <li>Strap the phone firmly to the handle. Leave the screen on and this page open.</li>
+  <li>Row. The live page shows your rhythm after a few strokes.</li>
 </ol>
 <button id="go">Start</button>
-<p><span class="big" id="rate">–</span> <span class="dim">samples a second</span></p>
-<p id="msg" class="dim">Not sending yet.</p>
+<div id="state" class="idle">
+  <div class="big"><span id="sign" aria-hidden="true"></span> <span id="title" role="status">Not measuring</span></div>
+  <p id="msg">Tap Start before you strap the phone to the handle.</p>
+</div>
+<p class="dim"><span id="rate">–</span> samples a second</p>
 </main>
 <script src="/to-login.js"></script>
 <script src="/handle.js"></script>

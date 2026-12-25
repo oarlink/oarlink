@@ -112,6 +112,7 @@ section.on { display: flex; }
 .zhead .dimmed { color: var(--dim); }
 #rCurveTile { flex: 1; min-height: 120px; }
 #rRhythm { flex: none; width: 100%; height: clamp(20px, 4.5vmin, 40px); display: block; }
+#rowing:not(.coached) #rRhythm { height: clamp(34px, 7vmin, 60px); }  /* a phone's bar without a coach: there is room */
 /* The seat's technique (technique.py): five small tiles, coloured by grade */
 .tech { flex: none; display: flex; gap: 4px; margin: 4px 0; }
 .tech div { flex: 1; background: var(--tile); border-radius: 8px; padding: 2px 4px; text-align: center;

@@ -31,7 +31,13 @@ For the coach's stroke timing and technique (the coach must be on):
 
 ## Phone on the handle
 
-A phone strapped to the handle sends its motion, which Oarlink puts on its own clock and keeps with the session. This is for development: nothing is worked out from it yet. Turn it on under **Settings, Sensors on the rower**, below [the raw data](#raw-data). Then, on the live page, **Options, Phone on handle** shows a QR code: the phone opens a page over https (Oarlink's own certificate, accepted once) and taps Start. The free **phyphox** app works too (choose **Find it on the network** under it, and turn on remote access in phyphox).
+Many rowers send no more than power, rate and distance. A phone strapped to the handle adds the timing of your stroke: how long the drive and the recovery take, and their ratio. The live page shows it as the rhythm bar, with the aim for your stroke rate, and the session gets a line with its figures. A rower that times its own strokes (a SmartRow) and a seat sensor go before the phone.
+
+Turn it on under **Settings, Sensors on the rower**. Then, on the live page, **Options, Phone on handle** shows a QR code: open it on the phone, accept Oarlink's own certificate once (browsers give the motion sensors only over https) and tap **Start**. Strap the phone firmly to the handle, any way round, and leave its screen on with the page open. The page says in large words whether it measures. If the Wi-Fi drops, the phone keeps up to a quarter of an hour and sends it later; the live page says so when the phone stopped.
+
+What to expect: a stroke shows one stroke later, as the next drive has to come first. The first strokes of a session, the first after a pause and the last are therefore not timed. In four sessions of one rower the phone timed 342 of some 350 strokes, and found the end of the drive about 0.03 s late against a SmartRow, give or take 0.05 s. It gives no stroke length: that came out some 30 cm wrong.
+
+The free **phyphox** app works too (choose **Find it on the network** under it, and turn on remote access in phyphox).
 
 ## WitMotion motion sensor
 
@@ -50,7 +56,7 @@ Off by default: it is for developing and testing Oarlink, and nothing you see wh
 | `<id>.smartrow.csv` | every message of the SmartRow pulley |
 | `<id>.seat.csv` | the seat positions |
 | `<id>.pod.csv`, `<id>.podraw.csv` | the pod's acceleration as the seat tracking used it, and every message it sent |
-| `<id>.handle.csv` | the phone on the handle |
+| `<id>.handle.csv` | the acceleration from the phone on the handle |
 | `<id>.witmotion.csv` | the WitMotion |
 | `<id>.pulleywrites.csv` | what apps on the pulley's copy wrote to the pulley (handle and bytes) |
 

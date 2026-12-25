@@ -199,21 +199,21 @@
         <option value="challenging">Challenging</option>
       </select>
     </label>
+    <label class="switch"><span class="txt">A phone on the handle times my strokes<small class="help">Drive and recovery, for a rower that doesn't send them. Start it on the live page: Options, Phone on handle</small></span><input type="checkbox" role="switch" id="handle-on"></label>
+    <div data-show="handle-on">
+      <label>The phyphox app on that phone
+        <select id="handle-phyphox-kind">
+          <option value="off">Not used: the phone opens Oarlink's own page</option>
+          <option value="auto">Find it on the network</option>
+          <option value="address">At a fixed address</option>
+        </select>
+      </label>
+      <label data-show-value="handle-phyphox-kind=address">Address, as phyphox shows it under Remote access
+        <input type="text" id="handle-phyphox" placeholder="192.168.1.20:8080" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+    </div>
     <label class="switch"><span class="txt">Keep the sensors' raw data with each session<small class="help">For developing and testing Oarlink. You don't need it to row</small></span><input type="checkbox" role="switch" id="raw-data"></label>
     <div data-show="raw-data">
       <label class="switch"><span class="txt">A WitMotion motion sensor, on the handle or the body</span><input type="checkbox" role="switch" id="witmotion-on"></label>
-      <label class="switch"><span class="txt">A phone on the handle may send its motion<small class="help">On the live page: Options, Phone on handle</small></span><input type="checkbox" role="switch" id="handle-on"></label>
-      <div data-show="handle-on">
-        <label>The phyphox app on that phone
-          <select id="handle-phyphox-kind">
-            <option value="off">Not used: the phone opens Oarlink's own page</option>
-            <option value="auto">Find it on the network</option>
-            <option value="address">At a fixed address</option>
-          </select>
-        </label>
-        <label data-show-value="handle-phyphox-kind=address">Address, as phyphox shows it under Remote access
-          <input type="text" id="handle-phyphox" placeholder="192.168.1.20:8080" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
-      </div>
     </div>
   </fieldset>
 

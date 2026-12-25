@@ -1,0 +1,227 @@
+"""The strokes a phone on the handle times: found in made-up rowing, the phone any way round, live."""
+
+import asyncio
+import math
+import random
+from typing import ClassVar
+
+import pytest
+
+from oarlink import handle as handle_mod
+from oarlink import session_views
+from oarlink.handle import HandleSensor
+from oarlink.handle_strokes import HandleStrokes
+from oarlink.recording import Recorder
+from oarlink.settings import from_dict
+
+DRIVE, RECOVERY = 1.1, 2.0
+
+
+def rowing(strokes, way=(0.5, -0.3, 0.81), hz=60, start=100.0, drive=DRIVE, recovery=RECOVERY, noise=0.3):
+    """(t, ax, ay, az) of a handle going 1.4 m out and back, each way as half a sine of speed."""
+    rnd = random.Random(1)
+    size = math.sqrt(sum(w * w for w in way))
+    out = []
+    period = drive + recovery
+    for i in range(int(strokes * period * hz)):
+        t = i / hz
+        at = t % period
+        if at < drive:
+            a = 1.4 * math.pi**2 / (2 * drive**2) * math.cos(math.pi * at / drive)
+        else:
+            a = -1.4 * math.pi**2 / (2 * recovery**2) * math.cos(math.pi * (at - drive) / recovery)
+        out.append((start + t, *(a * w / size + rnd.gauss(0, noise) + 0.1 for w in way)))
+    return out
+
+
+def timed(samples):
+    h = HandleStrokes()
+    return [s for x in samples for s in h.add(*x)]
+
+
+@pytest.mark.parametrize("way", [(1, 0, 0), (-1, 0, 0), (0, 0, 1), (0.5, -0.3, 0.81), (-0.5, 0.3, -0.81)])
+@pytest.mark.parametrize("hz", [60, 100])
+def test_strokes_any_way_round(way, hz):
+    found = timed(rowing(20, way, hz))
+    assert len(found) >= 14  # it learns the direction first, and a stroke needs the one after it
+    late = found[3:]
+    assert all(s.drive_s == pytest.approx(DRIVE, abs=0.12) for s in late)
+    assert all(s.recovery_s == pytest.approx(RECOVERY, abs=0.12) for s in late)
+    assert all((s.catch - 100.0 + 0.5) % (DRIVE + RECOVERY) < 1.0 for s in late)  # at the real catch
+
+
+def test_no_strokes_in_a_phone_that_lies_still_or_is_carried():
+    rnd = random.Random(2)
+    assert not timed([(i / 60, *(rnd.gauss(0, 0.05) for _ in range(3))) for i in range(3600)])
+    carried = [(i / 60, *(rnd.gauss(0, 1.5) for _ in range(3))) for i in range(3600)]
+    assert len(timed(carried)) <= 2
+
+
+def test_a_pause_is_no_stroke():
+    first = rowing(10)
+    end = first[-1][0]
+    still = [(end + i / 60, 0.1, 0.1, 0.1) for i in range(1, 600)]
+    again = rowing(10, start=still[-1][0] + 1 / 60)
+    found = timed(first + still + again)
+    assert all(s.next_catch - s.catch < 4 for s in found)
+    assert any(s.catch > again[0][0] for s in found)
+
+
+def test_a_gap_starts_again():
+    first = rowing(10)
+    found = timed(first + rowing(10, start=first[-1][0] + 5))
+    assert found and all(s.next_catch - s.catch < 4 for s in found)
+
+
+# ------------------------------------------------------------------ the sensor
+
+
+def feed(sensor, samples, step=12):
+    for i in range(0, len(samples), step):
+        part = [list(s) for s in samples[i : i + step]]
+        now = part[-1][0]
+        sensor.add_browser(now, part, received_wall=now, received_mono=now)
+
+
+def test_the_live_bar_and_the_sessions_figures():
+    h = HandleSensor()
+    samples = rowing(25)
+    feed(h, samples)
+    end = samples[-1][0]
+    bar = h.rhythm(end)
+    assert bar["source"] == "phone"
+    assert bar["drive_s"] == pytest.approx(DRIVE, abs=0.1) and bar["ratio"] == pytest.approx(1.8, abs=0.25)
+    assert 1.5 < bar["aim"] < 2.6
+    assert h.rhythm(end + 20) is None  # you stopped
+    whole = h.summary(samples[0][0], end)
+    assert whole["strokes"] >= 19 and whole["spm"] == pytest.approx(19.4, abs=0.5)
+    assert h.summary(end + 100, end + 200) is None
+
+
+def test_the_other_route_takes_over():
+    h = HandleSensor()
+    first = rowing(8)
+    feed(h, first)
+    n, t0 = len(h.strokes), first[-1][0] + 3
+    for s in rowing(12, start=t0):
+        h.add_phyphox([s[0] - t0], ([s[1]], [s[2]], [s[3]]), received_mono=s[0])
+    assert len(h.strokes) > n + 5
+
+
+def test_phyphox_paused_and_started_again():
+    """Its clock counts only while it measures: after a pause the samples were up to 30 s early
+    (24 Dec 2026)."""
+    h = HandleSensor()
+
+    def poll(t, mono):
+        h.add_phyphox([t], ([1.0], [0.0], [0.0]), received_mono=mono)
+
+    for i in range(20):
+        poll(i * 0.1, 50.0 + i * 0.1)
+    for i in range(20, 40):  # 12 s later on the Pi, 0.1 s later in phyphox
+        poll(i * 0.1, 62.0 + i * 0.1)
+    assert h.since(0)[-1][1] == pytest.approx(62.0 + 3.9)
+    late = [r[1] for r in h.since(0) if r[0] > 20]
+    assert sum(t < 60 for t in late) <= 3  # the first polls, until it is sure
+    # one slow answer is no pause
+    poll(4.0, 66.0 + 0.9)
+    assert h.since(0)[-1][1] == pytest.approx(66.0)
+
+
+def test_phyphox_cleared_or_paused_is_told_by_itself():
+    """Polls a made-up phyphox: measuring, paused, and its data cleared (it counts from 0 again)."""
+    answers = [
+        ("a", True, [0.0, 0.1]),
+        ("a", False, []),
+        ("a", True, [0.2]),
+        ("b", True, []),
+        ("b", True, [0.0, 0.1]),
+    ]
+    asked = []
+
+    class Answer:
+        def __init__(self, data):
+            self.data = data
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            return False
+
+        def __await__(self):
+            async def done():
+                return self
+
+            return done().__await__()
+
+        async def json(self, content_type=None):
+            return self.data
+
+    class Http:
+        buffers: ClassVar = [{"name": n} for n in ("acc_time", "accX", "accY", "accZ")]
+
+        def get(self, url, timeout=None):
+            if "/get?" not in url:
+                return Answer({"buffers": self.buffers})
+            asked.append(url.split("acc_time=")[1].split("&")[0])
+            if not answers:
+                raise OSError("gone")
+            session, measuring, ts = answers.pop(0)
+            buf = {n: {"buffer": [1.0] * len(ts)} for n in ("accX", "accY", "accZ")}
+            return Answer(
+                {
+                    "buffer": {"acc_time": {"buffer": ts}, **buf},
+                    "status": {"session": session, "measuring": measuring},
+                }
+            )
+
+    h = HandleSensor()
+    restarts = []
+    h.phyphox_restarted = lambda: restarts.append(1)
+
+    async def go():
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(handle_mod, "PHYPHOX_LOST_S", 0.3)
+            await handle_mod.poll_phyphox(Http(), "http://phone", h)
+
+    pytest.importorskip("aiohttp")
+    asyncio.run(go())
+    assert len(restarts) == 2  # after the pause, and after the clearing
+    assert asked[4] == "-1.0"  # from the start again
+
+
+def test_a_phone_that_stopped_is_told_apart_from_none(monkeypatch):
+    h = HandleSensor()
+    assert not h.status()["stopped"]
+    clock = [1000.0]
+    monkeypatch.setattr(handle_mod.time, "monotonic", lambda: clock[0])
+    h.add_browser(1000.0, [[1000.0, 0, 0, 0]], 1000.0, 1000.0)
+    assert h.status()["connected"] and not h.status()["stopped"]
+    clock[0] += 30
+    assert h.status()["stopped"] and not h.status()["connected"]
+    clock[0] += 3600
+    assert not h.status()["stopped"]
+
+
+# ------------------------------------------------------------------ settings and the session
+
+
+def test_it_no_longer_needs_the_raw_data():
+    assert from_dict({"handle": {"enabled": True}}).handle.enabled
+
+
+def test_saved_and_shown_with_the_session(tmp_path):
+    figures = {
+        "strokes": 40, "spm": 20.0, "drive_s": 1.1, "recovery_s": 1.9, "ratio": 1.73, "source": "phone",
+    }  # fmt: skip
+    asked = []
+    rec = Recorder(tmp_path, phone_rhythm=lambda a, b: asked.append((a, b)) or figures)
+    rec._first_stroke_time = 50.0
+    assert rec._phone(120.0) == {"phone_rhythm": figures} and asked == [(50.0, 170.0)]
+    record = {"id": "x", "started_at": 0, "ended_at": 120, "totals": {}, "phone_rhythm": figures}
+    line = session_views.view(record)["findings"][-1]
+    assert "phone on the handle, 40 strokes at 20 a minute" in line and "aim 1:2.2" in line
+    # a rower or seat sensor that timed it goes first
+    own = {**record, "coach": {"rhythm": {"easy": {"ratio": 2.0}}, "findings": ["x"]}}
+    assert session_views.view(own)["findings"] == ["x"]

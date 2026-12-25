@@ -64,7 +64,7 @@
     radios: () => ($("radio-hint") && !$("radio-hint").hidden ? "no place left" : ""),
     coach: () => (on("coach-on") ? (Number(val("coach-ftp")) ? `FTP ${val("coach-ftp")} W` : "on") : "off"),
     sensors: () =>
-      [picked("coach-seat-kind").split(" (")[0].replace("A lidar (TF-Luna), found by itself", "Lidar"), on("raw-data") && "raw data kept"]
+      [picked("coach-seat-kind").split(" (")[0].replace("A lidar (TF-Luna), found by itself", "Lidar"), on("handle-on") && "phone", on("raw-data") && "raw data kept"]
         .filter(Boolean).join(", "),
     uploads: () => [on("intervals") && "intervals.icu", on("strava") && "Strava"].filter(Boolean).join(", ") || (on("save-sessions") ? "saved" : "off"),
     claude: () => "",

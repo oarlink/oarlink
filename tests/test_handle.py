@@ -95,7 +95,7 @@ def test_web_routes(tmp_path):
                 json={"now": 1000.0, "s": [[999.9, 1, 2, 3], [999.91, 1, 2, 3]]},
                 headers={"Origin": origin},
             )
-            assert (await r.json()) == {"taken": 2}
+            assert (await r.json()) == {"taken": 2, "strokes": 0}
             st = await (await client.get("/api/handle")).json()
             assert st["enabled"] and st["connected"] and st["url"].endswith("/handle")
             assert st["qr"] is None or st["qr"].startswith("data:image/svg+xml")

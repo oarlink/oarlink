@@ -2,12 +2,11 @@
 """Optional handle sensor: a phone strapped to the handle, its accelerometer sent to Oarlink.
 
 For rowers without a SmartRow (a WaterRower S4, a ComModule, an FTMS rower): the handle's
-movement gives the timing of drive and recovery and the handle's speed, which the coach's rhythm
-needs and which those rowers don't have now (specs: quiske-onderzoek.md). This module takes the
-samples in, puts them on the Pi's clock and keeps them; each session's are saved beside its
-strokes as <id>.handle.csv (HandleWriter: t from the session's first stroke, ax, ay, az in m/s^2
-without gravity, and the route). Working the stroke out of them waits for a recording of rowing
-with the phone on the handle.
+movement gives the timing of drive and recovery, which those rowers don't send. This module takes the
+samples in, puts them on the Pi's clock and has handle_strokes.py time the strokes in them: the live
+page's rhythm bar (rhythm) and the session's figures (summary). With the raw data kept
+(sessions.raw_data), each session's samples are saved beside its strokes as <id>.handle.csv
+(HandleWriter: t from the session's first stroke, ax, ay, az in m/s^2 without gravity, and the route).
 
 Two routes:
 - the browser (the default; nothing to install): the dashboard shows a QR code; the phone opens
@@ -20,11 +19,14 @@ Two routes:
   open with remote access on. Its buffers are on the phone, so nothing is lost when the network
   stalls.
 
+One of the two is timed: the one that sends; the other takes over when it falls silent.
+
 The clocks: a browser sample has the phone's own time; with each batch the phone says what its
 clock reads as it sends, and the Pi notes when it got it. The smallest difference in the last
 CLOCK_WINDOW_S (the batch that came quickest) is the phone's clock against the Pi's, so a slow
-batch doesn't move the samples. phyphox gives seconds since its experiment started; the same
-lower envelope places that start on the Pi's clock.
+batch doesn't move the samples. phyphox gives seconds of measuring since its experiment started; the
+same lower envelope places that start on the Pi's clock. Those seconds stand still while it is paused,
+so after a pause (or a cleared experiment) the envelope starts again.
 """
 
 from __future__ import annotations
@@ -34,6 +36,7 @@ import contextlib
 import ipaddress
 import logging
 import socket
+import statistics
 import subprocess
 import threading
 import time
@@ -41,6 +44,8 @@ from collections import deque
 from pathlib import Path
 from typing import Any
 
+from . import rhythm
+from .handle_strokes import HandleStroke, HandleStrokes
 from .seat import SeatWriter
 
 log = logging.getLogger(__name__)
@@ -48,6 +53,10 @@ log = logging.getLogger(__name__)
 BUFFER = 90_000  # ~15 min at 100 samples a second
 CLOCK_WINDOW_S = 30.0
 LIVE_S = 2.0  # the phone counts as sending while its last sample is this recent
+STOPPED_FOR_S = 600.0  # a phone that sent this recently and doesn't now has stopped: worth saying
+PAUSED_S = 0.5  # phyphox's clock this far behind, PAUSED_POLLS times in a row: it was paused
+PAUSED_POLLS = 3
+STROKES_KEPT = 10_000
 PHYPHOX_PORTS = (8080, 80)  # Android, iPhone
 PHYPHOX_LOST_S = 10.0
 PHYPHOX_LOOK_S = 10.0
@@ -81,6 +90,10 @@ class HandleSensor:
         self._last: dict[str, float] = {}  # route -> time of its newest sample
         self._count: deque[float] = deque(maxlen=400)  # arrival times, for the rate
         self.phyphox_at: str | None = None  # the phone phyphox answers on, while it does
+        self._late: list[float] = []  # phyphox's clock, at polls that found it behind
+        self._timed: str | None = None  # the route whose strokes are timed
+        self._timer = HandleStrokes()
+        self.strokes: deque[HandleStroke] = deque(maxlen=STROKES_KEPT)
 
     # ------------------------------------------------------------------ in
 
@@ -92,6 +105,12 @@ class HandleSensor:
         with self._lock:
             self.seq += 1
             self.readings.append((self.seq, t, ax, ay, az, route))
+            if route != self._timed and (
+                self._timed is None or t - self._last.get(self._timed, 0.0) > LIVE_S
+            ):
+                self._timed, self._timer = route, HandleStrokes()
+            if route == self._timed:
+                self.strokes.extend(self._timer.add(t, ax, ay, az))
         self._count.append(time.monotonic())
 
     def add_browser(
@@ -126,12 +145,48 @@ class HandleSensor:
         good = [i for i, t in enumerate(times) if t is not None and all(a[i] is not None for a in axes)]
         if not good:
             return 0
-        start = self._clock.setdefault("phyphox", _Envelope()).add(mono, mono - times[good[-1]])
+        now_start = mono - times[good[-1]]
+        start = self._clock.setdefault("phyphox", _Envelope()).add(mono, now_start)
+        self._late = [*self._late, now_start] if now_start - start > PAUSED_S else []
+        if len(self._late) >= PAUSED_POLLS:  # not one slow answer: it was paused in between
+            start = min(self._late)
+            self.phyphox_restarted()
+            self._clock["phyphox"] = _Envelope()
+            self._clock["phyphox"].add(mono, start)
         for i in good:
             self._add("phyphox", start + times[i], *(float(a[i]) for a in axes))
         return len(good)
 
+    def phyphox_restarted(self) -> None:
+        """phyphox was paused, or its experiment cleared: its clock is found anew."""
+        self._clock.pop("phyphox", None)
+        self._late = []
+
     # ------------------------------------------------------------------ out
+
+    def rhythm(self, now: float | None = None) -> dict[str, Any] | None:
+        """The live rhythm bar, as rhythm.live gives it for a rower that times its own strokes: the
+        median of the last few; None when they are too few, too long ago or above the rate it is for."""
+        now = time.monotonic() if now is None else now
+        with self._lock:
+            last = list(self.strokes)[-rhythm.LIVE_STROKES :]
+        # known a stroke later than the rower's own: the next drive has to come first
+        last = [s for s in last if last[-1].next_catch - s.next_catch < rhythm.LIVE_STALE_S * 3]
+        if len(last) < rhythm.LIVE_MIN or now - last[-1].next_catch > rhythm.LIVE_STALE_S:
+            return None
+        out = _medians(last)
+        if out["spm"] > rhythm.LOW_RATE_SPM:
+            return None
+        return {**out, "aim": rhythm.aim_ratio(out["spm"])}
+
+    def summary(self, start: float, end: float) -> dict[str, Any] | None:
+        """The session's figures (saved as "phone_rhythm"): medians over its strokes from start to end
+        (the Metrics clock); None with too few."""
+        with self._lock:
+            inside = [s for s in self.strokes if start - 5.0 <= s.catch and s.finish <= end + 5.0]
+        if len(inside) < rhythm.MIN_STROKES:
+            return None
+        return {"strokes": len(inside), **_medians(inside)}
 
     def since(self, seq: int, mono_from: float = float("-inf")) -> list[tuple[Any, ...]]:
         out = []
@@ -147,13 +202,28 @@ class HandleSensor:
         now = time.monotonic()
         live = [r for r, t in self._last.items() if now - t < LIVE_S + 1.0]
         recent = [t for t in self._count if now - t <= 2.0]
+        newest = max(self._last.values(), default=None)
         return {
             "connected": bool(live),
             "route": live[0] if live else None,
             "rate": round(len(recent) / 2.0),
             "samples": self.seq,
+            "strokes": len(self.strokes),
+            "stopped": not live and newest is not None and now - newest < STOPPED_FOR_S,
             "phyphox": self.phyphox_at,
         }
+
+
+def _medians(strokes: list[HandleStroke]) -> dict[str, Any]:
+    drive = statistics.median(s.drive_s for s in strokes)
+    recovery = statistics.median(s.recovery_s for s in strokes)
+    return {
+        "spm": round(60.0 / (drive + recovery), 1),
+        "drive_s": round(drive, 2),
+        "recovery_s": round(recovery, 2),
+        "ratio": round(recovery / drive, 2),
+        "source": "phone",
+    }
 
 
 class HandleWriter(SeatWriter):
@@ -241,6 +311,8 @@ async def poll_phyphox(http: Any, base: str, sensor: HandleSensor) -> None:
     with contextlib.suppress(Exception):
         await http.get(f"{base}/control?cmd=start", timeout=aiohttp.ClientTimeout(total=2))
     last, answered = -1.0, time.monotonic()
+    session: Any = None  # phyphox gives another one once its data is cleared: it counts from 0 again
+    measuring = True
     while time.monotonic() - answered < PHYPHOX_LOST_S:
         q = f"{tname}={last}&" + "&".join(f"{a}={last}%7C{tname}" for a in axes)
         try:
@@ -253,6 +325,15 @@ async def poll_phyphox(http: Any, base: str, sensor: HandleSensor) -> None:
             await asyncio.sleep(0.5)
             continue
         answered = time.monotonic()
+        state = data.get("status") or {}
+        cleared = session is not None and state.get("session") not in (None, session)
+        session = state.get("session", session)
+        if cleared or (not measuring and state.get("measuring", True)):
+            sensor.phyphox_restarted()
+        measuring = bool(state.get("measuring", True))
+        if cleared:
+            last = -1.0
+            continue
         if sensor.add_phyphox(ts, xyz):
             last = max(t for t in ts if t is not None)
         await asyncio.sleep(0.1)

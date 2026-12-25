@@ -148,7 +148,8 @@ $("doneBtn").addEventListener("click", () => {
       $("handleQr").hidden = !h.qr;
       $("handleUrl").textContent = h.url || "No secure address yet: see Oarlink's log.";
       $("handleState").textContent = h.connected
-        ? `Sending: ${h.rate} samples a second (${h.route}).` : "Not sending.";
+        ? `Sending: ${h.rate} samples a second${h.strokes ? `, ${h.strokes} strokes timed` : ""}.`
+        : h.stopped ? "It stopped sending: look at the phone." : "Not sending.";
     } catch (e) { /* the next try */ }
   }
   btn.addEventListener("click", () => {
