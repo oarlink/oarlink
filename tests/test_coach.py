@@ -125,8 +125,8 @@ def test_a_reminder_that_started_stays_for_its_strokes():
     while "finish" not in seen and len(seen) < 60:
         r.row(1, 105, skew=0.7)
         seen.append(out.coach.state(r.t)["cue"])
-    for _ in range(20):  # the usual finish again from the very next stroke
-        r.row(1, 105)
+    for skew in [1.2] * 5 + [1.0] * 20:  # at once a strong finish, then the usual one
+        r.row(1, 105, skew=skew)
         seen.append(out.coach.state(r.t)["cue"])
     start = seen.index("finish")
     assert seen[start : start + FINISH_CUE_STROKES] == ["finish"] * FINISH_CUE_STROKES
