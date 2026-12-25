@@ -184,3 +184,10 @@ def test_every_kind_of_rower_can_be_chosen_in_settings_and_in_the_first_setup():
     assert set(brands) <= set(options(settings, "source-kind"))
     radios = re.findall(r'name="rower" value="(\w+)"', setup)
     assert {*radios, *(kind for kind, _ in brands)} - {"brand"} == set(SOURCE_KINDS)
+
+
+def test_outputs_without_devices_leave_no_loose_comma():
+    """25 Dec 2026, David: "Outputs: , ANT+, coach" while no app device was offered."""
+    js = (WEB / "settings.js").read_text(encoding="utf-8")
+    assert 'radiosText(value.devices, value.places) || "Bluetooth: nothing offered to apps now"' in js
+    assert "value && value.devices && value.devices.length" in js

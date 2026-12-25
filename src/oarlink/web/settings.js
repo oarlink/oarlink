@@ -144,8 +144,8 @@ async function refresh() {
       : value && value.connected === false && value.broker  // MQTT (14 Dec 2026 trial: a refusal showed nowhere)
         ? `${key} (${value.broker}: not connected${value.error ? `, ${value.error}` : ""})`
       : value && value.devices && key === "ble"
-        ? radiosText(value.devices, value.places)
-      : value && value.devices
+        ? radiosText(value.devices, value.places) || "Bluetooth: nothing offered to apps now"  // before: ", ANT+" (25 Dec 2026)
+      : value && value.devices && value.devices.length
         ? `${key} (${value.devices.map((d) => d.label + (d.apps ? `: ${d.apps} app(s)` : "")).join(", ")})`
         : key).join(", ") || "–");
     const rec = (s.outputs || {}).sessions;
