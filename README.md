@@ -14,7 +14,7 @@ A Raspberry Pi beside your rower that reads it, coaches you, and passes everythi
 
 <p align="center"><a href="https://oarlink.nl">oarlink.nl</a> · <a href="#quick-start">Quick start</a> · <a href="https://github.com/oarlink/oarlink/blob/main/docs/README.md">Documentation</a> · <a href="#help-wanted">Help wanted</a></p>
 
-<p align="center"><img src="https://raw.githubusercontent.com/oarlink/oarlink/main/docs/screenshots/live.png" alt="The live screen on a tablet during a hard effort: watts, stroke rate, pace and time in large figures, the power zone, the force curve of the last stroke with the coach's verdict Looks good, the heart rate, and a list of the intervals so far." width="800"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/oarlink/oarlink/main/docs/screenshots/live.png" alt="The live screen on a tablet during a hard effort: watts, stroke rate, pace and time in large figures, the power zone, the coach's verdict Looks good, the force curve of the last stroke, the rhythm of drive and recovery, the heart rate, and a list of the intervals so far." width="800"></p>
 
 > **Tried on one setup.** Oarlink is in daily use on a Raspberry Pi 3B with a WaterRower. Support for other rowers is built from their makers' or other projects' descriptions, and waits for someone to try it: see [Help wanted](#help-wanted).
 
