@@ -1155,6 +1155,12 @@ class PodSeatSensor:
             await link.drop()
 
 
+class PodBesideWriter(SeatWriter):
+    """The pod's seat positions while a lidar is the seat sensor (coach.pod_beside): <id>.podseat.csv."""
+
+    SUFFIX = ".podseat.csv"
+
+
 class PodSamplesWriter(SeatWriter):
     """Saves the pod's samples of the session being recorded to <id>.pod.csv (t from the first
     stroke, x in g), as SeatWriter saves the positions."""

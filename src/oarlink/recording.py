@@ -49,6 +49,7 @@ RAW_SUFFIXES = (
     ".seat.csv",
     ".handle.csv",
     ".pod.csv",
+    ".podseat.csv",
     ".smartrow.csv",
     ".podraw.csv",
     ".witmotion.csv",

@@ -536,7 +536,7 @@ class Runtime:
         every few seconds, so no source needs to know about it."""
         while True:
             await asyncio.sleep(every_s)
-            for role, owner in (("rower", source), ("seat_pod", getattr(coach(), "seat", None))):
+            for role, owner in (("rower", source), ("seat_pod", getattr(coach(), "pod", None))):
                 link = _ble_link(owner)
                 if link is not None and link.connected and link.address:
                     known.remember(role, link.address, link.device_name, link.address_type)
@@ -1041,13 +1041,14 @@ class Runtime:
                     self.own_addresses,
                 ),
                 technique_level=s.coach.technique_level,
+                pod_beside=s.coach.pod_beside,
                 raw_data=s.sessions.raw_data,
                 intervals=intervals,
                 current_session=lambda: recorder.current() if recorder is not None else None,
                 battery_notes=self.batteries.notes,
             )
-            if coach.seat is not None and hasattr(coach.seat, "on_battery"):
-                coach.seat.on_battery = lambda pct: self.batteries.report("Seat pod", pct)
+            if coach.pod is not None:
+                coach.pod.on_battery = lambda pct: self.batteries.report("Seat pod", pct)
             if pod_bridge is not None and copy_host is not None and hasattr(coach.seat, "use_copy"):
                 coach.seat.use_copy(pod_bridge, Path(s.sessions.directory).parent / "seat-pod-gatt.json")
             outputs.append(coach)
@@ -1210,7 +1211,7 @@ class Runtime:
                 signals=lambda: {
                     "rower": _rssi(source),
                     "strap": _rssi(ble_strap),
-                    "seat_pod": _rssi(coach.seat if coach is not None else None),
+                    "seat_pod": _rssi(coach.pod if coach is not None else None),
                 },
                 problems=lambda: [
                     *self.problems,

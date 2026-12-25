@@ -96,4 +96,38 @@ def test_raw_data_is_off_unless_asked_for(tmp_path):
     for raw in (False, True):
         coach = CoachOutput(sessions_dir=tmp_path, seat_sensor="pod", raw_data=raw)
         assert coach.seat is not None  # the seat is timed either way
-        assert (coach.seat_writer is not None) == (coach.pod_writer is not None) == raw
+        assert (coach.seat_writer is not None) == bool(coach.pod_writers) == raw
+
+
+def test_a_pod_recorded_beside_the_lidar(tmp_path):
+    """The coach goes by the lidar; the pod is woken by the strokes and gets its own files."""
+    from oarlink import radio_layout
+    from oarlink.metrics import Capabilities, Metrics, SessionState
+    from oarlink.outputs.coach import CoachOutput
+    from oarlink.recording import RAW_SUFFIXES
+    from oarlink.settings import from_dict
+
+    raw = {"sessions": {"raw_data": True}}
+    on = from_dict({**raw, "coach": {"pod_beside": True, "seat_sensor": "auto"}})
+    assert on.coach.pod_beside and "seat_pod" in radio_layout.wanted_sources(on)
+    for other in (
+        {"coach": {"pod_beside": True, "seat_sensor": "auto"}},  # no raw data
+        {**raw, "coach": {"pod_beside": True, "seat_sensor": "pod"}},
+        {**raw, "coach": {"pod_beside": True, "seat_sensor": "off"}},
+        {**raw, "coach": {"pod_beside": True, "enabled": False}},
+    ):
+        assert not from_dict(other).coach.pod_beside
+
+    coach = CoachOutput(sessions_dir=tmp_path, seat_sensor="auto", raw_data=True, pod_beside=True)
+    assert coach.pod is not None and coach.pod is not coach.seat
+    woken = []
+    coach.pod.wake = lambda: woken.append(1)
+    coach.update(Metrics(1.0, SessionState.ROWING, Capabilities(), drive_start=True))
+    assert woken
+    coach.pod._add(101.0, 30.0)
+    for w in coach.pod_writers:
+        w.update(("2026-12-27T100000", 100.0))
+    assert (tmp_path / "2026-12-27T100000.podseat.csv").read_text().splitlines()[1].startswith("1.000,30.0,")
+    assert not (tmp_path / "2026-12-27T100000.seat.csv").exists()
+    assert {w.SUFFIX for w in coach.pod_writers} == {".podseat.csv", ".pod.csv"} <= set(RAW_SUFFIXES)
+    assert CoachOutput(sessions_dir=tmp_path, seat_sensor="auto", raw_data=True).pod is None

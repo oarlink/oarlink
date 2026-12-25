@@ -464,7 +464,7 @@ def test_the_coach_wakes_the_pod_on_a_drive(tmp_path):
         def wake(self):
             woken.append(1)
 
-    out.seat = Seat()
+    out.pod = Seat()
     out.update(Metrics(time=1.0, state=SessionState.WAITING, capabilities=Capabilities()))
     assert woken == []  # no drive: the rower is parked
     out.update(Metrics(time=2.0, state=SessionState.ROWING, capabilities=Capabilities(), drive_start=True))

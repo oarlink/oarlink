@@ -56,6 +56,7 @@ class CoachOutput:
         seat_sensor: str = "auto",
         seat_pod: tuple[Any, ...] = (None, None, ""),  # radio, scan hub, address, own addresses: "pod"
         technique_level: str = "easy",
+        pod_beside: bool = False,
         raw_data: bool = False,  # keep the seat readings beside each session (sessions.raw_data)
         intervals: Any = None,  # uploads.IntervalsIcu, for FTP, W' and zones; None: not used
         current_session: Callable[[], tuple[str, float] | None] | None = None,
@@ -109,18 +110,26 @@ class CoachOutput:
             self.workouts = Folder(workouts_dir)
         self.seat: Any = None  # seat.SeatSensor or seat_pod.PodSeatSensor
         self.seat_writer = None
-        self.pod_writer = None  # the pod's samples beside the session (seat_pod.PodSamplesWriter)
+        self.pod: Any = None  # the seat pod: self.seat, or one recorded beside the lidar (pod_beside)
+        self.pod_writers: list[Any] = []  # the pod's samples beside the session; beside a lidar its seat too
         if seat_sensor != "off" and sessions_dir is not None:
             from ..seat import SeatSensor, SeatWriter
 
             if seat_sensor == "pod":
-                from ..seat_pod import PodSamplesWriter, PodSeatSensor
+                from ..seat_pod import PodSeatSensor
 
-                self.seat = PodSeatSensor(*seat_pod)
-                if raw_data:
-                    self.pod_writer = PodSamplesWriter(str(sessions_dir), self.seat.samples)
+                self.seat = self.pod = PodSeatSensor(*seat_pod)
             else:
                 self.seat = SeatSensor(seat_sensor)
+                if pod_beside and raw_data:
+                    from ..seat_pod import PodBesideWriter, PodSeatSensor
+
+                    self.pod = PodSeatSensor(*seat_pod)
+                    self.pod_writers.append(PodBesideWriter(str(sessions_dir), self.pod))
+            if self.pod is not None and raw_data:
+                from ..seat_pod import PodSamplesWriter
+
+                self.pod_writers.append(PodSamplesWriter(str(sessions_dir), self.pod.samples))
             if raw_data:
                 self.seat_writer = SeatWriter(str(sessions_dir), self.seat)
             self.coach.seat_window = self.seat_window
@@ -139,6 +148,8 @@ class CoachOutput:
         await self._refresh_history()
         if self.seat is not None:
             self.seat.start()
+        if self.pod is not None and self.pod is not self.seat:
+            self.pod.start()
         self._tasks.append(asyncio.create_task(self._housekeeping()))
         self._read_if_needed()
 
@@ -159,16 +170,16 @@ class CoachOutput:
         self._tasks.clear()
         if self.seat is not None:
             self.seat.stop()
+        if self.pod is not None and self.pod is not self.seat:
+            self.pod.stop()
 
     # ------------------------------------------------------------------ strokes
 
     def update(self, m: Metrics) -> None:
         if m.drive_start:
             self._flag_on = m.time
-        if (m.drive_start or m.stroke_complete) and self.seat is not None:
-            wake = getattr(self.seat, "wake", None)  # the pod connects only while rowing
-            if wake is not None:
-                wake()
+        if (m.drive_start or m.stroke_complete) and self.pod is not None:
+            self.pod.wake()  # it connects only while rowing
         if m.recovery_start:
             self._prev_off, self._flag_off = self._flag_off, m.time
         if not (m.stroke_complete and m.force_curve_n):
@@ -307,8 +318,8 @@ class CoachOutput:
                 if self.seat_writer is not None:
                     current = self.current_session() if self.current_session else None
                     await asyncio.to_thread(self.seat_writer.update, current)
-                    if self.pod_writer is not None:
-                        await asyncio.to_thread(self.pod_writer.update, current)
+                    for w in self.pod_writers:
+                        await asyncio.to_thread(w.update, current)
             except Exception:
                 log.exception("Saving the seat sensor's rows failed")
             await asyncio.sleep(min(WORKOUT_CHECK_S, SEAT_WRITE_S) if self.seat_writer else WORKOUT_CHECK_S)
@@ -461,6 +472,7 @@ class CoachOutput:
             if last
             else None,
             "seat_sensor": (self.seat.port or "looking") if self.seat is not None else None,
+            "pod_beside": (self.pod.port or "looking") if self.pod not in (None, self.seat) else None,
             **self.numbers(),
         }
 

@@ -173,6 +173,9 @@ class CoachSettings:
         "auto"  # auto | off | pod | a serial port: a TF-Luna lidar (or a Quiske pod) timing the seat
     )
     seat_pod_address: str = ""  # with seat_sensor pod: only this pod (MAC); empty: the first one found
+    # with a lidar as seat sensor: a Quiske pod recorded beside it (<id>.podseat.csv), to compare the
+    # two; the coach goes by the lidar. Needs sessions.raw_data
+    pod_beside: bool = False
     technique_level: str = "easy"  # easy | moderate | challenging: the seat's technique targets
 
 
@@ -384,6 +387,8 @@ def tidy(s: Settings) -> Settings:
         s.sessions.raw_data = False
     if not s.sessions.raw_data:  # it gives raw data and nothing else
         s.witmotion.enabled = False
+    c = s.coach
+    c.pod_beside = c.pod_beside and c.enabled and s.sessions.raw_data and c.seat_sensor not in ("off", "pod")
     return s
 
 

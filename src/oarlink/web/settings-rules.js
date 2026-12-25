@@ -15,6 +15,8 @@
   const NOT_BLE = [...NO_BLUETOOTH, "kettler", "nordictrack"];  // and the two read another way
   const CURVE = ["auto", "smartrow", "pm5", "pm_usb", "flywheel"];
   const seatPod = () => on("coach-on") && val("coach-seat-kind") === "pod";
+  const podBeside = () => on("raw-data") && on("coach-on") && !["off", "pod"].includes(val("coach-seat-kind"));
+  const anyPod = () => seatPod() || (podBeside() && on("pod-beside"));
   const linked = (id) => /^linked/.test($(id).textContent);
   const dongles = () => (window.radioAdapters || []).filter((a) => /^Dongle/.test(a.label)).length;
 
@@ -33,8 +35,9 @@
     ["radio-rower", () => !NOT_BLE.includes(kind())],
     ["strap-address", () => on("ble-strap")],
     ["radio-strap", () => on("ble-strap")],
-    ["seat-pod-address", seatPod],
-    ["radio-seat-pod", seatPod],
+    ["pod-beside", podBeside],
+    ["seat-pod-address", anyPod],
+    ["radio-seat-pod", anyPod],
     ["ant-strap-number", () => on("ant-strap")],
     ["temperature-number", () => on("temperature-ant")],
     ["ant-device-number", () => on("ant")],

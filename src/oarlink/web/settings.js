@@ -338,6 +338,7 @@ async function fillForm() {
   $("coach-seat-kind").value = seat.startsWith("/dev/") ? "port" : seat;
   $("coach-seat").value = seat.startsWith("/dev/") ? seat : "";
   $("seat-pod-address").value = settings.coach.seat_pod_address || "";
+  $("pod-beside").checked = settings.coach.pod_beside;
   $("handle-on").checked = settings.handle.enabled;
   const phyphox = settings.handle.phyphox, known = phyphox === "off" || phyphox === "auto";
   $("handle-phyphox-kind").value = known ? phyphox : "address";
@@ -548,6 +549,7 @@ function formSettings() {
       seat_sensor: $("coach-seat-kind").value === "port" ? ($("coach-seat").value.trim() || "auto")
         : $("coach-seat-kind").value,
       seat_pod_address: $("seat-pod-address").value.trim().toUpperCase(),
+      pod_beside: $("pod-beside").checked,
       technique_level: $("coach-technique").value,
     },
     mqtt: {

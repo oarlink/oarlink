@@ -172,7 +172,7 @@ def test_the_rower_and_seat_pod_in_use_are_remembered(tmp_path, monkeypatch):
     link = NS(connected=True, address="E1:2B:3C:4D:5E:6F", device_name="SmartRow 1234", address_type="random")
     pod = NS(connected=True, address="F0:00:00:00:00:01", device_name="QUISKE", address_type=None)
     source = NS(inner=NS(link=link))
-    coach = NS(seat=NS(_link=pod))
+    coach = NS(pod=NS(_link=pod))
     known = KnownDevices(tmp_path / "known-devices.json")
     rounds = []
 

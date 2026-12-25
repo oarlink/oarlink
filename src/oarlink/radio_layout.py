@@ -63,7 +63,7 @@ def wanted_sources(s: Settings, kind: str | None = None) -> list[str]:
         out.append("rower")
     if s.heart_rate.ble_strap:
         out.append("strap")
-    if s.coach.enabled and s.coach.seat_sensor == "pod":
+    if s.coach.enabled and (s.coach.seat_sensor == "pod" or s.coach.pod_beside):
         out.append("seat_pod")
     return out
 

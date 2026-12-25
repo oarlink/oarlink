@@ -58,6 +58,7 @@ Off by default: it is for developing and testing Oarlink, and nothing you see wh
 | `<id>.smartrow.csv` | every message of the SmartRow pulley |
 | `<id>.seat.csv` | the seat positions |
 | `<id>.pod.csv`, `<id>.podraw.csv` | the pod's acceleration as the seat tracking used it, and every message it sent |
+| `<id>.podseat.csv` | with a lidar as seat sensor: the seat positions of a pod recorded beside it |
 | `<id>.handle.csv` | the acceleration from the phone on the handle |
 | `<id>.witmotion.csv` | the WitMotion |
 | `<id>.pulleywrites.csv` | what apps on the pulley's copy wrote to the pulley (handle and bytes) |
