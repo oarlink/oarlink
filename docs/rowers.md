@@ -42,7 +42,7 @@ The SmartRow pulley on a WaterRower, over Bluetooth. Oarlink reads its force cur
 
 ## Concept2
 
-**PM5 over Bluetooth** (RowErg, SkiErg, BikeErg): Oarlink reads the PM5's own numbers (time, distance, strokes, pace, power, calories, the heart rate of a strap paired with the PM5) and the force curve after each drive. Nothing is written to the PM5 but how often it reports: workouts are set on the PM5 or by an app. Whether a PM5 lets an app on a phone stay connected while Oarlink reads it is not known yet; Concept2 apps can take their data from Oarlink's own PM5 instead.
+**PM5 over Bluetooth** (RowErg, SkiErg, BikeErg): Oarlink reads the PM5's own numbers (time, distance, strokes, pace, power, calories, the heart rate of a strap paired with the PM5) and the force curve after each drive. A PM5 with firmware from March 2026 or later also measures that curve by the handle's distance, as a SmartRow does; Oarlink then uses that one, so keep the PM5 up to date with ErgData. Concept2 fixed a monitor that froze while sending force curves in May 2026. Nothing is written to the PM5 but how often it reports: workouts are set on the PM5 or by an app. Whether a PM5 lets an app on a phone stay connected while Oarlink reads it is not known yet; Concept2 apps can take their data from Oarlink's own PM5 instead.
 
 **PM3, PM4 or PM5 on its USB cable**: Oarlink asks the PM ten times a second for the same numbers and the force curve (CSAFE, as Concept2 describes it). The installer adds a udev rule for it; plug the PM in again after installing if it was already in.
 

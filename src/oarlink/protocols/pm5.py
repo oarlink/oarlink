@@ -73,6 +73,7 @@ class Char(IntEnum):
     FORCE_CURVE = 0x003D
     ADDITIONAL_STATUS_3 = 0x003E
     LOGGED_WORKOUT = 0x003F
+    FORCE_CURVE_DISTANCE = 0x0043  # firmware from March 2026; read only: Oarlink's own PM5 has none
     MULTIPLEXED = 0x0080
 
 

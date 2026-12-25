@@ -13,7 +13,7 @@ from oarlink.metrics import Capabilities, Live, Metrics, SessionState, StrokePha
 from oarlink.outputs.coach import CoachOutput
 from oarlink.protocols import skillrow
 from oarlink.protocols.pm5_workout import Pm5Tracker
-from oarlink.recording import COLUMNS
+from oarlink.recording import COLUMNS, Recorder
 from oarlink.sources import ftms_ble
 
 RELATIVE = Capabilities(force_curve=True, force_relative=True)
@@ -58,6 +58,23 @@ def test_a_saved_pm5_session_is_read_over_the_whole_drive():
     assert len(row["force_n"]) == FORCE_SAMPLES and peak_position(row["force_n"]) == pytest.approx(50, abs=3)
     quarters = curves.for_page(fit.strokes(session(50)), [])["quarters"]
     assert 45 <= quarters[0]["peak_at_pct"] <= 55
+
+
+def test_the_recorder_keeps_the_distance_between_the_points(tmp_path):
+    recorder = Recorder(tmp_path, min_strokes=1)
+    caps = Capabilities(force_curve=True)
+    base = {"state": SessionState.ROWING, "capabilities": caps, "power_w": 150.0, "stroke_length_cm": 160.0}
+    recorder.update(Metrics(time=0.0, state=SessionState.WAITING, capabilities=caps))
+    for n in range(1, 4):
+        recorder.update(Metrics(time=2.5 * n, strokes=n, distance_m=10.0 * n, **base))
+        by = {"force_curve_n": drive(36), "force_curve_cm": 2.963 if n > 1 else None}
+        done = Metrics(time=2.5 * n + 1, strokes=n, distance_m=10.0 * n, stroke_complete=True, **by, **base)
+        recorder.update(done)
+    record = recorder._record(True)
+    assert set(record["force_curves"]) == {"0", "1", "2"}
+    assert record["force_curve_cm"] == {"1": 2.963, "2": 2.963}
+    by_length, by_distance = (drive_end(r["force_n"]) + 1 for r in fit.strokes(record)[:2])
+    assert (by_length, by_distance) == (23, 18)  # 107 cm of points, not the 160 cm of the drive
 
 
 def test_the_fit_file_gives_no_newtons_of_a_force_without_a_unit():

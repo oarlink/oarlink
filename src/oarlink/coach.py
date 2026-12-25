@@ -362,22 +362,32 @@ MIN_CURVE = 5  # fewer points than this say nothing about a curve's shape: left 
 NO_LENGTH_SAMPLES = 20  # the samples of a drive whose length isn't measured
 
 
-def on_samples(force: Sequence[float], length_cm: float | None = None) -> list[int]:
+def on_samples(
+    force: Sequence[float], length_cm: float | None = None, point_cm: float | None = None
+) -> list[int]:
     """A rower's force curve on the pulley's samples, which all the measures here are made for: FORCE_SAMPLES
     of them, SAMPLE_CM of handle travel apart, 0 after the drive.
 
     A pulley's own curve stays as it is. Others have their own number of points: a PM5 measures 64 times a
     second, some 45 to 60 a drive (institute-for-open-physiology/openphys, checked on a PM5), a flywheel
     sensor once per magnet that passes, 5 to 90. Read as pulley samples, a PM5's drive stopped halfway.
-    The whole drive is spread over the samples its length covers; its points are taken as evenly spaced."""
+    The whole drive is spread over the samples its length covers; its points are taken as evenly spaced.
+    A PM's curve by time starts with a few zeros, before the force comes on: those are left out.
+
+    point_cm: the handle's travel between two points, when the rower measures by distance and that is
+    known (a PM5's newer curve). The curve then gives its own length: the drive length a PM5 reports
+    also has the first and last centimetres, where there is hardly any force."""
     curve = list(force)
     if len(curve) < MIN_CURVE or max(curve) <= 0:
         return [round(f) for f in curve[:FORCE_SAMPLES]] + [0] * (FORCE_SAMPLES - len(curve))
-    if len(curve) == FORCE_SAMPLES:
+    if len(curve) == FORCE_SAMPLES and not point_cm:
         return [round(f) for f in curve]
-    drive = curve[: drive_end(curve) + 1]
+    first = next(i for i, f in enumerate(curve) if f > 0)
+    drive = curve[first : drive_end(curve) + 1]
     if len(drive) < 2:
         return on_samples(drive[:1])
+    if point_cm:
+        length_cm = len(drive) * point_cm
     n = round(length_cm / SAMPLE_CM) if length_cm else NO_LENGTH_SAMPLES
     n = max(10, min(n, FORCE_SAMPLES - 1))  # one sample left at 0: this drive isn't cut off
     out = []

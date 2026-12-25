@@ -191,7 +191,7 @@ class CoachOutput:
         ):
             self._use_ftp(*self._pending_ftp)  # this stroke starts a new session: now it can change
         self.strokes_seen += 1
-        force = on_samples(m.force_curve_n, m.stroke_length_cm)
+        force = on_samples(m.force_curve_n, m.stroke_length_cm, m.force_curve_cm)
         on, off = self._flag_on, self._flag_off
         timed = on and off > on and m.time - on < 10
         try:

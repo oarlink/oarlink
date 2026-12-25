@@ -2,6 +2,7 @@
 back; the layouts are the interface definition's, so a real PM5 reads the same way."""
 
 import datetime as dt
+import math
 
 import pytest
 
@@ -9,7 +10,7 @@ from oarlink.metrics import Average, Capabilities, Counter, Live, Metrics, Sampl
 from oarlink.metrics import StrokePhase as P
 from oarlink.protocols import pm5_reader, pm5_workout
 from oarlink.protocols.pm5 import Char, force_curve
-from oarlink.protocols.pm5_reader import ForceCurve, Pm5Decoder
+from oarlink.protocols.pm5_reader import GIVE_UP, HOLD_S, POINT_CM, ForceCurve, Pm5Decoder
 
 WHEN = dt.datetime(2026, 12, 20, 18, 0)
 CAPS = Capabilities(
@@ -154,10 +155,122 @@ def test_the_ble_source_sets_the_rate_and_subscribes():
         client = Client()
         await source.subscribe(client, got.append)
         assert client.written == [(pm5.uuid(Char.SAMPLE_RATE), bytes([3]))]
-        assert set(client.notify) == {pm5.uuid(c) for c in SUBSCRIBE}
+        assert set(client.notify) == {pm5.uuid(c) for c in (*SUBSCRIBE, Char.FORCE_CURVE_DISTANCE)}
+        assert source.decoder.offered
         status = pm5_workout.Pm5Tracker(wall_clock=lambda: WHEN)
         status.update(m(10.0, 0, 0.0, SessionState.WAITING))
         client.notify[pm5.uuid(Char.GENERAL_STATUS)](None, bytearray(status.general_status().direct))
 
+    class OlderClient(Client):
+        async def start_notify(self, uuid, callback):
+            if uuid == pm5.uuid(Char.FORCE_CURVE_DISTANCE):
+                raise RuntimeError(f"no characteristic {uuid}")
+            await super().start_notify(uuid, callback)
+
+    async def older():
+        source, client = Pm5Source("hci0"), OlderClient()
+        source.decoder.expect_distance_curve(True)  # the connection before: another PM5
+        await source.subscribe(client, got.append)
+        assert set(client.notify) == {pm5.uuid(c) for c in SUBSCRIBE}
+        assert not source.decoder.offered
+
+    asyncio.run(older())
     asyncio.run(main())
     assert any(isinstance(g, Sample) and Counter.ELAPSED_S in g.counters for g in got)
+
+
+# -------------------------------------------------- the newer curve, by distance (0x0043)
+
+DRIVE_CM = 140
+BY_DISTANCE = tuple(
+    round(500 * math.sin(math.pi * (i + 1) / 44) ** 0.8) for i in range(43)
+)  # 127 cm of force
+BY_TIME = (0, 0, 0, *(f for f in BY_DISTANCE for _ in range(2)))
+
+
+def stroke_data(number, drive_cm=DRIVE_CM):
+    head = bytes(6) + bytes([drive_cm, 85]) + bytes(8)
+    return head + (5500).to_bytes(2, "little") + number.to_bytes(2, "little")
+
+
+def row(decoder, strokes, by_time=True, by_distance=True, gap=0.04, drive_cm=DRIVE_CM, first=0):
+    """Strokes 2.5 s apart with the status ten times a second; the StrokeEvents that complete one."""
+    timeline = []
+    for n in range(first, first + strokes):
+        at = 2.5 * n
+        timeline += [(at + 0.1 * i, Char.GENERAL_STATUS, bytes(19)) for i in range(25)]
+        timeline.append((at + 1.0, Char.STROKE_DATA, stroke_data(n + 1, drive_cm)))
+        if by_time:
+            timeline += [(at + 1.01, Char.FORCE_CURVE, c) for c in force_curve(BY_TIME, False)]
+        if by_distance:
+            chunks = force_curve(BY_DISTANCE, False)
+            timeline += [(at + 1.01 + gap, Char.FORCE_CURVE_DISTANCE, c) for c in chunks]
+    timeline.sort(key=lambda x: x[0])
+    got = [g for t, char, data in timeline for g in decoder.feed(char, data, t)]
+    return [g for g in got if isinstance(g, StrokeEvent) and g.phase is P.STROKE_COMPLETE]
+
+
+def newer():
+    decoder = Pm5Decoder()
+    decoder.expect_distance_curve(True)
+    return decoder
+
+
+@pytest.mark.parametrize("gap", [0.04, 0.3, -0.005])
+def test_the_curve_by_distance_is_taken_and_each_stroke_counts_once(gap):
+    events = row(newer(), 5, gap=gap)
+    assert len(events) == 5
+    for e in events:
+        assert e.force_curve_n == pytest.approx(BY_DISTANCE, abs=3)
+        assert e.force_curve_cm == pytest.approx(2.963, abs=0.001) and e.work_j == 550
+
+
+def test_a_pm5_without_the_newer_curve_gives_the_one_by_time_at_once():
+    events = row(Pm5Decoder(), 4, by_distance=False)
+    assert [e.time for e in events] == pytest.approx([1.01, 3.51, 6.01, 8.51])
+    assert all(len(e.force_curve_n) == len(BY_TIME) and e.force_curve_cm is None for e in events)
+
+
+def test_the_curve_by_time_steps_in_when_the_newer_one_stays_away():
+    decoder = newer()
+    events = row(decoder, 6, by_distance=False)
+    assert len(events) == 6 and all(len(e.force_curve_n) == len(BY_TIME) for e in events)
+    waits = [e.time - (2.5 * n + 1.01) for n, e in enumerate(events)]
+    assert all(HOLD_S < w < HOLD_S + 0.15 for w in waits[:GIVE_UP])
+    assert waits[GIVE_UP:] == pytest.approx([0.0] * 3)  # it no longer waits
+    later = row(decoder, 4, first=6)  # and there it is after all: from the next stroke on
+    assert [e.force_curve_cm is not None for e in later] == [False, True, True, True]
+
+
+def test_the_newer_curve_alone_or_far_too_late():
+    assert len(row(newer(), 4, by_time=False)) == 4
+    late = row(newer(), 4, gap=0.7)
+    assert len(late) == 4 and all(e.force_curve_cm is None for e in late)
+
+
+@pytest.mark.parametrize("drive_cm", [100, 200, 0])
+def test_the_points_distance_is_left_out_where_it_cannot_be_right(drive_cm):
+    events = row(newer(), 2, drive_cm=drive_cm)
+    assert len(events) == 2 and all(e.force_curve_cm is None for e in events)
+
+
+def test_a_new_connection_starts_afresh():
+    decoder = newer()
+    for chunk in force_curve(BY_TIME, False):
+        decoder.feed(Char.FORCE_CURVE, chunk, 1.0)
+    assert decoder.held
+    decoder.expect_distance_curve(False)
+    assert decoder.held is None and len(row(decoder, 1, by_distance=False)) == 1
+
+
+def test_both_curves_say_the_same_to_the_coach():
+    from oarlink.coach import SAMPLE_CM, drive_end, on_samples, peak_position
+
+    distance, time = on_samples(BY_DISTANCE, DRIVE_CM, POINT_CM), on_samples(BY_TIME, DRIVE_CM)
+    assert (drive_end(distance) + 1) * SAMPLE_CM == pytest.approx(43 * POINT_CM, abs=SAMPLE_CM)
+    assert (drive_end(time) + 1) * SAMPLE_CM == pytest.approx(DRIVE_CM, abs=1.5 * SAMPLE_CM)
+    assert peak_position(distance) == pytest.approx(50, abs=4)
+    assert peak_position(time) == pytest.approx(50, abs=4)  # its zeros in front don't move the peak
+    assert max(distance) == pytest.approx(500, abs=5)
+    short = BY_DISTANCE[:24]  # as many points as a pulley's curve, but not a pulley's
+    assert on_samples(short, 80, POINT_CM) != list(short)

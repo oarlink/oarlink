@@ -232,6 +232,7 @@ class Recorder:
         self.last_saved: str | None = None
         self._rows: list[list[Any]] = []
         self._forces: dict[int, list[int]] = {}
+        self._force_cm: dict[int, float] = {}  # cm between the points, of a curve by distance
         self._rr: list[float] = []  # beat-to-beat intervals (s) from a Bluetooth strap, for HRV
         # Drive and recovery (s) per row, from the pulley's drive flag as the coach times it
         # (rhythm.drive_from_flag): for the FIT file's StrokeDriveTime and StrokeRecoveryTime
@@ -321,6 +322,8 @@ class Recorder:
         if m.stroke_complete and self._rows:
             if m.force_curve_n:
                 self._forces[len(self._rows) - 1] = list(m.force_curve_n)
+                if m.force_curve_cm:
+                    self._force_cm[len(self._rows) - 1] = m.force_curve_cm
             # Here, not when the count goes up: a pulley counts at the catch, with the new drive's flag on
             if (times := self._stroke_times(m)) is not None:
                 self._times[len(self._rows) - 1] = times
@@ -383,7 +386,7 @@ class Recorder:
         self._end_turn()
         self.id = None
         self._rows = []
-        self._forces = {}
+        self._forces, self._force_cm = {}, {}
         self._times = {}
         self._rr = []
         self._written = False
@@ -407,7 +410,7 @@ class Recorder:
     def _open(self, before: Metrics, first_stroke_time: float) -> None:
         self._base = before
         self._rows = []
-        self._forces = {}
+        self._forces, self._force_cm = {}, {}
         self._times = {}
         self._rr = []
         self._temperatures = []
@@ -500,6 +503,7 @@ class Recorder:
             "columns": COLUMNS,
             "rows": rows,
             "force_curves": {str(k): v for k, v in self._forces.items()},
+            **({"force_curve_cm": {str(k): v for k, v in self._force_cm.items()}} if self._force_cm else {}),
             **({"force_relative": True} if self._forces and last.capabilities.force_relative else {}),
             **({"stroke_times": {str(k): v for k, v in self._times.items()}} if self._times else {}),
             **({"rr_s": list(self._rr)} if self._rr else {}),
@@ -590,6 +594,7 @@ class Recorder:
         snap = copy.copy(self)
         snap._rows, snap._rr = list(self._rows), list(self._rr)
         snap._forces, snap._times = dict(self._forces), dict(self._times)
+        snap._force_cm = dict(self._force_cm)
         snap._temperatures = list(self._temperatures)
         name, first = self.source_name(), self._first_stroke_time
         wall = self._started_wall + self._previous.time - first
@@ -693,7 +698,7 @@ class Recorder:
             log.info("Session %s not kept: %d strokes", session_id, strokes)
         self.id = None
         self._rows = []
-        self._forces = {}
+        self._forces, self._force_cm = {}, {}
         self._times = {}
         self._rr = []
 

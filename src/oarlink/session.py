@@ -198,6 +198,7 @@ class SessionManager:
             recovery_start=event.phase is StrokePhase.RECOVERY_START,
             stroke_complete=event.phase is StrokePhase.STROKE_COMPLETE,
             force_curve_n=event.force_curve_n,
+            force_curve_cm=event.force_curve_cm,
             work_j=event.work_j,
             finish_t=event.finish_t,
         )
@@ -303,6 +304,7 @@ class SessionManager:
         recovery_start: bool = False,
         stroke_complete: bool = False,
         force_curve_n: tuple[int, ...] = (),
+        force_curve_cm: float | None = None,
         work_j: float | None = None,
         finish_t: float | None = None,
     ) -> Metrics:
@@ -350,6 +352,7 @@ class SessionManager:
             recovery_start=recovery_start,
             stroke_complete=stroke_complete,
             force_curve_n=force_curve_n,
+            force_curve_cm=force_curve_cm,
             work_j=work_j,
             finish_t=finish_t,
         )

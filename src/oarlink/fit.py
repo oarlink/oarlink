@@ -383,6 +383,7 @@ def strokes(record: dict[str, Any]) -> list[dict[str, Any]]:
     force_n when the source sent a force curve, on the pulley's samples: coach.on_samples), as
     activity.py and tcxfile.py take them."""
     forces = record.get("force_curves") or {}
+    spacing = record.get("force_curve_cm") or {}
     times = record.get("stroke_times") or {}
     relative = bool(record.get("force_relative"))
     out = []
@@ -391,7 +392,7 @@ def strokes(record: dict[str, Any]) -> list[dict[str, Any]]:
         row["power_w"] = row.get("power_w") or 0
         row["spm"] = row.get("spm") or 0
         if str(n) in forces:
-            row["force_n"] = on_samples(forces[str(n)], row.get("length_cm"))
+            row["force_n"] = on_samples(forces[str(n)], row.get("length_cm"), spacing.get(str(n)))
             if relative:
                 row["force_relative"] = True
         if str(n) in times:

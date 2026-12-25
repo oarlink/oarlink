@@ -14,7 +14,11 @@ Messages read (little endian; multiplexed copies on 0x0080 carry one id byte in 
 - 0x0035 stroke data: drive length (0.01 m), drive time, recovery time, peak and average force
   (0.1 lbs), work per stroke (0.1 J), stroke count;
 - 0x0036 additional stroke data: the stroke's power;
-- 0x003D force curve: in lbs, split over up to 15 notifications.
+- 0x003D force curve: in lbs, split over up to 15 notifications, sampled in time;
+- 0x0043 the newer force curve (firmware from March 2026): the same notifications, one point per
+  3.5/3 inch of handle travel. After jonstraveladventures/pm5-force-logger (MIT), which saw it on a
+  RowErg and had the distance confirmed by Concept2; written new. It comes just after 0x003D, for
+  the same stroke: Oarlink takes this one, and 0x003D when it doesn't come.
 """
 
 from __future__ import annotations
@@ -38,6 +42,14 @@ CAPABILITIES = Capabilities(
 # Status rate written to 0x0034: 3 = every 100 ms (0 = 1 s, 1 = 500 ms, 2 = 250 ms)
 SAMPLE_RATE_100MS = 3
 HR_INVALID = 255
+
+POINT_CM = 3.5 / 3 * 2.54  # handle travel per point of 0x0043, on a RowErg model B to D
+# The points cover about 90 % of the drive length the PM5 reports. Outside these shares POINT_CM
+# can't be right (another machine, perhaps): the curve is then spread over the drive length instead.
+POINTS_SHARE = (0.75, 1.1)
+HOLD_S = 0.5  # how long 0x003D waits for its stroke's 0x0043
+SAME_STROKE_S = 0.8  # two curves this close are one stroke's
+GIVE_UP = 3  # strokes in a row without 0x0043, after which 0x003D no longer waits
 
 
 def _u(data: bytes, start: int, size: int) -> int:
@@ -167,7 +179,7 @@ def additional_stroke_data(data: bytes, multiplexed: bool = False) -> Additional
 
 @dataclass
 class ForceCurve:
-    """Puts the chunks of 0x003D together; a new chunk 0 starts a new curve."""
+    """Puts the chunks of 0x003D or 0x0043 together; a new chunk 0 starts a new curve."""
 
     expected: int = 0
     values: list[int] = field(default_factory=list)
@@ -199,11 +211,20 @@ class Pm5Decoder:
     """Turns a PM5's notifications into Samples and StrokeEvents."""
 
     def __init__(self) -> None:
-        self.curve = ForceCurve()
+        self.expect_distance_curve(False)
         self.stroke_state: int | None = None
         self.work_j: float | None = None
+        self.drive_cm: float | None = None
         self.drag_factor: int | None = None
         self.model: str | None = None
+
+    def expect_distance_curve(self, offered: bool) -> None:
+        """At every connection: whether this PM5 offers 0x0043."""
+        self.curve, self.distance_curve = ForceCurve(), ForceCurve()
+        self.offered = offered
+        self.missed = 0  # strokes in a row without 0x0043
+        self.held: tuple[float, tuple[int, ...]] | None = None  # 0x003D, waiting for 0x0043
+        self.curve_at = float("-inf")  # when the last stroke's first curve came
 
     def feed(self, char: int, data: bytes, time: float) -> list[Sample | StrokeEvent]:
         """One notification of characteristic `char` (0x0031...); 0x0080 is taken apart here."""
@@ -213,12 +234,51 @@ class Pm5Decoder:
             return self._feed(data[0], bytes(data[1:]), time, multiplexed=True)
         return self._feed(char, bytes(data), time, multiplexed=False)
 
+    def _stroke(self, curve: tuple[int, ...], time: float, point_cm: float | None = None) -> StrokeEvent:
+        return StrokeEvent(
+            time,
+            StrokePhase.STROKE_COMPLETE,
+            force_curve_n=curve,
+            force_curve_cm=point_cm,
+            work_j=self.work_j,
+        )
+
+    def _by_time(self, curve: tuple[int, ...], time: float) -> list[StrokeEvent]:
+        """0x003D is in. It waits a moment when 0x0043 may follow: a stroke may count only once."""
+        if time - self.curve_at < SAME_STROKE_S:
+            return []
+        self.curve_at = time
+        if self.offered and self.missed < GIVE_UP:
+            self.held = (time, curve)
+            return []
+        return [self._stroke(curve, time)]
+
+    def _by_distance(self, curve: tuple[int, ...], time: float) -> list[StrokeEvent]:
+        self.missed = 0
+        if self.held is None:
+            if time - self.curve_at < SAME_STROKE_S:
+                return []  # too late: this stroke went out with 0x003D
+            self.curve_at = time
+        self.held = None
+        way = sum(1 for f in curve if f > 0) * POINT_CM
+        low, high = POINTS_SHARE
+        known = self.drive_cm is not None and low <= way / self.drive_cm <= high
+        return [self._stroke(curve, time, round(POINT_CM, 3) if known else None)]
+
+    def _overdue(self, time: float) -> list[StrokeEvent]:
+        """The held 0x003D once its 0x0043 stays away; the status, ten times a second, keeps the time."""
+        if self.held is None or time - self.held[0] <= HOLD_S:
+            return []
+        curve, self.held = self.held[1], None
+        self.missed += 1
+        return [self._stroke(curve, time)]
+
     def _feed(self, char: int, data: bytes, time: float, multiplexed: bool) -> list[Sample | StrokeEvent]:
-        out: list[Sample | StrokeEvent] = []
+        out: list[Sample | StrokeEvent] = [*self._overdue(time)]
         if char == Char.GENERAL_STATUS:
             g = general_status(data)
             if g is None:
-                return []
+                return out
             if g.drag_factor:
                 self.drag_factor = g.drag_factor
             before, self.stroke_state = self.stroke_state, g.stroke_state
@@ -233,35 +293,38 @@ class Pm5Decoder:
         elif char == Char.ADDITIONAL_STATUS:
             a = additional_status(data)
             if a is None:
-                return []
+                return out
             live = {Live.STROKE_RATE_SPM: float(a.stroke_rate_spm), Live.PACE_S_PER_500M: a.pace_s}
             averages = {Average.AVG_PACE_S_PER_500M: a.average_pace_s} if a.average_pace_s else {}
             out.append(Sample(time, live=live, averages=averages, heart_rate_bpm=a.heart_rate_bpm))
         elif char == Char.ADDITIONAL_STATUS_2:
             b = additional_status_2(data, multiplexed)
             if b is None:
-                return []
+                return out
             averages = {Average.AVG_POWER_W: float(b.average_power_w)} if b.average_power_w else {}
             out.append(Sample(time, counters={Counter.ENERGY_KCAL: float(b.total_kcal)}, averages=averages))
         elif char == Char.STROKE_DATA:
             s = stroke_data(data, multiplexed)
             if s is None:
-                return []
+                return out
             if s.work_j is not None:
                 self.work_j = s.work_j
+            self.drive_cm = s.drive_length_m * 100 or None
             live = {Live.STROKE_LENGTH_CM: s.drive_length_m * 100} if s.drive_length_m else {}
             out.append(Sample(time, counters={Counter.STROKES: float(s.strokes)}, live=live))
         elif char == Char.ADDITIONAL_STROKE_DATA:
             d = additional_stroke_data(data, multiplexed)
             if d is None:
-                return []
+                return out
             if d.work_j is not None:
                 self.work_j = d.work_j
             out.append(Sample(time, live={Live.POWER_W: float(d.power_w)}))
         elif char == Char.FORCE_CURVE:
             curve = self.curve.feed(data)
             if curve is not None and any(curve):
-                out.append(
-                    StrokeEvent(time, StrokePhase.STROKE_COMPLETE, force_curve_n=curve, work_j=self.work_j)
-                )
+                out.extend(self._by_time(curve, time))
+        elif char == Char.FORCE_CURVE_DISTANCE:
+            curve = self.distance_curve.feed(data)
+            if curve is not None and any(curve):
+                out.extend(self._by_distance(curve, time))
         return out

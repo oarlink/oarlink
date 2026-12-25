@@ -112,6 +112,7 @@ Ported or rewritten from:
 Written new from what these projects found out:
 
 - [PyRow](https://github.com/wemakewaves/PyRow) and [Py3Row](https://github.com/droogmic/Py3Row): a Concept2 PM over USB
+- [pm5-force-logger](https://github.com/jonstraveladventures/pm5-force-logger): the PM5's force curve by distance
 - [splits](https://github.com/dgloeckner/splits), [fdf-console-monitor](https://github.com/stefanjenkner/fdf-console-monitor) and [fdf-console-recorder](https://github.com/stefanjenkner/fdf-console-recorder): First Degree Fitness monitors
 - [Rudero](https://github.com/sr258/rudero): SportPlus rowers with a Cardiofit console
 - [skandika-venn-app](https://github.com/pickle-dev-fr/skandika-venn-app): what a Skandika Venn sends

@@ -224,7 +224,12 @@ TOOLS: list[dict[str, Any]] = [
     },
 ]
 
-DROP_FROM_SESSION = ("strokes_detail", "rows", "force_curves")  # large and in the other tools
+DROP_FROM_SESSION = (
+    "strokes_detail",
+    "rows",
+    "force_curves",
+    "force_curve_cm",
+)  # large and in the other tools
 
 
 class ToolError(Exception):

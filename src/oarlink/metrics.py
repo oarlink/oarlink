@@ -68,6 +68,8 @@ class StrokeEvent:
     phase: StrokePhase
     # only with STROKE_COMPLETE, when the source measures it; newtons, unless Capabilities.force_relative
     force_curve_n: tuple[int, ...] = ()
+    # handle travel between two of its points, when the source measures by distance and knows that
+    force_curve_cm: float | None = None
     work_j: float | None = None
     # With STROKE_COMPLETE: when this stroke's drive ended, from a source that knows that but not
     # when it began (a SmartRow without the drive flag). For the coach only: apps get no phases.
@@ -126,6 +128,7 @@ class Metrics:
     recovery_start: bool = False
     stroke_complete: bool = False
     force_curve_n: tuple[int, ...] = ()
+    force_curve_cm: float | None = None  # handle travel between its points (StrokeEvent)
     work_j: float | None = None  # the stroke's work, with STROKE_COMPLETE, when the source measures it
     finish_t: float | None = None  # the end of its drive, with STROKE_COMPLETE (StrokeEvent.finish_t)
 

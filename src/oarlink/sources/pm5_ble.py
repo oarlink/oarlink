@@ -4,7 +4,9 @@
 Found by the PM5's discovery service in its advertisement (or its name, "PM5 ..."); Oarlink's own
 PM5 for apps is never taken for one. After connecting, the status rate is set to 100 ms and the
 rowing messages are subscribed one by one, so the stroke phases come at that rate and the force
-curve after each drive. Nothing else is written: workouts are set on the PM5 or by an app.
+curve after each drive; with firmware from March 2026 or later that curve comes by distance as well,
+and is used in place of the one by time. Nothing else is written: workouts are set on the PM5
+or by an app.
 
 Whether the PM5 lets a phone app stay connected beside Oarlink is not known yet; Concept2 apps can
 use Oarlink's own PM5. The messages are read by protocols/pm5_reader.py.
@@ -79,6 +81,7 @@ class Pm5Source:
         await self.link.run(lambda client: self.subscribe(client, emit))
 
     async def subscribe(self, client: BleakClient, emit: Emit) -> None:
+        self.decoder.expect_distance_curve(False)
         await self._describe(client)
         rate = pm5.uuid(Char.SAMPLE_RATE)
         try:
@@ -87,6 +90,14 @@ class Pm5Source:
             log.warning("PM5: could not set the status rate to 100 ms: %s", describe(exc))
         for char in SUBSCRIBE:
             await client.start_notify(pm5.uuid(char), self._handler(emit, char))
+        newer = Char.FORCE_CURVE_DISTANCE
+        try:
+            await client.start_notify(pm5.uuid(newer), self._handler(emit, newer))
+        except Exception as exc:  # older firmware: the curve by time will do
+            log.info("PM5: force curve by time (none by distance: %s)", describe(exc))
+        else:
+            self.decoder.expect_distance_curve(True)
+            log.info("PM5: force curve by distance")
 
     def _handler(self, emit: Emit, char: int) -> Callable[[Any, bytearray], None]:
         def handle(_sender: Any, data: bytearray) -> None:
