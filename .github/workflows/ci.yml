@@ -39,7 +39,7 @@ jobs:
           python-version: "3.13"
       - run: pip install -e .[ble,web,dev,browser] -c deploy/constraints.txt
       - run: playwright install --with-deps chromium
-      - run: pytest -q tests/test_browser.py
+      - run: pytest -q tests/test_browser.py tests/test_phone_page.py
         env:
           OARLINK_BROWSER_TESTS: "1"
 

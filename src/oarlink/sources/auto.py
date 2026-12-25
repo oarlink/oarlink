@@ -33,6 +33,7 @@ from .brand_ble import is_brand_rower
 from .ftms_ble import is_ftms_rower
 from .pm5_ble import is_pm5
 from .scan import ScanHub
+from .smartrow_ble import PowerHandle, SmartRowSource
 
 log = logging.getLogger(__name__)
 
@@ -69,6 +70,8 @@ class AutoSource:
         self.may_switch = may_switch  # True until the first stroke: the S4 may still make way
         self.inner: Source | None = None
         self.chosen: tuple[str, str | None] | None = None
+        self.problem: str | None = None  # a Power Handle was found
+        self._passed_over: set[str] = set()
 
     @property
     def name(self) -> str:
@@ -84,7 +87,7 @@ class AutoSource:
 
     def _wanted(self, matcher: Callable[[BLEDevice, AdvertisementData], bool]) -> Callable[..., bool]:
         def wanted(device: BLEDevice, adv: AdvertisementData) -> bool:
-            if device.address.upper() in {a.upper() for a in self.exclude()}:
+            if device.address.upper() in {a.upper() for a in self.exclude()} | self._passed_over:
                 return False
             return matcher(device, adv) and self.prefer.allows(device, adv)
 
@@ -153,9 +156,18 @@ class AutoSource:
             self.chosen = (kind, address)
             log.info("Chosen automatically: %s%s", kind, f" {address}" if address else "")
             self.inner = self.factory(kind, address)
+            if isinstance(self.inner, SmartRowSource):
+                self.inner.found_by_itself = True
             if kind != "s4" or self.hub is None:
-                await self.inner.run(emit)
-                return
+                try:
+                    await self.inner.run(emit)
+                    return
+                except PowerHandle as handle:  # look on: the rower may be another one
+                    self.problem = getattr(self.inner, "problem", None)
+                    self._passed_over.add(str(handle))
+                    self.inner = None
+                    kind, address = await self.choose()
+                    continue
             found = await self._run_until_smartrow(self.inner, emit)
             if found is None:
                 return

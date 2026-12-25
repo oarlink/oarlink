@@ -223,3 +223,35 @@ def test_own_devices_and_no_radio():
         return len(calls) > 2
 
     assert asyncio.run(make(s4=s4, hub=False).choose()) == ("s4", None)
+
+
+def test_after_a_power_handle_it_looks_on(monkeypatch):
+    from oarlink.sources import auto
+    from oarlink.sources.smartrow_ble import POWER_HANDLE, PowerHandle
+
+    class Handle(Dummy):
+        found_by_itself = False
+        problem = POWER_HANDLE
+
+        async def run(self, emit):
+            assert self.found_by_itself
+            raise PowerHandle(self.address)
+
+    monkeypatch.setattr(auto, "SmartRowSource", Handle)
+    both = adv(SMARTROW, FTMS, sd=ROWER_SD)  # it also offers FTMS: not taken for that rower either
+
+    async def go():
+        src = make(grace_s=0.05)
+        src.factory = lambda kind, address: (Handle if kind == "smartrow" else Dummy)(kind, address)
+        task = asyncio.create_task(src.run(lambda m: None))
+        await asyncio.sleep(0.02)
+        FakeScanner.last.callback(dev("E1:00:00:00:00:01"), both)
+        await asyncio.sleep(0.05)
+        FakeScanner.last.callback(dev("E1:00:00:00:00:01"), both)
+        assert src.chosen == ("smartrow", "E1:00:00:00:00:01") and src.problem == POWER_HANDLE
+        FakeScanner.last.callback(dev("E2:00:00:00:00:02"), adv(FTMS, sd=ROWER_SD))
+        await asyncio.wait_for(task, 5)
+        return src
+
+    src = asyncio.run(go())
+    assert src.chosen == ("ftms", "E2:00:00:00:00:02") and src.problem == POWER_HANDLE

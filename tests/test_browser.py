@@ -57,7 +57,7 @@ def browser():
 class Oarlink:
     """Oarlink as its own process, with one saved session and this browser logged in."""
 
-    def __init__(self, folder: Path, *argv: str) -> None:
+    def __init__(self, folder: Path, *argv: str, change=lambda s: None) -> None:
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
@@ -73,6 +73,7 @@ class Oarlink:
         s.source.kind = "smartrow"  # without a radio: the pages stay where they are, nobody rows
         s.sessions.directory = str(sessions)
         s.outputs.ant = s.heart_rate.ant_strap = s.temperature.ant = False
+        change(s)
         path = folder / "settings.toml"
         settings.save(s, path)
         logins = {_token_hash(TOKEN): time.time() + 3600}

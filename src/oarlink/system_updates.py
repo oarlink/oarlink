@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """How the Pi's own security updates went, for Settings and the alerts.
 
-deploy/os_updates.py installs them as root and writes its status file; this only reads that. Nothing
-is shown on a Pi where they are off: its owner updates it by hand, and Oarlink doesn't know when.
+deploy/os_updates.py installs them as root and writes its status file. This reads that, and leaves the
+page's on or off as a request beside Oarlink's own files, which systemd hands to that script. Without
+its unit (Oarlink from a checkout, or system files from before 0.2.0) Settings shows no switch.
 """
 
 from __future__ import annotations
@@ -13,14 +14,42 @@ from pathlib import Path
 from typing import Any
 
 STATUS = "var/lib/oarlink-os-updates/status.json"
+HELPER = "etc/systemd/system/oarlink-os-updates-request.path"  # waits for the request
+REQUEST = "os-updates/request"  # in Oarlink's state folder
+STUCK_S = 20 * 60.0  # turning on installs a package first: minutes on a slow card, not this long
 FAILED_NIGHTS = 2  # one failed night is often the network, and the next one makes it right
 SILENT_S = 4 * 86400.0  # nights are skipped when someone rows or the Pi is off, but not four in a row
 
 
 class SystemUpdates:
-    def __init__(self, root: Path = Path("/"), clock: Any = time.time) -> None:
+    def __init__(self, root: Path = Path("/"), clock: Any = time.time, state: Path | None = None) -> None:
         self.root = root
         self.clock = clock
+        self.request = (state or root / "var/lib/oarlink") / REQUEST
+
+    def _asked(self) -> tuple[str, float]:
+        """What the page asked for and is not done yet ("on", "off" or ""), and for how long already."""
+        try:
+            word = self.request.read_text(encoding="ascii").strip()
+            return (word, self.clock() - self.request.stat().st_mtime) if word in ("on", "off") else ("", 0.0)
+        except (OSError, ValueError):
+            return "", 0.0
+
+    def switch(self, on: bool) -> str | None:
+        """Ask for them on or off; what stands in the way, or None. The helper removes the request."""
+        if not (self.root / HELPER).exists():
+            return "this Pi doesn't have the part that installs them"
+        word, since = self._asked()
+        if word and since < STUCK_S:
+            return "the last change is still being made"
+        try:
+            self.request.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+            new = self.request.with_name("request.new")
+            new.write_text("on\n" if on else "off\n", encoding="ascii")
+            new.replace(self.request)  # whole at once: this starts the helper
+        except OSError as exc:
+            return f"could not ask for it ({exc.strerror or exc})"
+        return None
 
     def _read(self) -> tuple[dict[str, Any], float]:
         """The status, and when it was written; empty while the updates are off."""
@@ -31,6 +60,14 @@ class SystemUpdates:
         except (OSError, ValueError):
             return {}, 0.0
         return (found, at) if isinstance(found, dict) and found.get("on") else ({}, 0.0)
+
+    def _why_off(self) -> str:
+        """Why the helper could not turn them on (its word for it); "" when nobody asked."""
+        try:
+            found = json.loads((self.root / STATUS).read_text(encoding="utf-8"))
+            return str(found.get("reason") or "")
+        except (OSError, ValueError, AttributeError):
+            return ""
 
     def _started_at(self) -> float:
         """When the Pi was last started; 0 when the system doesn't say."""
@@ -43,12 +80,18 @@ class SystemUpdates:
         return 0.0
 
     def status(self) -> dict[str, Any] | None:
-        """For Settings; None while they are off."""
+        """For Settings; None where there is nothing to switch."""
+        word, since = self._asked()
+        asked = {"asked": word, "stuck": bool(word) and since >= STUCK_S}
         found, at = self._read()
         if not found:
-            return None
+            if not (self.root / HELPER).exists():
+                return None
+            return {"on": False, "reason": self._why_off(), **asked}
         waiting = found.get("waiting")
         return {
+            "on": True,
+            **asked,
             "time": found.get("time"),
             "ok": found.get("ok"),
             "message": str(found.get("message") or ""),

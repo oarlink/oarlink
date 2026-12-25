@@ -411,7 +411,8 @@
   <p class="muted">Oarlink looks for a new version once a day and never installs one by itself. If a new version doesn't run well, the one before it comes back by itself.</p>
   <div id="os-updates" hidden>
     <h3>The Pi's own security updates</h3>
-    <p id="os-text"></p>
+    <label class="switch"><span class="txt">Install them automatically<small class="help">Every night, never while someone rows. Other updates of the system stay yours to install, and the Pi never restarts by itself</small></span><input type="checkbox" role="switch" id="os-switch" aria-describedby="os-text"></label>
+    <p id="os-text" role="status"></p>
     <p id="os-restart" hidden>Restart the Pi to finish an update, when nobody rows. On the Pi: <code>sudo reboot</code></p>
     <p id="os-waiting" hidden></p>
   </div>

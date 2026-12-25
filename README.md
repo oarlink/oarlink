@@ -90,9 +90,11 @@ Optionally, **Claude** (Anthropic's API) writes a short report on each session i
 
 ## Help wanted
 
-Oarlink is meant for every rower, but it is tested on one setup: a Raspberry Pi 3B with a WaterRower, read by a SmartRow pulley, the S4 monitor or the ComModule. Everything else is built from descriptions, other projects and recordings. If you have any of these, a short report helps a lot: a **Bluetooth FTMS rower** other than the ComModule, a **WaterRower A1 or S5**, **Concept2 PM3, PM4 or PM5**, a **rower with a flywheel sensor**, a **rower with its own protocol** (Domyos, Echelon, Sportstech and others), a **Peloton membership**, other **Raspberry Pi models** or **Bluetooth dongles**, **watches** without ANT+ FE-C, **bike apps** on Oarlink Bike, or **MQTT** with a real broker.
+Oarlink is meant for every rower, but it is tested on one setup: a Raspberry Pi 3B with a WaterRower, read by a SmartRow pulley, the S4 monitor or the ComModule. Everything else is built from descriptions, other projects and recordings. If you have any of these, a short report helps a lot: a **Bluetooth FTMS rower** other than the ComModule, a **WaterRower A1 or S5**, a **SmartRow Power Handle** or **PowerPulley**, **Concept2 PM3, PM4 or PM5**, a **rower with a flywheel sensor**, a **rower with its own protocol** (Domyos, Echelon, Sportstech and others), a **Peloton membership**, other **Raspberry Pi models** or **Bluetooth dongles**, **watches** without ANT+ FE-C, **bike apps** on Oarlink Bike, or **MQTT** with a real broker.
 
 [Open a hardware report](https://github.com/oarlink/oarlink/issues/new?template=hardware-report.yml): what you used, what worked, and the log from `journalctl -u oarlink`. [What helps most, per rower](https://github.com/oarlink/oarlink/blob/main/docs/rowers.md#tried-and-untried)
+
+The SmartRow Power Handle and the PowerPulley don't work with Oarlink yet: how they send their numbers is not published. If you own one, [a recording of its Bluetooth messages](https://github.com/oarlink/oarlink/blob/main/docs/rowers.md#record-the-bluetooth-messages) is what it takes to find out.
 
 ## Contributing
 

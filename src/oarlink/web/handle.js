@@ -31,12 +31,16 @@ function onMotion(e) {
   count++;
 }
 
+// The samples' own clock, not Date.now(): in Chrome it can stand still while the phone sleeps, and the
+// samples then looked minutes old (25 Dec 2026)
+const phoneNow = () => (performance.timeOrigin + performance.now()) / 1000;
+
 async function post(part) {
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 5000);
   try {
     return await fetch("/api/handle/samples", {
       method: "POST", headers: { "Content-Type": "application/json" }, signal: stop.signal,
-      body: JSON.stringify({ now: Date.now() / 1000, s: part }),
+      body: JSON.stringify({ now: phoneNow(), s: part }),
     });
   } finally { clearTimeout(timer); }
 }

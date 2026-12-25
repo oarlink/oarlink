@@ -58,6 +58,11 @@ def is_v3_version_reply(notification: bytes) -> bool:
     return b"V3." in notification
 
 
+def is_power_handle_reply(notification: bytes) -> bool:
+    """SmartRow's Power Handle has the pulley's service but another start: "SR-HANDLE V8.05"."""
+    return b"SR-HANDLE" in notification
+
+
 def _atoi(raw: bytes) -> int:
     """C atoi(): skip leading whitespace, optional sign, then leading digits."""
     s = raw.decode("ascii", "replace").lstrip()

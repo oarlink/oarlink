@@ -41,6 +41,7 @@ def run(scenario, tmp_path, **kw):
     clock = kw.pop("clock", None)
     logged_in = kw.pop("logged_in", False)
     updater = kw.pop("updater", None)
+    switch_system_updates = kw.pop("switch_system_updates", None)
     peloton_index = kw.pop("peloton_index", None)
     list_radios = kw.pop("list_radios", None)
     known = kw.pop("known", None)
@@ -59,6 +60,7 @@ def run(scenario, tmp_path, **kw):
         restart=restart,
         run_command=run_command,
         updater=updater,
+        switch_system_updates=switch_system_updates,
         peloton_index=peloton_index,
         list_radios=list_radios,
         known=known,
@@ -577,3 +579,22 @@ def test_every_page_has_the_same_bar(tmp_path):
             assert (await client.get(f)).status == 200
 
     run(scenario, tmp_path, logged_in=True)
+
+
+def test_the_systems_updates_are_switched_after_a_login(tmp_path):
+    asked = []
+
+    def switch(on):
+        asked.append(on)
+        return None if on else "the last change is still being made"
+
+    async def scenario(client, origin):
+        h = {"Origin": origin}
+        assert (await client.post("/api/system-updates", json={"on": True}, headers=h)).status == 401
+        await client.post("/api/login", json={"pin": PIN}, headers=h)
+        assert (await client.post("/api/system-updates", json={"on": "yes"}, headers=h)).status == 400
+        assert (await client.post("/api/system-updates", json={"on": True}, headers=h)).status == 200
+        assert (await client.post("/api/system-updates", json={"on": False}, headers=h)).status == 409
+
+    run(scenario, tmp_path, switch_system_updates=switch)
+    assert asked == [True, False]

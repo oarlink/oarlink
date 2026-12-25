@@ -40,6 +40,31 @@ The pin, the edge and the debounce are those of [a flywheel sensor](#a-rower-wit
 
 The SmartRow pulley on a WaterRower, over Bluetooth. Oarlink reads its force curve, stroke length, power and stroke rate, and keeps every message it sends with the session. With a dongle it also offers a **copy of the pulley**, so the SmartRow app keeps working beside Oarlink.
 
+### SmartRow Power Handle
+
+Not supported yet. The Power Handle has the same Bluetooth service as the pulley, but it starts in another way, and how it sends its force curve is not known. When Oarlink finds one, an alert says so and Oarlink looks on for another rower. Do you have one? [Record its messages](#record-the-bluetooth-messages) while the SmartRow app uses it.
+
+### PowerPulley
+
+Not supported yet, and Oarlink does not recognise it: a pulley that shows up over Bluetooth as `WR-TFP-` and four more characters. Do you have one? These help, in this order:
+
+1. What it tells about itself: with the free app nRF Connect on a phone, scan, open the pulley, and take screenshots of the scan result and of the list of services.
+2. Its firmware version, as its app shows it.
+3. [A recording of its messages](#record-the-bluetooth-messages) while its app uses it.
+
+### Record the Bluetooth messages
+
+This takes an Android phone with the maker's app, and about ten minutes.
+
+1. Turn on the developer options: in the phone's settings, under About phone, tap **Build number** seven times.
+2. In the developer options, turn on **Enable Bluetooth HCI snoop log**. Then turn Bluetooth off and on.
+3. Leave other Bluetooth devices, such as a watch or earphones, off or out of reach: the recording holds the messages of all of them.
+4. Connect the maker's app and row about two minutes: ten easy strokes, ten hard ones, a pause, ten easy ones. Write down what the app shows at the end: distance, strokes, power.
+5. In the developer options, choose **Take bug report**, and look in the zip it makes for the file `btsnoop_hci.log`. Some phones put it elsewhere or leave it out.
+6. Turn the snoop log off again.
+
+**Keep the bug report itself to yourself**: it holds a lot about your phone. The recording holds the names and addresses of the Bluetooth devices around you, and what was sent to and from those the phone used. A hardware report on GitHub is public, so open one without the recording, and say there that you have it; then we agree on a way to send it.
+
 ## Concept2
 
 **PM5 over Bluetooth** (RowErg, SkiErg, BikeErg): Oarlink reads the PM5's own numbers (time, distance, strokes, pace, power, calories, the heart rate of a strap paired with the PM5) and the force curve after each drive. A PM5 with firmware from March 2026 or later also measures that curve by the handle's distance, as a SmartRow does; Oarlink then uses that one, so keep the PM5 up to date with ErgData. Concept2 fixed a monitor that froze while sending force curves in May 2026. Nothing is written to the PM5 but how often it reports: workouts are set on the PM5 or by an app. Whether a PM5 lets an app on a phone stay connected while Oarlink reads it is not known yet; Concept2 apps can take their data from Oarlink's own PM5 instead.
@@ -131,6 +156,8 @@ sudo systemctl restart oarlink
 | WaterRower A1 | tried with pulses made from a WaterRower S4's recording | the voltage on the sensor's cable, and whether distance and strokes match the A1's own; with a recording of the pulses (`[flywheel] capture`) |
 | Concept2 PM5 over Bluetooth | built on Concept2's definition, tried against Oarlink's own PM5 | a report with the PM5's firmware version (Oarlink logs it), and a recording: open [pm5-dump](https://ergarcade.github.io/pm5-dump) in Chrome, connect it to your PM5, select all messages, row a few minutes with some harder strokes, and attach the JSON file |
 | Concept2 PM3, PM4, PM5 on USB | tried against Concept2's examples | a report with the PM's model and firmware |
+| SmartRow Power Handle | not supported yet; recognised, so it isn't taken for the pulley | [a recording of its messages](#record-the-bluetooth-messages) |
+| PowerPulley | not supported yet | [what it tells about itself, and a recording](#powerpulley) |
 | The other brands | checked against qdomyos-zwift's tests and captures | a report with the make and model |
 | First Degree Fitness on USB | built on [splits](https://github.com/dgloeckner/splits)' description, checked against a recorded row of a NEON plus | a report with the model, whether it connects again after the monitor was off, and the log: run Oarlink with `-v` for every message |
 | SportPlus with a Cardiofit console | built on [Rudero](https://github.com/sr258/rudero)'s description, checked against its recordings | a report, and whether the level stays as you set it on the console |

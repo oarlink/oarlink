@@ -344,6 +344,7 @@ class WebServer:
         problems: Callable[[], list[str]] | None = None,
         batteries: Callable[[], list[dict[str, Any]]] | None = None,
         updater: Any = None,  # selfupdate.Updater: Settings' Updates
+        switch_system_updates: Callable[[bool], str | None] | None = None,  # system_updates.py
         peloton_index: Path | None = None,  # Peloton's classes.json (and sync.json beside it); None: off
         list_radios: Callable[[], list[Any]] | None = None,  # the Bluetooth radios (tests give their own)
         known: Any = None,  # known_devices.KnownDevices: My devices on the Devices page
@@ -358,6 +359,7 @@ class WebServer:
         self.list_radios = list_radios or radio.list_adapters
         self.peloton_index = peloton_index
         self.updater = updater
+        self.switch_system_updates = switch_system_updates
         self.settings_problem = settings_problem  # the settings file was unusable at start
         self.problems = problems  # other problems to show until solved (a radio, the ANT+ stick)
         self.batteries = batteries  # the sensors' batteries (battery.Batteries.all)
@@ -462,6 +464,7 @@ class WebServer:
         app.router.add_post("/api/restart", self._restart)
         app.router.add_post("/api/shutdown", self._shutdown)
         app.router.add_get("/api/update", self._update_status)
+        app.router.add_post("/api/system-updates", self._system_updates)
         app.router.add_post("/api/update/check", self._update_check)
         app.router.add_post("/api/update/install", self._update_install)
         app.router.add_post("/api/session", self._session_action)
@@ -1240,6 +1243,19 @@ class WebServer:
         if why_not is not None:
             return self._json({"error": why_not}, 409)
         return self._json({"ok": True, "installing": version})
+
+    async def _system_updates(self, request: web.Request) -> web.Response:
+        """The Pi's own security updates, on or off; the helper does it, and the status says how it went."""
+        if (refused := self._need_login(request)) is not None:
+            return refused
+        if self.switch_system_updates is None:
+            return self._json({"error": "updates are not available here"}, 404)
+        on = (await self._body(request)).get("on")
+        if not isinstance(on, bool):
+            return self._json({"error": "on or off, please"}, 400)
+        log.info("The Pi's security updates %s, asked on the web page", "on" if on else "off")
+        why_not = await asyncio.to_thread(self.switch_system_updates, on)
+        return self._json({"error": why_not}, 409) if why_not else self._json({"ok": True})
 
     async def _workout_ready(self, request: web.Request) -> web.Response:
         """Put the next workout from a session's Claude report in the workouts folder (open point 12):

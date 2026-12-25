@@ -1,4 +1,5 @@
 import asyncio
+from typing import ClassVar
 
 import pytest
 
@@ -171,3 +172,45 @@ def test_the_stream_goes_on_when_the_app_polls_too_seldom():
         return seen
 
     assert asyncio.run(go()) == [False, False, False, True, True, False]
+
+
+def test_a_power_handle_is_no_pulley(monkeypatch):
+    """It has the pulley's service and answers "SR-HANDLE V8.05": say so, and look on without it."""
+    from types import SimpleNamespace
+
+    from oarlink.sources import smartrow_ble
+
+    address = "E1:00:00:00:00:01"
+
+    class Client:
+        address = "E1:00:00:00:00:01"
+        is_connected = True
+        services: ClassVar = []
+
+        async def start_notify(self, _char, callback):
+            callback(None, bytearray(b"\rSR-HANDLE V8.05\r"))
+
+        async def write_gatt_char(self, *_a, **_k): ...
+
+        async def disconnect(self):
+            self.is_connected = False
+
+    async def go():
+        src = SmartRowSource("hci0")
+        src.found_by_itself = True
+
+        async def scan():
+            return SimpleNamespace(address=address), SimpleNamespace()
+
+        async def connect(_device):
+            src._client = Client()
+            return src._client
+
+        monkeypatch.setattr(src, "_scan", scan)
+        monkeypatch.setattr(src, "_connect", connect)
+        with pytest.raises(smartrow_ble.PowerHandle):
+            await asyncio.wait_for(src.run(lambda _m: None), 5)
+        return src
+
+    src = asyncio.run(go())
+    assert "Power Handle" in src.problem and address in src.exclude_addresses and not src.connected

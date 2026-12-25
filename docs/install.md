@@ -77,7 +77,7 @@ On Raspberry Pi OS trixie (64-bit), an update brings the versions of the package
 
 **System files**: an update can't renew the few files Oarlink has in the Pi's system (its systemd units, the update helper, the udev rules). When a version changes one of those, Settings says so and gives the one command that renews them.
 
-Updates of Raspberry Pi OS itself are yours to install: `sudo apt update && sudo apt full-upgrade`. A later version of Oarlink will offer to install the security updates by itself, at night and never while someone rows. Its helper, `oarlink-os-updates`, is installed already so that this won't need another command with `sudo`, but it is switched off and there is no setting for it yet. Turned on by hand (`sudo oarlink-os-updates on`), **Settings, Oarlink and the Pi** shows how the last night went, whether the Pi needs a restart and how many other updates wait for you; an alert says when they keep failing.
+Updates of Raspberry Pi OS itself are yours to install: `sudo apt update && sudo apt full-upgrade`. Or let Oarlink install the security updates: turn on **Install them automatically** under **Settings, Oarlink and the Pi, The Pi's own security updates**. It is off until you do. They come every night, never while someone rows, and the Pi never restarts by itself. The same place shows how the last night went, whether the Pi needs a restart, and how many other updates, such as a new kernel, wait for you; an alert says when they keep failing. Where the Pi already installs updates by itself, Oarlink leaves that as it is. On the command line: `sudo oarlink-os-updates on` or `off`.
 
 ## A new SD card, or a new version of Raspberry Pi OS
 

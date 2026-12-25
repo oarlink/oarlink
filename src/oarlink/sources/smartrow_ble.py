@@ -69,6 +69,16 @@ class _Forward:
     response: bool
 
 
+POWER_HANDLE = (
+    "A SmartRow Power Handle was found. Oarlink can't read it yet, so it looks on for another rower. "
+    "Its owner can help: see SmartRow Power Handle in docs/rowers.md on Oarlink's GitHub page."
+)
+
+
+class PowerHandle(Exception):
+    """Not a pulley after all: the address of the Power Handle that answered."""
+
+
 def _describe(exc: BaseException) -> str:
     """Timeouts and some BlueZ errors have an empty message; name the type instead."""
     return f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__
@@ -109,6 +119,9 @@ class SmartRowSource:
         self._last_packet = 0.0
         self._app_polls = False  # the attached app has started the stream (sent its first "$")
         self._app_wrote = 0.0
+        self.problem: str | None = None  # for the alerts
+        self.found_by_itself = False  # auto.py: a Power Handle ends the run, so another rower gets a turn
+        self._power_handle = False
 
     @property
     def capabilities(self) -> Capabilities:
@@ -228,6 +241,13 @@ class SmartRowSource:
         self.packets += 1
         self._last_packet = asyncio.get_running_loop().time()
         self._to_app(char, data)  # first, untouched
+        if proto.is_power_handle_reply(raw):
+            if not self._power_handle:
+                log.warning("%s: %s", raw.decode("ascii", "replace").strip(), POWER_HANDLE)
+            self._power_handle = True
+            self.problem = POWER_HANDLE
+            self._disconnected.set()  # _hold looks
+            return
         if not self.driving:
             pass  # the app answers the pulley itself
         elif proto.is_v3_version_reply(raw) and not self._challenge_requested:
@@ -320,6 +340,9 @@ class SmartRowSource:
                 self._start_streaming(first=not self._initialised_once)
                 rest = await self._hold(client, connected_at)
                 await self._drop()
+                if self._power_handle:
+                    self._pass_over(device.address.upper())
+                    continue
                 if rest:
                     log.info(
                         "No rowing for %.0f min: letting go of the pulley so it can switch off",
@@ -334,6 +357,16 @@ class SmartRowSource:
             for task in tasks:
                 task.cancel()
             await self._drop()
+
+    def _pass_over(self, address: str) -> None:
+        """Go on without the Power Handle: it is no rower Oarlink knows, and no pulley to look for."""
+        self._power_handle = self._initialised_once = False
+        self.exclude_addresses.add(address)
+        self.address = None
+        if known_devices.ACTIVE is not None:
+            known_devices.ACTIVE.forget("rower", address)
+        if self.found_by_itself:
+            raise PowerHandle(address)
 
     async def _hold(self, client: BleakClient, connected_at: float) -> bool:
         """Wait while connected. True when letting go for a rest, False when the link dropped."""
@@ -357,6 +390,8 @@ class SmartRowSource:
                     return True
                 continue
             self._disconnected.clear()
+            if self._power_handle:
+                return False
             if not client.is_connected:
                 return False
             # BlueZ can fire a disconnect callback while the link stays up (seen on a cold boot).

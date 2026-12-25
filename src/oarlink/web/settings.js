@@ -121,20 +121,48 @@ function piText(p) {
   ].filter(Boolean).join(", ");
 }
 
-// The security updates of the Pi's system (system_updates.py): only where they are on
+// The security updates of the Pi's system (system_updates.py): only where there is something to switch
+const OS_NOT_ON = {
+  "own": "This Pi installs updates by itself already; that stays as it is.",
+  "no-security-archive": "This version of Raspberry Pi OS has no security updates of its own to install.",
+  "not-installed": "Turning them on failed: Debian's unattended-upgrades could not be installed. Check the Pi's internet connection and try again.",
+  "no-timer": "Turning them on failed. On the Pi, this says why: journalctl -u oarlink-os-updates-request",
+};
 function osUpdates(u) {
   hide($("os-updates"), !u);
   if (!u) return;
-  const night = "They are installed at night, never while someone rows.";
+  const busy = Boolean(u.asked) && !u.stuck, box = $("os-switch");
+  box.checked = busy ? u.asked === "on" : u.on;
+  box.setAttribute("aria-disabled", String(busy));
+  hide($("os-restart"), !u.on || !u.restart_needed);
+  hide($("os-waiting"), !u.on || !u.waiting);
+  if (u.asked) {
+    put($("os-text"), u.stuck ? "The last change was not made. On the Pi, this says why: journalctl -u oarlink-os-updates-request"
+      : u.asked === "on" ? "Turning on. This can take a few minutes." : "Turning off. An update that is being installed is finished first.");
+    return;
+  }
+  if (!u.on) { put($("os-text"), OS_NOT_ON[u.reason] || ""); return; }
   const n = u.installed.length;
-  put($("os-text"), !u.time ? `On. ${night} The first time is the coming night.`
+  put($("os-text"), !u.time ? "On. The first time is the coming night."
     : !u.ok ? `The last time, ${ago(u.time)}, it failed: ${u.message}. Oarlink tries again the next night.`
-    : `On. ${night} Last looked ${ago(u.time)}: all installed.${n && u.installed_at ? ` The last ${n === 1 ? "one" : n} came ${ago(u.installed_at)}.` : ""}`);
-  hide($("os-restart"), !u.restart_needed);
-  hide($("os-waiting"), !u.waiting);
+    : `On. Last looked ${ago(u.time)}: all installed.${n && u.installed_at ? ` The last ${n === 1 ? "one" : n} came ${ago(u.installed_at)}.` : ""}`);
   $("os-waiting").innerHTML = `${u.waiting} other update${u.waiting === 1 ? " waits" : "s wait"} for you, such as a new kernel. `
     + "On the Pi, when you have time to check it afterwards: <code>sudo apt update &amp;&amp; sudo apt full-upgrade</code>";
 }
+
+$("os-switch").addEventListener("click", (e) => {
+  if (e.target.getAttribute("aria-disabled") === "true") e.preventDefault();  // still at the last change
+});
+$("os-switch").addEventListener("change", async (e) => {
+  const on = e.target.checked;
+  try {
+    await api("/api/system-updates", { on });
+    osUpdates({ installed: [], on: !on, asked: on ? "on" : "off" });
+  } catch (err) {
+    e.target.checked = !on;
+    say(err.message);
+  }
+});
 
 async function refresh() {
   try {

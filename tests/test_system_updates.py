@@ -3,10 +3,11 @@
 
 import json
 import os
+import time
 
 import pytest
 
-from oarlink.system_updates import STATUS, SystemUpdates
+from oarlink.system_updates import HELPER, STATUS, STUCK_S, SystemUpdates
 
 NIGHT = 1_798_000_000.0
 
@@ -61,3 +62,27 @@ def test_a_damaged_file_is_nothing(pi, tmp_path):
     updates = pi(on=True)
     (tmp_path / STATUS).write_text("{")
     assert updates.status() is None and updates.problems() == []
+
+
+def test_the_switch_asks_the_helper(tmp_path):
+    now = [time.time()]
+    updates = SystemUpdates(tmp_path, clock=lambda: now[0], state=tmp_path / "state")
+    assert updates.status() is None and "doesn't have" in updates.switch(True)  # no helper here
+    unit = tmp_path / HELPER
+    unit.parent.mkdir(parents=True)
+    unit.touch()
+    assert updates.status() == {"on": False, "reason": "", "asked": "", "stuck": False}
+    assert updates.switch(True) is None
+    assert (tmp_path / "state/os-updates/request").read_text() == "on\n"
+    assert updates.status()["asked"] == "on" and "still" in updates.switch(False)
+    now[0] += STUCK_S + 60  # the helper never came
+    assert updates.status()["stuck"] and updates.switch(False) is None
+    updates.request.unlink()  # as the helper does when it is done
+    assert updates.status()["asked"] == ""
+
+
+def test_why_they_could_not_be_turned_on(pi, tmp_path):
+    updates = pi(on=False, reason="no-security-archive")
+    (tmp_path / HELPER).parent.mkdir(parents=True)
+    (tmp_path / HELPER).touch()
+    assert updates.status()["reason"] == "no-security-archive" and updates.problems() == []

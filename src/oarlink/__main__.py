@@ -1142,7 +1142,7 @@ class Runtime:
         background.append(health.run)
         from .system_updates import SystemUpdates
 
-        system_updates = SystemUpdates()
+        system_updates = SystemUpdates(state=Path(s.sessions.directory).parent)
 
         updater = None
         if s.web.enabled and not args.no_web:
@@ -1205,6 +1205,7 @@ class Runtime:
                 settings_problem=self.settings_problem,
                 batteries=self.batteries.all,
                 updater=updater,
+                switch_system_updates=system_updates.switch,
                 peloton_index=peloton_paths(args, s).index if s.peloton.enabled else None,
                 known=known,
                 send_again=uploader.again if uploader is not None else None,
@@ -1215,6 +1216,7 @@ class Runtime:
                 },
                 problems=lambda: [
                     *self.problems,
+                    *([found] if (found := getattr(source, "problem", None)) else []),
                     *health.problems(),
                     *system_updates.problems(),
                     *(uploader.problems() if uploader is not None else []),

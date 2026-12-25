@@ -55,6 +55,7 @@ log = logging.getLogger(__name__)
 
 BUFFER = 90_000  # ~15 min at 100 samples a second
 CLOCK_WINDOW_S = 30.0
+SLEPT_S = 10.0  # no batch is this late (the page gives up after 5 s), so the phone's clock changed
 LIVE_S = 2.0  # the phone counts as sending while its last sample is this recent
 STOPPED_FOR_S = 600.0  # a phone that sent this recently and doesn't now has stopped: worth saying
 PAUSED_S = 0.5  # phyphox's clock this far behind, PAUSED_POLLS times in a row: it was paused
@@ -74,6 +75,10 @@ class _Envelope:
 
     def __init__(self) -> None:
         self._q: deque[tuple[float, float]] = deque()
+
+    @property
+    def newest(self) -> float | None:
+        return self._q[-1][1] if self._q else None
 
     def add(self, at: float, value: float) -> float:
         while self._q and self._q[-1][1] >= value:
@@ -136,7 +141,11 @@ class HandleSensor:
         clock (Unix seconds); then ax, ay, az. Returns the samples taken."""
         wall = time.time() if received_wall is None else received_wall
         mono = time.monotonic() if received_mono is None else received_mono
-        offset = self._clock.setdefault("browser", _Envelope()).add(mono, wall - phone_now)
+        behind = wall - phone_now
+        clock = self._clock.setdefault("browser", _Envelope())
+        if clock.newest is not None and behind - clock.newest > SLEPT_S:  # its clock stood still in its sleep
+            clock = self._clock["browser"] = _Envelope()
+        offset = clock.add(mono, behind)
         to_mono = offset + (mono - wall)
         taken = 0
         for s in samples[:MAX_BATCH]:
