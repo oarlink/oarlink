@@ -1750,8 +1750,9 @@ class IntervalCoach:
         if hr:
             for d, h in zip(intervals, hr.pop("intervals")):
                 d.update(h)
-        from . import kleshnev, phases
+        from . import early_late, kleshnev, phases
 
+        ends = early_late.compare(self.stroke_log, self.steady_power())
         drives = {row[0]: d["drive"] for row, d in phases.rows_durations(self.stroke_log)}
         k_numbers = kleshnev.session_numbers(
             self.stroke_log, intervals, self.seat_travel, self.weight_kg, drives, not self.force_relative
@@ -1780,6 +1781,7 @@ class IntervalCoach:
             "intervals": intervals,
             "heart_rate": hr,
             "easy_drift": self.easy_drift(),
+            "early_late": ends,
             "fresh_easy": self._fresh_record(),
             "w_prime": round(self.w_prime) if self.w_prime else None,
             "wbal": w_bal,
@@ -1795,6 +1797,7 @@ class IntervalCoach:
             + findings(intervals)
             + steps.ladder_findings(ladders)
             + easy_findings(self.easy_drift(), self._length_note())
+            + early_late.findings(ends, len(intervals), not self.force_relative)
             + rhythm_lines
             + length_findings(self._length_note(), self.easy_drift())
             + heart_rate_findings(hr, intervals)

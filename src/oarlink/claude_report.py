@@ -142,6 +142,8 @@ The coach's data:
 - heart_rate and easy_drift: the heart rate rising at the same Easy power over the session
   (cardiac drift); small drift points to a good aerobic base, more drift to heat, fatigue or a pace
   above the aerobic level.
+- early_late (rows of 28 minutes or more): strokes of about the same power from minutes 3 to 18
+  against those of the last 15 minutes. A lighter peak force at a higher rate is a stroke that faded.
 - w_prime and wbal: the anaerobic reserve above the critical power (FTP), and how far an effort
   emptied it. ladders: efforts that step up or down.
 
@@ -213,6 +215,7 @@ COACH_KEYS = (
     "intervals",
     "heart_rate",
     "easy_drift",
+    "early_late",
     "w_prime",
     "wbal",
     "ladders",
