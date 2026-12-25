@@ -12,6 +12,8 @@ Type=exec
 User=oarlink
 Group=oarlink
 SupplementaryGroups=dialout plugdev
+# A fresh Raspberry Pi OS can have Bluetooth blocked (25 Dec 2026). "+": as root, "-": not on every system
+ExecStartPre=-+/usr/sbin/rfkill unblock bluetooth
 ExecStart=/opt/oarlink/venv/bin/python -m oarlink --config /etc/oarlink/settings.toml
 Restart=always
 RestartSec=3

@@ -123,3 +123,18 @@ def test_a_blocked_event_loop_is_noticed(tmp_path, monkeypatch):
 
     asyncio.run(go())
     assert health.status()["hitches"] == 1 and health.status()["free_mb"] > 0
+
+
+def test_bluetooth_blocked_in_the_system_is_said(pi):
+    """25 Dec 2026: on a fresh Raspberry Pi OS no radio worked, and no page said why."""
+    for n, (kind, soft) in enumerate((("wlan", 1), ("bluetooth", 0), ("bluetooth", 1))):
+        radio = pi.root / f"sys/class/rfkill/rfkill{n}"
+        radio.mkdir(parents=True)
+        (radio / "type").write_text(f"{kind}\n")
+        (radio / "soft").write_text(f"{soft}\n")
+    pi.health.look()
+    (text,) = pi.health.problems()
+    assert "Bluetooth is switched off on the Pi" in text
+    (pi.root / "sys/class/rfkill/rfkill2/soft").write_text("0\n")
+    pi.health.look()  # Wi-Fi's own switch is nobody's business here
+    assert pi.health.problems() == []

@@ -8,6 +8,7 @@
 - Heat: from 80 °C a Pi slows itself down.
 - Hitches: how late Oarlink's own event loop runs. That says whether the Pi keeps up with the radios,
   which a CPU percentage doesn't.
+- Bluetooth switched off in the system (rfkill), as a fresh Raspberry Pi OS can have it: no radio works.
 
 All readable without extra rights; what a system doesn't have stays None and is never a problem.
 """
@@ -60,6 +61,7 @@ class PiHealth:
         self.temperature_c: float | None = None
         self.free_mb: int | None = None
         self.memory_mb: int | None = None  # what programs can still get
+        self.bluetooth_blocked = False
         self.low_power: bool | None = None  # now; None: no such sensor
         self._low_power_at: tuple[float, float] | None = None  # the last dip: clock, wall
         self._hot = False
@@ -94,7 +96,8 @@ class PiHealth:
             self._low_power_at = (self.clock(), self.wall())
 
     def look(self) -> None:
-        """Room, heat and memory."""
+        """Room, heat, memory and whether Bluetooth is blocked."""
+        self._look_at_bluetooth()
         try:
             self.free_mb = self.free(self.sessions_dir) // 1_000_000
         except OSError:
@@ -116,6 +119,23 @@ class PiHealth:
                     self.memory_mb = int(line.split()[1]) * 1024 // 1_000_000
         except (OSError, ValueError, IndexError):
             pass
+
+    def _look_at_bluetooth(self) -> None:
+        before = self.bluetooth_blocked
+        self.bluetooth_blocked = any(
+            _number(radio / "soft") == 1
+            for radio in self.root.glob("sys/class/rfkill/rfkill*")
+            if self._kind(radio) == "bluetooth"
+        )
+        if self.bluetooth_blocked and not before:
+            log.warning("Bluetooth is switched off in the system (rfkill)")
+
+    @staticmethod
+    def _kind(radio: Path) -> str:
+        try:
+            return (radio / "type").read_text().strip()
+        except OSError:
+            return ""
 
     def beat(self, late_s: float) -> None:
         """The event loop came round, this much later than asked."""
@@ -147,6 +167,11 @@ class PiHealth:
 
     def problems(self) -> list[str]:
         out = []
+        if self.bluetooth_blocked:
+            out.append(
+                "Bluetooth is switched off on the Pi, so rowers, straps and apps can't connect over it. "
+                "Restart the Pi, or run on it: sudo rfkill unblock bluetooth"
+            )
         if self.free_mb is not None and self.free_mb < ROOM_MB:
             out.append(
                 f"The Pi's SD card is almost full: {self.free_mb} MB left. Once it is full, sessions can't "
