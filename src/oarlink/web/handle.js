@@ -132,7 +132,7 @@ $("go").addEventListener("click", async () => {
   try {
     if (typeof DeviceMotionEvent !== "undefined" && DeviceMotionEvent.requestPermission) {
       const answer = await DeviceMotionEvent.requestPermission();
-      if (answer !== "granted") refused = "The phone didn't allow motion. Tap Start again and allow it.";
+      if (answer !== "granted") refused = "The phone didn't allow motion. Tap Start again and allow it. If it doesn't ask, allow the motion sensors for this page in the browser's settings.";
     }
   } catch (e) {
     refused = `The phone didn't allow motion (${e.message || e}).`;

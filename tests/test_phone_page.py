@@ -10,6 +10,7 @@ import pytest
 
 pytest.importorskip("playwright")
 
+from playwright.sync_api import expect
 from test_browser import COOKIE, SIZES, TOKEN, Oarlink, browser  # noqa: F401 (a fixture)
 from test_handle_strokes import rowing
 
@@ -26,6 +27,9 @@ FEED = """([samples, last]) => {
   }
 }"""
 # A clock that stood still while the phone slept
+# The question an iPhone asks, and Chrome's newest versions too (161 in CI, 25 Dec 2026): answered here
+ANSWER = """window.DeviceMotionEvent ??= class extends Event {};
+DeviceMotionEvent.requestPermission = async () => "%s";"""
 SLEPT = "(lag) => { const real = performance.now.bind(performance); performance.now = () => real() - lag; }"
 
 
@@ -43,12 +47,13 @@ def oarlink(tmp_path_factory):
 
 
 @pytest.fixture
-def phone(browser, oarlink):  # noqa: F811
+def phone(browser, oarlink, request):  # noqa: F811
     width, height = SIZES["phone"]
     context = browser.new_context(viewport={"width": width, "height": height}, has_touch=True, locale="en-US")
     context.add_cookies([{"name": COOKIE, "value": TOKEN, "url": oarlink.url}])
     page = context.new_page()
     page.set_default_timeout(8000)
+    page.add_init_script(ANSWER % getattr(request, "param", "granted"))
     page.goto(oarlink.url + "/handle")
     yield page
     context.close()
@@ -70,7 +75,7 @@ def until(oarlink, samples):
 
 
 def says(page, title):
-    page.wait_for_function("(t) => document.getElementById('title').textContent === t", arg=title)
+    expect(page.locator("#title")).to_have_text(title, timeout=8000)
 
 
 def test_a_row_with_the_network_gone_for_a_while(phone, oarlink):
@@ -95,6 +100,14 @@ def test_a_row_with_the_network_gone_for_a_while(phone, oarlink):
     says(phone, "Stopped measuring")  # the phone gives nothing any more
     phone.get_by_role("button", name="Stop").click()
     says(phone, "Not measuring")
+
+
+@pytest.mark.parametrize("phone", ["denied"], indirect=True)
+def test_a_phone_that_says_no(phone):
+    phone.get_by_role("button", name="Start").click()
+    says(phone, "Not measuring")
+    expect(phone.locator("#msg")).to_contain_text("didn't allow motion")
+    expect(phone.get_by_role("button", name="Start")).to_be_visible()  # to try again
 
 
 def test_a_phone_that_slept_first(phone, oarlink):
