@@ -787,7 +787,8 @@ try { voiceOn = localStorage.getItem("voice") === "on"; cuesOn = localStorage.ge
 function say(text) {
   if (!voiceOn || !cuesOn || !text || !("speechSynthesis" in window)) return;
   const now = Date.now() / 1000;
-  if (text === lastSaid.text && now - lastSaid.at < VOICE_REPEAT_S) return;
+  // Praise only when it is news: every 30 s of a long Easy row it would be nagging
+  if (text === lastSaid.text && (text === CUES.good[0] || now - lastSaid.at < VOICE_REPEAT_S)) return;
   lastSaid = { text, at: now };
   const u = new SpeechSynthesisUtterance(text.toLowerCase());
   u.lang = "en-GB";

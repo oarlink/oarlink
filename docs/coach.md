@@ -12,7 +12,7 @@ The coach is on by default and works from the force curve: a SmartRow pulley, a 
 - **Rhythm.** The drive against the recovery, with an aim that moves with your stroke rate: about 1:2.2 at 20 strokes a minute, 1:1.5 at 30.
 - **Planned workouts.** A FIT workout file in the workouts folder (`/var/lib/oarlink/workouts`, for example exported from intervals.icu) is followed from your next stroke, with each step's target, a countdown and beeps.
 - **Your numbers.** FTP, W′ and heart-rate zones from **Settings, Coach**, or from intervals.icu once linked. Without an FTP, the power zones are set from today's Easy rowing.
-- **On the page.** **Options, Voice** says the cues out loud (on that tablet or phone); **Live cues** off rows without cues, with the summary afterwards.
+- **On the page.** **Options, Voice** says the cues out loud (on that tablet or phone; off until you turn it on); **Live cues** off rows without cues, with the summary afterwards.
 
 ## With a seat sensor
 
