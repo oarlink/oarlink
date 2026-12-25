@@ -46,11 +46,12 @@ Not supported yet. The Power Handle has the same Bluetooth service as the pulley
 
 ### PowerPulley
 
-Not supported yet, and Oarlink does not recognise it: a pulley that shows up over Bluetooth as `WR-TFP-` and four more characters. Do you have one? These help, in this order:
+The newer pulley of the WaterRower Performance Ergometer, which shows up over Bluetooth as `WR-TFP-` and four more characters. Nobody has tried it with Oarlink, and how it sends its numbers is not published. Do you have one? These help, in this order:
 
-1. What it tells about itself: with the free app nRF Connect on a phone, scan, open the pulley, and take screenshots of the scan result and of the list of services.
-2. Its firmware version, as its app shows it.
-3. [A recording of its messages](#record-the-bluetooth-messages) while its app uses it.
+1. Whether Oarlink finds it with **Find it myself**, and what it then shows while you row.
+2. What it tells about itself: with the free app nRF Connect on a phone, scan, open the pulley, and take screenshots of the scan result and of the list of services.
+3. Its firmware version, as its app shows it.
+4. [A recording of its messages](#record-the-bluetooth-messages) while its app uses it.
 
 ### Record the Bluetooth messages
 
@@ -157,7 +158,7 @@ sudo systemctl restart oarlink
 | Concept2 PM5 over Bluetooth | built on Concept2's definition, tried against Oarlink's own PM5 | a report with the PM5's firmware version (Oarlink logs it), and a recording: open [pm5-dump](https://ergarcade.github.io/pm5-dump) in Chrome, connect it to your PM5, select all messages, row a few minutes with some harder strokes, and attach the JSON file |
 | Concept2 PM3, PM4, PM5 on USB | tried against Concept2's examples | a report with the PM's model and firmware |
 | SmartRow Power Handle | not supported yet; recognised, so it isn't taken for the pulley | [a recording of its messages](#record-the-bluetooth-messages) |
-| PowerPulley | not supported yet | [what it tells about itself, and a recording](#powerpulley) |
+| PowerPulley | not tried; how it sends its numbers is not known | [whether Oarlink finds it, what it tells about itself, and a recording](#powerpulley) |
 | The other brands | checked against qdomyos-zwift's tests and captures | a report with the make and model |
 | First Degree Fitness on USB | built on [splits](https://github.com/dgloeckner/splits)' description, checked against a recorded row of a NEON plus | a report with the model, whether it connects again after the monitor was off, and the log: run Oarlink with `-v` for every message |
 | SportPlus with a Cardiofit console | built on [Rudero](https://github.com/sr258/rudero)'s description, checked against its recordings | a report, and whether the level stays as you set it on the console |

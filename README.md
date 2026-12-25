@@ -94,7 +94,7 @@ Oarlink is meant for every rower, but it is tested on one setup: a Raspberry Pi 
 
 [Open a hardware report](https://github.com/oarlink/oarlink/issues/new?template=hardware-report.yml): what you used, what worked, and the log from `journalctl -u oarlink`. [What helps most, per rower](https://github.com/oarlink/oarlink/blob/main/docs/rowers.md#tried-and-untried)
 
-The SmartRow Power Handle and the PowerPulley don't work with Oarlink yet: how they send their numbers is not published. If you own one, [a recording of its Bluetooth messages](https://github.com/oarlink/oarlink/blob/main/docs/rowers.md#record-the-bluetooth-messages) is what it takes to find out.
+Oarlink can't read the SmartRow Power Handle yet, and nobody has tried the PowerPulley with it: how they send their numbers is not published. If you own one, [a recording of its Bluetooth messages](https://github.com/oarlink/oarlink/blob/main/docs/rowers.md#record-the-bluetooth-messages) is what it takes to find out.
 
 ## Contributing
 
