@@ -1255,12 +1255,16 @@ function chartArea(canvas, top, bottom, numbers = true) {  // a canvas with a ne
 function drawCurves() {
   const d = curvesData, newton = d.force_relative ? "" : " newton", qs = d.quarters, last = qs.length - 1, place = d.places[curvesPlace];
   [...$("ssPlaces").children].forEach((b, k) => b.setAttribute("aria-pressed", String(k === curvesPlace)));
+  // One scale for both charts and every place, from 0 (25 Dec 2026, David): a dot stands as high as
+  // the curve does there. A stray stroke does not set it.
+  const high = (k) => { const v = d.series.map((r) => r.n[k]).sort((p, q) => p - q); return v[Math.round(0.98 * (v.length - 1))] || 0; };
+  const top = Math.max(...qs.map((q) => q.peak_n), ...d.places.map((_, k) => high(k))) * 1.08;
   // 1. the curves
   const cv = $("ssQuarters");
 
   describe(cv, `Mean force curves. First quarter: peak ${newton ? `${Math.round(qs[0].peak_n)}${newton} ` : ""}at ${qs[0].peak_at_pct}% of the drive; ` +
     `last quarter: peak ${newton ? `${Math.round(qs[last].peak_n)}${newton} ` : ""}at ${qs[last].peak_at_pct}%. ${d.text}`);
-  const a = chartArea(cv, Math.max(...qs.map((q) => q.peak_n)) * 1.08, 0, !!newton);
+  const a = chartArea(cv, top, 0, !!newton);
   if (a) {
     const { g } = a, x = (k, n) => a.x0 + k / (n - 1) * (a.x1 - a.x0);
     const px = a.x0 + place / 100 * (a.x1 - a.x0);  // the place the other chart follows
@@ -1291,9 +1295,7 @@ function drawCurves() {
   const pv = $("ssPlace"), ys = d.series.map((r) => r.n[curvesPlace]), ts = d.series.map((r) => r.t);
   const means = qs.map((q) => ys.filter((_, i) => ts[i] >= q.from_s && ts[i] <= q.to_s)).map((v) => v.reduce((p, c) => p + c, 0) / Math.max(1, v.length));
   describe(pv, `Force at ${place}% of the drive, average per quarter: ${newton ? means.map((m) => Math.round(m)).join(", ") + newton : means.map((m) => `${Math.round(m / means[0] * 100)}%`).join(", ") + " of the first"}`);
-  const sorted = [...ys].sort((p, q) => p - q), at = (f) => sorted[Math.round(f * (sorted.length - 1))];
-  const lo = at(0.02), hi = at(0.98), pad = Math.max(newton ? 20 : 1, (hi - lo) * 0.2);  // a stray stroke does not set the scale
-  const b = chartArea(pv, hi + pad, Math.max(0, lo - pad), !!newton);
+  const b = chartArea(pv, top, 0, !!newton);
   if (!b) return;
   const { g } = b, t0 = ts[0], t1 = ts[ts.length - 1] || 1, bx = (t) => b.x0 + (t - t0) / Math.max(1, t1 - t0) * (b.x1 - b.x0);
   g.save(); g.beginPath(); g.rect(b.x0, 0, b.x1 - b.x0, b.y1 + 2); g.clip();

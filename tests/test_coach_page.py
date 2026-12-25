@@ -271,6 +271,12 @@ def test_the_silent_video_keeps_the_screen_on():
     assert "width:100%;height:100%" in style and "pointer-events:none" in style
 
 
+def test_the_two_quarter_charts_share_one_scale():
+    """25 Dec 2026, David: at each place in the drive the scale jumped, so the force there didn't show."""
+    js = (WEB / "coach.js").read_text(encoding="utf-8")
+    assert "chartArea(cv, top, 0, !!newton)" in js and "chartArea(pv, top, 0, !!newton)" in js
+
+
 def test_the_voice_says_looks_good_once():
     js = (WEB / "coach.js").read_text(encoding="utf-8")
     assert "text === CUES.good[0] || now - lastSaid.at < VOICE_REPEAT_S" in js
