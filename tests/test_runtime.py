@@ -134,7 +134,7 @@ def test_a_web_port_in_use_does_not_stop_the_rowing(tmp_path, port):
 
     async def go():
         with socket.socket() as other:
-            other.bind(("0.0.0.0", port))
+            other.bind(("127.0.0.1", port))
             other.listen()
             argv = ["--config", str(path), "--source", "replay", "--replay", str(SMARTROW), "--speed", "60"]
             status = tmp_path / "status.json"

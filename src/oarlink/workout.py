@@ -23,6 +23,7 @@ from __future__ import annotations
 import logging
 import statistics
 from dataclasses import asdict, dataclass, field
+from pathlib import Path
 from typing import Any
 
 log = logging.getLogger(__name__)
@@ -60,6 +61,20 @@ class Step:
             return None
         return (self.low_w + self.high_w) / 2
 
+    @property
+    def on_target_w(self) -> tuple[float, float] | None:
+        """The watts that count as on target: the range with its tolerance; None without a target."""
+        if self.low_w is None or self.high_w is None:
+            return None
+        return self.low_w - tolerance(self.low_w), self.high_w + tolerance(self.high_w)
+
+    @property
+    def rates(self) -> tuple[float, float] | None:
+        """The stroke-rate range; None without one."""
+        if self.spm_low is None:
+            return None
+        return self.spm_low, self.spm_low if self.spm_high is None else self.spm_high
+
 
 @dataclass
 class Workout:
@@ -85,7 +100,8 @@ class Workout:
             s = Step(**asdict(s))
             if s.low_pct is not None:
                 if ftp:
-                    s.low_w, s.high_w = round(ftp * s.low_pct / 100), round(ftp * s.high_pct / 100)
+                    high_pct = s.low_pct if s.high_pct is None else s.high_pct
+                    s.low_w, s.high_w = round(ftp * s.low_pct / 100), round(ftp * high_pct / 100)
                 else:
                     log.warning(
                         "Workout %s: step targets are %% of FTP but there is no FTP; shown without them",
@@ -291,7 +307,7 @@ class Player:
             "Workout %s started: %d steps%s",
             self.workout.name,
             len(self.workout.steps),
-            f", {round(self.workout.total_s / 60)} min" if self.workout.timed else "",
+            f", {round(total / 60)} min" if (total := self.workout.total_s) is not None else "",
         )
 
     def _step_end(self, i: int) -> tuple[str, float]:
@@ -352,6 +368,7 @@ class Player:
         # Seconds to the end of the step, for the screens' countdown to the next one: on the clock for
         # a time step; for a distance step, the metres left at the speed the recent watts give
         # (watts = 2.8 x (m/s)^3, Concept2's formula, which SmartRow's pace matches), None while not rowing.
+        left_s: float | None
         if kind == "time":
             left_s = max(0.0, left)
         else:
@@ -367,7 +384,7 @@ class Player:
                 "kind": kind,
                 "length": s.length,
                 "left": max(0, round(left)),
-                "elapsed_s": round(now - self.started_at),
+                "elapsed_s": round(now - self.started_at) if self.started_at is not None else 0,
                 "left_s": round(left_s, 2) if left_s is not None else None,
                 "step_elapsed_s": round(now - self.step_started[self.step][0], 2),
                 "target_w": _round(target),
@@ -377,27 +394,23 @@ class Player:
                 "step_name": s.name,
                 "power_w": _round(recent_power),
                 "on_target": None
-                if target is None or recent_power is None
+                if (on := s.on_target_w) is None or recent_power is None
                 else (
-                    "on"
-                    if s.low_w - tolerance(s.low_w) <= recent_power <= s.high_w + tolerance(s.high_w)
-                    else "under"
-                    if recent_power < s.low_w
-                    else "over"
+                    "on" if on[0] <= recent_power <= on[1] else "under" if recent_power < on[0] else "over"
                 ),
                 "next": {"target_w": _round(nxt.target_w), "kind": nxt.kind, "length": nxt.length}
                 if nxt
                 else None,
             }
         )
-        if s.spm_low is not None:  # a stroke-rate target: your rate (whole strokes/min) against it
+        if (rates := s.rates) is not None:  # a stroke-rate target: your rate (whole strokes/min) against it
             spm = round(recent_spm) if recent_spm else None
             out.update(
                 {
                     "spm_low": _round(s.spm_low),
                     "spm_high": _round(s.spm_high),
                     "spm": spm,
-                    "spm_on": None if spm is None else rate_verdict(spm, s.spm_low, s.spm_high),
+                    "spm_on": None if spm is None else rate_verdict(spm, *rates),
                 }
             )
         return out
@@ -407,7 +420,7 @@ class Player:
     def result(self, stroke_log: list, first_time: float | None) -> dict | None:
         """Each step against its target, from the session's stroke log
         (time, distance, power, spm, heart rate, length, ...)."""
-        if not self.started:
+        if self.started_at is None:
             return None
         t0 = first_time if first_time is not None else self.started_at
         bounds = list(self.step_started)
@@ -417,7 +430,7 @@ class Player:
                 bounds[i + 1]
                 if i + 1 < len(bounds)
                 else (self.ended_at, self.ended_distance)
-                if self.done
+                if self.ended_at is not None
                 else None
             )
             s = self.workout.steps[i]
@@ -449,18 +462,17 @@ class Player:
                 lengths = [r[5] for r in judged if r[5]]
                 if lengths:
                     d["length_cm"] = round(statistics.fmean(lengths))
-                if (
-                    s.spm_low is not None
-                ):  # the rate target: strokes within it, and the step's average against it
+                if (wanted := s.rates) is not None:
+                    # the rate target: strokes within it, and the step's average against it
                     rates = [round(r[3]) for r in judged if r[3]]
                     d.update({"spm_low": _round(s.spm_low), "spm_high": _round(s.spm_high)})
                     if rates:
                         d["spm_on_pct"] = round(
-                            sum(s.spm_low <= x <= s.spm_high for x in rates) * 100 / len(rates)
+                            sum(wanted[0] <= x <= wanted[1] for x in rates) * 100 / len(rates)
                         )
-                        d["spm_verdict"] = rate_verdict(round(d["spm"]), s.spm_low, s.spm_high)
-                if s.target_w is not None:
-                    lo, hi = s.low_w - tolerance(s.low_w), s.high_w + tolerance(s.high_w)
+                        d["spm_verdict"] = rate_verdict(round(d["spm"]), *wanted)
+                if (on := s.on_target_w) is not None:
+                    lo, hi = on
                     d["on_target_pct"] = round(sum(lo <= p <= hi for p in power) * 100 / len(power))
                     avg = d["power_w"]
                     d["verdict"] = "on" if lo <= avg <= hi else "under" if avg < lo else "over"
@@ -520,10 +532,8 @@ class Folder:
     CHECK_S = 3.0
 
     def __init__(self, directory: str) -> None:
-        from pathlib import Path
-
         self.dir = Path(directory)
-        self.file = None  # the file the armed workout came from
+        self.file: Path | None = None  # the file the armed workout came from
         self.player: Player | None = None
         self._next_check = 0.0
         self._bad: set = set()  # (name, mtime) of files that couldn't be read: not tried again
@@ -540,7 +550,7 @@ class Folder:
                 if self.file is not None:
                     self._archive()
                 return
-            elif not self.file.exists():
+            elif self.file is not None and not self.file.exists():
                 log.info("Workout %s cancelled (its file was removed)", self.player.workout.name)
                 coach.workout = None
                 self.player = self.file = None
@@ -586,13 +596,15 @@ class Folder:
                 plan.name,
                 path.name,
                 len(plan.steps),
-                f", {round(plan.total_s / 60)} min" if plan.timed else "",
+                f", {round(total / 60)} min" if (total := plan.total_s) is not None else "",
             )
             return
 
     def _archive(self) -> None:
         import time as _time
 
+        if self.file is None:
+            return
         done = self.dir / "done"
         try:
             done.mkdir(exist_ok=True)

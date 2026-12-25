@@ -186,11 +186,12 @@ def session_rhythm(log: list[tuple], intervals: list[dict], last: dict | None = 
         s = summarise([(p, r) for p, r in pairs if a <= r[0] - t0 <= b])
         if s:
             efforts.append({"index": i["index"], **s})
-    out = {"easy": summarise(easy), "efforts": efforts}
+    out: dict = {"easy": summarise(easy), "efforts": efforts}
     if out["easy"] and out["easy"]["source"] == "seat" and len(easy) >= 3 * MIN_STROKES:
         n = len(easy)  # Easy rowing in thirds of the row: what fades or drifts as it goes on
-        thirds = [summarise(easy[k * n // 3 : (k + 1) * n // 3]) for k in range(3)]
-        if all(x and x["source"] == "seat" for x in thirds):
+        parts = [summarise(easy[k * n // 3 : (k + 1) * n // 3]) for k in range(3)]
+        thirds = [x for x in parts if x and x["source"] == "seat"]
+        if len(thirds) == 3:
             out["easy"]["thirds"] = [
                 {
                     "drive_s": x["drive_s"],

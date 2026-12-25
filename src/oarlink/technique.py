@@ -116,7 +116,7 @@ def stroke(prev: Row | None, row: Row) -> dict[str, Any] | None:
     return out
 
 
-def _strokes(pairs: list[tuple[Row | None, Row]]) -> list[dict[str, Any]]:
+def _strokes(pairs: Sequence[tuple[Row | None, Row]]) -> list[dict[str, Any]]:
     return [m for p, r in pairs if (m := stroke(p, r))]
 
 
@@ -140,7 +140,7 @@ def _medians(strokes: list[dict[str, Any]], level: str, with_share: bool) -> dic
     return {"spm": round(spm, 1), "measures": out}
 
 
-def summarise(pairs: list[tuple[Row | None, Row]], level: str = "easy") -> dict[str, Any] | None:
+def summarise(pairs: Sequence[tuple[Row | None, Row]], level: str = "easy") -> dict[str, Any] | None:
     """Medians, targets and grades over the strokes, with each measure's share of strokes on target,
     and the measure to work on next (the first in ORDER not yet mostly on target)."""
     strokes = _strokes(pairs)

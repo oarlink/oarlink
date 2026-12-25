@@ -52,7 +52,8 @@ def laps(record: dict, strokes: list[dict], split_easy: bool = False) -> list[di
             continue
         cuts.append((max(0.0, start), min(end, start + i["duration_s"]), True, i["index"]))
     cuts.sort()
-    out, cursor = [], 0.0
+    out: list[dict] = []
+    cursor = 0.0
     for start, stop, _, index in cuts:
         start = max(start, cursor)
         if stop <= start:
@@ -98,7 +99,7 @@ def _easy_and_recovery(lap: dict, strokes: list[dict], recovery_w: float) -> lis
         for i in range(len(inside))
     ]
     # runs of the same kind, as (kind, start time)
-    runs = []
+    runs: list = []
     for s, is_low in zip(inside, low):
         kind = "Recovery" if is_low else "Easy"
         if not runs or runs[-1][0] != kind:
@@ -110,7 +111,7 @@ def _easy_and_recovery(lap: dict, strokes: list[dict], recovery_w: float) -> lis
         [("Easy" if k == "Recovery" and end - start < RECOVERY_MIN_S else k), start]
         for (k, start), end in zip(runs, bounds)
     ]
-    merged = []
+    merged: list = []
     for kind, start in runs:
         if not merged or merged[-1][0] != kind:
             merged.append([kind, start])
@@ -124,7 +125,7 @@ def _easy_and_recovery(lap: dict, strokes: list[dict], recovery_w: float) -> lis
 def lap_strokes(lap_list: list[dict], strokes: list[dict]) -> list[list[dict]]:
     """Each stroke in exactly one lap: from its start up to (not including) its end; the last lap
     includes its end."""
-    out = [[] for _ in lap_list]
+    out: list[list] = [[] for _ in lap_list]
     i = 0
     for s in strokes:
         while i < len(lap_list) - 1 and s["t"] >= lap_list[i]["end"]:

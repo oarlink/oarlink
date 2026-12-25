@@ -46,7 +46,8 @@ def _bins(log):
 def _segments(log):
     """Runs of bins at a steady power: [(first bin, last bin, [rows])]."""
     t0, bins = _bins(log)
-    segs, cur = [], []
+    segs: list[list] = []
+    cur: list = []
     for j, (k, rows, p) in enumerate(bins):
         if cur:
             m = statistics.fmean(b[2] for b in cur)
@@ -102,7 +103,8 @@ def find_ladders(log) -> list[dict]:
         return []
     t0, segs = _segments(log)
     steps = [_step(t0, a, b, rows) for a, b, rows in segs]
-    ladders, run = [], []
+    ladders: list[dict] = []
+    run: list = []
 
     def close():
         best = _even(run)
@@ -149,7 +151,7 @@ def _even(run: list[dict]) -> list[dict] | None:
 def _ladder(steps: list[dict]) -> dict:
     a, b = steps[0], steps[-1]
     pct = lambda x, y: round((y / x - 1) * 100) if x else None  # noqa: E731
-    change = {
+    change: dict = {
         "power_pct": pct(a["power_w"], b["power_w"]),
         "spm_pct": pct(a["spm"], b["spm"]),
         "peak_pct": pct(a["peak_n"], b["peak_n"]) if a["peak_n"] and b["peak_n"] else None,

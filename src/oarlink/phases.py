@@ -296,12 +296,12 @@ def durations(prev: Sequence | None, row: Sequence) -> dict | None:
 PARTS = ("load", "legs", "body", "drive", "parked", "slide", "recovery")
 
 
-def medians(pairs: list[dict]) -> dict:
+def medians(pairs: Sequence[dict | None]) -> dict:
     """Median of each part over strokes (None where none had it), seconds to 2 decimals."""
     out = {}
-    pairs = [d for d in pairs if d]
+    timed = [d for d in pairs if d]
     for k in PARTS:
-        v = [d[k] for d in pairs if d.get(k) is not None]
+        v = [d[k] for d in timed if d.get(k) is not None]
         out[k] = round(statistics.median(v), 2) if v else None
     return out
 

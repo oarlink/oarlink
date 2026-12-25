@@ -803,7 +803,7 @@ class IntervalSummary:
     stall_pct: float = 0.0  # strokes with a stall just after the peak (stall_at), %
     stall_cm: float = 0.0  # ... where, cm of handle travel
     steady_stall_pct: float = 0.0  # ... in the Easy rowing before
-    stall_thirds: tuple[float, float, float] = (
+    stall_thirds: tuple[float, ...] = (
         0.0,
         0.0,
         0.0,
@@ -1062,6 +1062,7 @@ class IntervalCoach:
 
     def intensity(self, watts: float) -> str:
         """Recovery, Easy, Moderate, Challenging or Max (INTENSITIES), by % of FTP or against Easy."""
+        bounds: tuple[float, ...]
         if self.ftp:
             x, bounds = watts / self.ftp * 100, FTP_BOUNDS_PCT
         else:
@@ -1164,29 +1165,7 @@ class IntervalCoach:
         #  catch/legs/knees from the seat sensor (phases.py; 0 = none), knees_before_t being the knees rise in
         #  the recovery before this catch; the *_prev_t the pulley records just before each flag change;
         #  then seat_peak_v (cm/s) and seat_peak_t: the legs' top speed in the drive and when (0 = none)
-        self.stroke_log: list[
-            tuple[
-                float,
-                int,
-                float,
-                float,
-                int,
-                int,
-                tuple[int, ...],
-                float,
-                float,
-                float,
-                float,
-                float,
-                float,
-                float,
-                float,
-                float,
-                float,
-                float,
-                float,
-            ]
-        ] = []
+        self.stroke_log: list[tuple[Any, ...]] = []
 
     # ------------------------------------------------------------ reference
 
@@ -1280,7 +1259,7 @@ class IntervalCoach:
         own = s.flag_on_t - s.flag_recovery_s if s.flag_recovery_s else 0.0
         row = (0, 0, 0, s.stroke_rate_spm, 0, 0, (), 0, 0, s.flag_recovery_s, s.flag_on_t, s.flag_off_t)
         prev_off = phases.previous_finish(prev, row) or 0.0
-        prev_legs = prev[phases.I_LEGS] if prev_off and len(prev) > phases.I_LEGS else 0.0
+        prev_legs = prev[phases.I_LEGS] if prev and prev_off and len(prev) > phases.I_LEGS else 0.0
         base = prev_off or own
         start = phases.look_from(s.flag_on_t, s.flag_off_t, base) - 0.5
         try:
@@ -1388,7 +1367,7 @@ class IntervalCoach:
         if self.effort is None:
             base = self.steady_power()
             start_at = self._start_at(base)
-            if not self.ready and self._hard(smoothed):
+            if self.ftp and not self.ready and self._hard(smoothed):
                 start_at = (
                     self.ftp * FTP_BOUNDS_PCT[2] / 100
                 )  # no Easy rowing yet: only a clearly hard start counts
@@ -1425,7 +1404,7 @@ class IntervalCoach:
 
     def _hard(self, watts: float) -> bool:
         """With an FTP: Challenging or above, which is never anyone's Easy rowing."""
-        return bool(self.ftp) and watts >= self.ftp * FTP_BOUNDS_PCT[2] / 100
+        return bool(self.ftp and watts >= self.ftp * FTP_BOUNDS_PCT[2] / 100)
 
     def _learn(self, s: StrokeCurve, base: float) -> None:
         if self.recovery_left > 0:
@@ -1438,7 +1417,7 @@ class IntervalCoach:
         ):
             return
         self.steady.append(s)
-        elapsed = s.time - self.first_time
+        elapsed = s.time - self.first_time if self.first_time is not None else 0.0
         if elapsed >= FRESH_FROM_S:
             self.shape.append(s)
         if (
@@ -1492,7 +1471,7 @@ class IntervalCoach:
         self.fresh_done = True
         result, ref, note = self._fresh_outcome()
         self.fresh_result, self.length_note = result, note
-        if ref is not None:
+        if ref is not None and result is not None:
             self.baseline = ref
             log.info(
                 "Fresh Easy stroke: finish %.3f, length %.0f cm (%d strokes)%s",
@@ -1504,6 +1483,8 @@ class IntervalCoach:
 
     def _rebaseline(self) -> None:
         """Rowing has settled at a higher pace: make it the steady reference, no interval."""
+        if self.effort is None:
+            return
         log.info(
             "Steady pace moved up to about %.0f W; no interval recorded",
             statistics.median(stroke_power(s) for s in self.effort.strokes),
@@ -1572,7 +1553,7 @@ class IntervalCoach:
                 lo, hi = min(runs[j][1], runs[n][1]), max(runs[j][2], runs[n][2])
                 runs[n][1:] = [lo, hi]
                 del runs[j]
-                merged = []
+                merged: list[list] = []
                 for r in runs:
                     if merged and merged[-1][0] == r[0]:
                         merged[-1][2] = r[2]
@@ -1695,6 +1676,8 @@ class IntervalCoach:
 
     def _update_cue(self) -> None:
         e = self.effort
+        if e is None:
+            return
         if len(e.strokes) < CUE_MIN:
             e.cue = None
             return
@@ -1703,6 +1686,8 @@ class IntervalCoach:
     def _easy_measures(self) -> tuple[float, float, float]:
         """The last few Easy strokes against the early Easy ones: finish ratio, lateness, % shorter."""
         b = self.baseline
+        if b is None:  # nothing to hold them against yet
+            return 1.0, 0.0, 0.0
         curve = mean_curve(self.easy_window)
         ratio = back_share(curve) / (b["back_share"] or 1)
         if cut_off_pct(self.easy_window) >= CUT_OFF_PCT:
@@ -2193,7 +2178,7 @@ def over_text(over: dict, only_slipped: bool = False, skip: tuple = ()) -> str:
         "stall grew": f"stall {t[0]['stall_pct']}\u2192{t[2]['stall_pct']}%",
     }
     keys = over["slipped"] if only_slipped else list(parts)
-    return ", ".join(parts[k] for k in keys if parts.get(k) and k not in skip)
+    return ", ".join(text for k in keys if (text := parts.get(k)) and k not in skip)
 
 
 def findings(intervals: list[dict]) -> list[str]:
@@ -2203,16 +2188,12 @@ def findings(intervals: list[dict]) -> list[str]:
     """
     if not intervals:
         return ["No efforts: Easy rowing only, or efforts too short or too close to the Easy pace to count."]
-    out: list[str] = []
-    shorter = [i for i in intervals if i.get("length_delta_cm", 0) <= SHORTER_CM]
-    good = [i for i in intervals if i["rating"] == "good" and not i.get("legs_late") and i not in shorter]
-    faded = [i for i in intervals if i["rating"] == "short"]  # "short": the finish faded (an old name)
-    ok = [i for i in intervals if i["rating"] == "ok"]
-    unknown = [i for i in intervals if i["rating"] == "unknown"]  # curves cut off: finish not judged
-    n = len(intervals)
-    judged = n - len(unknown)
-    kept = "shape and length" if all(i.get("length_known", True) for i in intervals) else "shape"
+    return [line for about in FINDINGS_ABOUT for line in about(intervals)]
 
+
+def _about_kinds(intervals: list[dict]) -> list[str]:
+    """How many efforts of each intensity, with their watts."""
+    out: list[str] = []
     kinds = [k for k in INTENSITIES if any(i.get("intensity") == k for i in intervals)]
     if kinds:
         parts = []
@@ -2228,7 +2209,14 @@ def findings(intervals: list[dict]) -> list[str]:
             )
             parts.append(f"{len(these)} {k}{span}")
         out.append("Efforts: " + ", ".join(parts) + ".")
+    return out
 
+
+def _about_unjudged(intervals: list[dict]) -> list[str]:
+    """The efforts whose finish can't be judged against Easy, and why."""
+    out: list[str] = []
+    n = len(intervals)
+    unknown = [i for i in intervals if i["rating"] == "unknown"]  # curves cut off: finish not judged
     first_hard = [i for i in unknown if i.get("no_reference")]
     cut = [i for i in unknown if not i.get("no_reference")]
     if first_hard:
@@ -2254,6 +2242,19 @@ def findings(intervals: list[dict]) -> list[str]:
             f"({_span([i.get('cut_off_pct', 0) for i in cut])} of strokes): the stroke runs past the "
             f"about 140 cm the sensor records, so the finish isn't judged there."
         )
+    return out
+
+
+def _about_finish(intervals: list[dict]) -> list[str]:
+    """Which efforts kept their finish and length, and which didn't."""
+    out: list[str] = []
+    shorter = [i for i in intervals if i.get("length_delta_cm", 0) <= SHORTER_CM]
+    good = [i for i in intervals if i["rating"] == "good" and not i.get("legs_late") and i not in shorter]
+    faded = [i for i in intervals if i["rating"] == "short"]  # "short": the finish faded (an old name)
+    ok = [i for i in intervals if i["rating"] == "ok"]
+    n = len(intervals)
+    judged = sum(i["rating"] != "unknown" for i in intervals)
+    kept = "shape and length" if all(i.get("length_known", True) for i in intervals) else "shape"
     if judged and len(good) == judged:
         if judged == n:
             out.append(
@@ -2300,7 +2301,13 @@ def findings(intervals: list[dict]) -> list[str]:
                 f"The ones that slipped were the longer efforts (about {_clock(d_slip)} against "
                 f"{_clock(d_good)})."
             )
+    return out
 
+
+def _about_over(intervals: list[dict]) -> list[str]:
+    """Each effort against itself: its first third to its last."""
+    out: list[str] = []
+    n = len(intervals)
     # Over the effort: each against its own first third (the only judge of one with no Easy before it).
     overs = [i for i in intervals if i.get("over")]
     for i in [i for i in overs if i.get("no_reference")]:
@@ -2316,7 +2323,7 @@ def findings(intervals: list[dict]) -> list[str]:
     told = [i for i in slid if [r for r in i["over"]["slipped"] if r != "stall grew"]]
     if len(told) > 4:
         reasons = [r for i in told for r in i["over"]["slipped"] if r != "stall grew"]
-        top = max(set(reasons), key=reasons.count)
+        top = max(reasons, key=reasons.count)  # (of a set, a tie fell differently at each start)
         out.append(
             f"{len(told)} of {len(overs)} efforts faded from their first third to their last "
             f"(most often: {top})."
@@ -2324,7 +2331,7 @@ def findings(intervals: list[dict]) -> list[str]:
     elif told:
         # One line, each figure said against what it compares: within the effort (its first third to its
         # last) is not against Easy, so a finish above Easy that eased within the effort says both.
-        def within(i):
+        def within(i: dict) -> str:
             text = f"I{i['index']} {over_text(i['over'], only_slipped=True, skip=('stall grew',))}"
             if (
                 i.get("finish_pct") is not None
@@ -2371,6 +2378,12 @@ def findings(intervals: list[dict]) -> list[str]:
             if any(i["over"]["change"].get(key) is not None for i in judged_over)
         ]
         out.append(f"{who} held from {mine} first third to {mine} last ({', '.join(what)} and stall).")
+    return out
+
+
+def _about_long_fades(intervals: list[dict]) -> list[str]:
+    """The long effort whose finish faded most within itself."""
+    out: list[str] = []
     long_fades = [
         i
         for i in intervals
@@ -2385,7 +2398,13 @@ def findings(intervals: list[dict]) -> list[str]:
             f"I{worst['index']} faded within itself: finish {_pct(worst['fade_pct'])} from its first third "
             f"to its last."
         )
+    return out
 
+
+def _about_legs(intervals: list[dict]) -> list[str]:
+    """Efforts with a later push than in Easy rowing."""
+    out: list[str] = []
+    n = len(intervals)
     legs = [i for i in intervals if i.get("legs_late")]
     if legs:
         out.append(
@@ -2394,7 +2413,13 @@ def findings(intervals: list[dict]) -> list[str]:
             f"Kleshnev names the two faults ergometer rowing breeds: the body opening early with a slow leg "
             f"push, and a soft catch with a late peak."
         )
+    return out
 
+
+def _about_uneven(intervals: list[dict]) -> list[str]:
+    """Efforts whose strokes varied more than the Easy ones before."""
+    out: list[str] = []
+    n = len(intervals)
     uneven = [i for i in intervals if i.get("uneven")]
     if len(uneven) > 3:
         out.append(
@@ -2414,7 +2439,13 @@ def findings(intervals: list[dict]) -> list[str]:
                 f"{n_short} stroke{'s' if n_short > 1 else ''} cut short (shortest {i['shortest_cm']} cm)"
             )
         out.append(f"I{i['index']} was uneven: " + ", ".join(detail) + ".")
+    return out
 
+
+def _about_stalls(intervals: list[dict]) -> list[str]:
+    """Stalls just after the peak that count."""
+    out: list[str] = []
+    n = len(intervals)
     stalled = [i for i in intervals if i.get("transition")]
     if stalled:
         pcts = (
@@ -2441,9 +2472,16 @@ def findings(intervals: list[dict]) -> list[str]:
             f"body from about square knees (the handle over the feet), arms last; a video shows where it "
             f"hesitates."
         )
+    return out
+
+
+def _about_small_stalls(intervals: list[dict]) -> list[str]:
+    """Stalls on fewer strokes, and how they moved over the effort."""
+    out: list[str] = []
+    n = len(intervals)
     small = [i for i in intervals if i.get("small_stall")]
 
-    def stall_thirds(i):
+    def stall_thirds(i: dict) -> list[int]:
         return i.get("stall_thirds") or [0, 0, 0]
 
     # Up in the middle third and down again by the end: said plainly, effort by effort (the middle third can be
@@ -2462,10 +2500,6 @@ def findings(intervals: list[dict]) -> list[str]:
         )
     small = [i for i in small if i not in bumped[:4]]
     if small:
-
-        def thirds(i):
-            return i.get("stall_thirds") or [0, 0, 0]
-
         if len(small) <= 4:
             each = " and ".join(
                 f"{_names([i])} ({i['stall_pct']}%" + (" of strokes)" if k == 0 else ")")
@@ -2474,23 +2508,28 @@ def findings(intervals: list[dict]) -> list[str]:
         else:
             each = f"{_which(small, n)} ({_span([i['stall_pct'] for i in small])} of strokes)"
         # rising: higher in the last third than the first; a bump: up in the middle third, down again by the end
-        rising = [i for i in small if thirds(i)[2] - thirds(i)[0] >= 8]
-        bump = [i for i in small if i not in rising and thirds(i)[1] - thirds(i)[0] >= 8]
+        rising = [i for i in small if stall_thirds(i)[2] - stall_thirds(i)[0] >= 8]
+        bump = [i for i in small if i not in rising and stall_thirds(i)[1] - stall_thirds(i)[0] >= 8]
         trend = ""
         if rising:
-            starts = [thirds(i)[0] for i in rising]
-            ends = [thirds(i)[2] for i in rising]
+            starts = [stall_thirds(i)[0] for i in rising]
+            ends = [stall_thirds(i)[2] for i in rising]
             where = "each effort" if len(rising) == len(small) and len(small) > 1 else _which(rising, n)
             trend = f", rising through {where} (from {_span(starts)} in the first third to {_span(ends)} in the last)"
         if bump:
             by = "; ".join(
                 ("" if len(bump) == 1 else f"{_names([i])} ")
-                + f"{thirds(i)[0]}\u2192{thirds(i)[1]}\u2192{thirds(i)[2]}%"
+                + f"{stall_thirds(i)[0]}\u2192{stall_thirds(i)[1]}\u2192{stall_thirds(i)[2]}%"
                 for i in bump[:4]
             )
             trend += f", {'and ' if rising else ''}up mid-effort and down again by the end in {_which(bump, n)} ({by} by thirds)"
         out.append(f"A small stall just after the peak in {each}{trend}; flagged from {STALL_FLAG_PCT:.0f}%.")
+    return out
 
+
+def _about_peak(intervals: list[dict]) -> list[str]:
+    """Efforts whose peak landed less consistently."""
+    out: list[str] = []
     wander = [i for i in intervals if i.get("peak_wanders")]
     if wander:
         spreads = ", ".join(f"\u00b1{i['peak_spread_pct']:.0f}%" for i in wander)
@@ -2499,7 +2538,12 @@ def findings(intervals: list[dict]) -> list[str]:
             f"The force peak landed less consistently from stroke to stroke in {_names(wander)} "
             f"({spreads} of the drive, against \u00b1{steady_spread:.0f}% in Easy rowing)."
         )
+    return out
 
+
+def _about_easy_pace(intervals: list[dict]) -> list[str]:
+    """Whether the Easy pace between the efforts held."""
+    out: list[str] = []
     steady = [i["steady_power_w"] for i in intervals if i.get("steady_power_w")]
     if len(steady) >= 2 and min(steady):
         change = (steady[-1] - steady[0]) / steady[0] * 100
@@ -2508,6 +2552,21 @@ def findings(intervals: list[dict]) -> list[str]:
         else:
             out.append(f"Easy pace went from {steady[0]} W to {steady[-1]} W over the session.")
     return out
+
+
+FINDINGS_ABOUT = (  # in the order they are told
+    _about_kinds,
+    _about_unjudged,
+    _about_finish,
+    _about_over,
+    _about_long_fades,
+    _about_legs,
+    _about_uneven,
+    _about_stalls,
+    _about_small_stalls,
+    _about_peak,
+    _about_easy_pace,
+)
 
 
 # ---------------------------------------------------------------- heart rate (optional)
@@ -2579,7 +2638,7 @@ def easy_findings(drift: dict | None, note: dict | None = None) -> list[str]:
         return []
     parts = []
     finish, length = drift.get("finish_pct"), drift.get("length_delta_cm")
-    if _merged_length(note, drift):
+    if note and length is not None and _merged_length(note, drift):
         out = [
             f"Easy strokes: {note['change_cm']} cm longer than last row (the new length reference), and "
             f"{abs(length)} cm {'longer' if length > 0 else 'shorter'} by the end of this row than at its start "
