@@ -120,3 +120,33 @@ def test_a_phone_that_slept_first(phone, oarlink):
     now = until(oarlink, before + len(row) // 4)  # its start lies before the end of the row above
     assert now["samples"] > before
     assert now["connected"], "the samples were put ten minutes back"
+
+
+# Saving its battery, a phone can refuse to keep the screen on
+LOCK = """window.locks = { refuse: %s, held: 0 };
+Object.defineProperty(navigator, "wakeLock", { value: { request: async () => {
+  if (locks.refuse) throw new DOMException("refused", "NotAllowedError");
+  const lock = new EventTarget();
+  lock.release = async () => { locks.held--; lock.dispatchEvent(new Event("release")); };
+  locks.held++; locks.last = lock;
+  return lock;
+} } });"""
+STILL = """() => setInterval(() => {
+  const e = new Event("devicemotion");
+  Object.defineProperty(e, "acceleration", { value: { x: 0, y: 0, z: 0 } });
+  window.dispatchEvent(e);
+}, 100)"""
+
+
+def test_the_screen_stays_on_or_the_page_says_so(phone):
+    phone.add_init_script(LOCK % "true")
+    phone.reload()
+    phone.evaluate(STILL)
+    phone.get_by_role("button", name="Start").click()
+    says(phone, "Measuring, but the screen may go off")
+    phone.evaluate("() => { locks.refuse = false; }")
+    says(phone, "Measuring")  # asked again by itself
+    phone.evaluate("() => locks.last.release()")  # the phone takes it back
+    phone.wait_for_function("() => locks.held === 1")
+    phone.get_by_role("button", name="Stop").click()
+    phone.wait_for_function("() => locks.held === 0")

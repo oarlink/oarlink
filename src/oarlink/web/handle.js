@@ -12,6 +12,7 @@ const QUIET_MS = 2000;  // no sample for this long: the phone stopped measuring
 let queue = [], count = 0, running = false, sending = false, refused = "";
 let lastSample = 0, startedAt = 0, awaySince = 0, missed = 0, lost = false;
 let offline = "", strokes = 0, strokesFrom = null;
+let wakeLock = null, askingLock = false, mayGoOff = false;
 
 if (!window.isSecureContext) {
   $("insecure").hidden = false;
@@ -89,6 +90,9 @@ function now() {  // what is going on: [kind, title, text]
   const gone = lost ? " Some of it is lost: Oarlink was out of reach too long."
     : missed ? ` ${secs(missed)} missed while the page was closed or the screen was off.` : "";
   if (offline) return ["wait", "Measuring, not sending", "Oarlink is out of reach. What is measured stays here and goes when it is back." + gone];
+  if (mayGoOff) {
+    return ["wait", "Measuring, but the screen may go off", "Then the phone stops measuring. Turn off its battery saver, or let the screen stay on longer in its settings." + gone];
+  }
   return ["good", "Measuring", (strokes ? `${strokes} stroke${strokes === 1 ? "" : "s"} timed.` : "Your strokes are counted once you row.") + gone];
 }
 function show() {
@@ -105,11 +109,22 @@ function show() {
 setInterval(() => { $("rate").textContent = running ? count : "–"; count = 0; show(); }, 1000);
 setInterval(() => { if (queue.length) send(); }, 200);  // after Stop too, until all is sent
 
-let wakeLock = null;
+// A phone can refuse to keep its screen on, or take that back (saving its battery): ask again, and say so
 async function keepAwake() {
-  if (!navigator.wakeLock) return;
-  try { wakeLock = await navigator.wakeLock.request("screen"); } catch (e) { /* not given: fine */ }
+  if (!running || wakeLock || askingLock || document.visibilityState !== "visible") return;
+  askingLock = true;
+  try {
+    const lock = await navigator.wakeLock.request("screen");
+    lock.addEventListener("release", () => { if (wakeLock === lock) wakeLock = null; });
+    if (running) wakeLock = lock; else lock.release().catch(() => {});
+    mayGoOff = false;
+  } catch (e) {
+    mayGoOff = true;
+  } finally {
+    askingLock = false;
+  }
 }
+setInterval(keepAwake, 5000);
 document.addEventListener("visibilitychange", () => {
   if (!running) return;
   if (document.visibilityState === "hidden") { awaySince = performance.now(); return; }
@@ -126,6 +141,7 @@ $("go").addEventListener("click", async () => {
     running = false;
     $("go").textContent = "Start"; $("go").classList.remove("on");
     if (wakeLock) wakeLock.release().catch(() => {});
+    mayGoOff = false;
     return show();
   }
   refused = "";
