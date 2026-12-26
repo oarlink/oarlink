@@ -121,17 +121,18 @@ const seen = () => ({
   await wait(3000);
   out.waiting = seen();
   turn("ant", false);
-  await wait(30000);
+  // until it says so, not for a set time: a busy computer runs these fast clocks late
+  for (let i = 0; i < 1000 && seen().text === "Saving\u2026"; i++) await wait(1000);
   out.gave_up = seen();
   quiet = false;
   saveUnanswered();  // the page's next look at the Pi
-  await wait(2000);
+  for (let i = 0; i < 1000 && seen().text !== "Saved."; i++) await wait(100);
   out.answered = seen();
   quiet = true;
   turn("ant", true);
-  await wait(15000);
+  for (let i = 0; i < 1000 && !seen().text.startsWith("Not saved"); i++) await wait(100);
   turn("ant", false);  // put back as it was: nothing left to save
-  await wait(2000);
+  for (let i = 0; i < 1000 && seen().again; i++) await wait(100);
   out.put_back = seen();
   out.kept = stored.size;
   console.log(JSON.stringify(out));
