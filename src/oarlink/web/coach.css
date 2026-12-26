@@ -65,6 +65,22 @@ header #where { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: elli
         box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6); }
 #menu[hidden] { display: none; }
 #menu > * { flex: none; text-align: left; }
+/* On or off (26 Dec 2026, David: "Voice: off" could mean it is off or that a tap turns it off): a
+   switch, told by the knob's place and a tick, not by colour alone (WCAG 1.4.1) */
+#menu .sw { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+#menu .sw[hidden] { display: none; }
+#menu .sw::after { content: ""; flex: none; box-sizing: border-box; width: 3.1em; height: 1.8em; border-radius: .9em;
+  border: 2px solid #9a9a9a; font: 700 1em/1.5em system-ui, sans-serif; text-align: right; padding-right: .42em;
+  background: radial-gradient(circle at .75em 50%, #bdbdbd .5em, transparent .55em) no-repeat; }
+#menu .sw[aria-checked="true"]::after { content: "\2713" / ""; border-color: #43a047; color: #1b5e20;
+  background: radial-gradient(circle at calc(100% - .75em) 50%, #fff .62em, transparent .67em) no-repeat #43a047; }
+[data-theme="light"] #menu .sw::after { border-color: #757575;
+  background: radial-gradient(circle at .75em 50%, #757575 .5em, transparent .55em) no-repeat; }
+[data-theme="light"] #menu .sw[aria-checked="true"]::after { border-color: #2e7d32;
+  background: radial-gradient(circle at calc(100% - .75em) 50%, #fff .62em, transparent .67em) no-repeat #2e7d32; }
+@media (forced-colors: active) { #menu .sw[aria-checked="true"]::after { border-color: Highlight; color: Highlight; } }
+#menu .hint { width: 0; min-width: 100%; margin: -2px 0 4px; padding: 0 4px; font-size: 15px; line-height: 1.35; }
+#menu > button { min-height: 44px; }
 #menu #discardBtn { margin-top: 10px; border-color: var(--red); color: var(--red); }
 header #awake { color: var(--dim); white-space: nowrap; }
 
@@ -253,7 +269,8 @@ button.accent { border-color: var(--green); color: var(--green); }
 #pipVideo { position: fixed; width: 2px; height: 2px; opacity: 0; pointer-events: none; bottom: 0; right: 0; }
 a.btn { text-decoration: none; display: inline-block; }
 #note { color: var(--fg); } #note.warn { color: var(--amber); }
-#drillBtn.on, #doneBtn.ask { border-color: var(--amber); color: var(--amber); }
+#drillTag { color: var(--amber); white-space: nowrap; }
+#doneBtn.ask { border-color: var(--amber); color: var(--amber); }
 #doneBtn { min-width: 5.2em; }  /* as wide as Finish?: the header keeps still */
 #where .hr-ok { color: var(--green); }
 
@@ -479,7 +496,7 @@ button.zrow { width: 100%; background: none; border: 0; padding: 4px 0; text-ali
    only on Live: Sessions, Progress and Classes look like Devices and Settings. On a tablet held
    upright the bar has a line of its own. */
 header .site { margin-right: 10px; }
-body.away header > a, body.away #drillBtn, body.away #doneBtn, body.away #menuBtn, body.away #fullHint { display: none !important; }
+body.away header > a, body.away #drillTag, body.away #doneBtn, body.away #menuBtn, body.away #fullHint { display: none !important; }
 body.away header #note { margin-left: auto; }
 @media (min-width: 601px) and (max-width: 1000px) and (orientation: portrait) {
   header { flex-wrap: wrap; } header .site { flex: 1 0 100%; margin: 0; }

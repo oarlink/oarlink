@@ -20,6 +20,13 @@ the page's, so it stays in the same place from page to page. */
 /* The bar's own row on Devices and Settings, where the live page has its header */
 .site-row { display: flex; align-items: center; min-height: 48px;
   padding: max(clamp(8px, 1.6vmin, 18px), env(safe-area-inset-top)) max(clamp(8px, 1.6vmin, 18px), env(safe-area-inset-left)) 8px; }
+/* It stays in sight while the page scrolls (David, 26 Dec 2026), as it does on the live page; not on a
+   phone on its side, where it would take a sixth of the height, nor upright, where the bar is below */
+@media (min-height: 521px) and (min-width: 601px), (min-height: 521px) and (orientation: landscape) {
+  .site-row { position: sticky; top: 0; z-index: 9; background: #fff; border-bottom: 1px solid #ddd; margin-bottom: 8px; }
+  [data-theme="dark"] .site-row { background: #000; border-bottom-color: #333; }
+  html:has(.site-row) { scroll-padding-top: 5.5rem; }  /* a field in focus, a part jumped to: below it */
+}
 /* A phone on its side: little height, so a tighter bar */
 @media (max-height: 520px) and (orientation: landscape) {
   .site a { min-height: 44px; padding: 0 9px; font-size: 15px; }

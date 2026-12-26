@@ -271,7 +271,7 @@ def test_the_cue_sits_in_the_banner_and_done_keeps_its_place():
     html = (WEB / "coach.html").read_text(encoding="utf-8")
     banner = html[html.index('id="rBanner"') : html.index('id="rBanner"') + 400].split("</div></div>")[0]
     assert 'id="rCue"' in banner
-    buttons = [html.index(f'id="{b}"') for b in ("alertsBtn", "drillBtn", "doneBtn", "menuBtn")]
+    buttons = [html.index(f'id="{b}"') for b in ("alertsBtn", "drillTag", "doneBtn", "menuBtn")]
     assert buttons == sorted(buttons)  # what comes and goes stands before what stays
 
 

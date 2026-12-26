@@ -121,6 +121,10 @@ RELEARN_STROKES = 3  # this many drives in a row ending in a stop at another lev
 RELEARN_G = 0.015  # ... rest level (each within this of the one before)
 RELEARN_N = 40  # samples (0.4 s) such a stop lasts: an even part of the drive or the slide is shorter
 GAP_FILL_S = 0.5  # missing samples up to this long are filled in by a straight line
+# A weak signal loses samples all over the stroke, in holes too short for GAP_FILL_S. On 26 Dec 2026, at
+# -89 to -94 dBm, a third was missing and the strokes worked out went 95 cm and more, where the lidar beside
+# it saw 65: more missing than this and there is no position rather than a wrong one.
+MAX_MISSING = 0.2  # (0.15 also threw away a sixth of the strokes of a good row, 25 Dec)
 MAX_SEGMENT_S = 8.0  # longer from rest to rest: not a stroke
 MIN_TRAVEL_CM, MAX_TRAVEL_CM = 5.0, 110.0
 TOPS_N, TOPS_MIN = 9, 3  # strokes whose top in front gives the place of a pause there; at least this many
@@ -131,6 +135,8 @@ STRENGTH = 1000  # "signal strength" of a pod reading: always good (seat.good)
 BUFFER_READINGS = 90_000
 POD_SAMPLES_KEEP = 30  # newest <id>.pod.csv files kept (~2.3 MB per 30 min each)
 RETRY_S = 5.0
+SHARE_S = 30.0  # over how long the share of the samples that arrive is counted
+WEAK_SHARE = 0.85  # fewer than this arrive: many strokes get no position (MAX_MISSING)
 
 
 DATA, PACKED = 0x04, 0x1C  # one sample (x, y, z), or three in one message
@@ -381,8 +387,10 @@ class PodTrack:
 
     def _even(self, raw: list[tuple[float, float]]) -> tuple[list[float], list[float]] | None:
         """The samples every DT: a late burst spread back at the sample interval, missing samples
-        filled in by a straight line; None for a gap longer than GAP_FILL_S."""
+        filled in by a straight line; None for a gap longer than GAP_FILL_S, or too many missing."""
         times = [t for t, _ in raw]
+        if len(times) < (1 - MAX_MISSING) * (times[-1] - times[0]) / DT:
+            return None
         for i in range(len(times) - 2, -1, -1):
             times[i] = min(times[i], times[i + 1] - DT)
         gs = [g for _, g in raw]
@@ -740,6 +748,8 @@ class PodTrack:
             return
         v += self.forward * (x_g - mean) * G_CMS2 * step
         cm += v * step
+        if not BACK_CM - 5 * MIN_TRAVEL_CM <= cm <= BACK_CM + MAX_TRAVEL_CM:
+            return  # run away (samples missing): nothing more until the next cycle
         self._cycle = (t0, cm, v, mean)
         self._out(t, cm)
 
@@ -825,6 +835,8 @@ class PodSeatSensor:
         self.lsb_per_g = LSB_PER_G
         self.keep_every = 1
         self._kept = 0
+        self.share: float | None = None  # of the samples, how many arrived in the last SHARE_S
+        self._share_from: tuple[float, int] | None = None
         self.app_samples = 0  # samples read along while the app drives the pod
         self._ready = False  # connected and subscribed: the app's writes may go out
 
@@ -898,6 +910,8 @@ class PodSeatSensor:
         t = time.monotonic() if now is None else now
         raw_capture.POD.add(data, t)  # every message, all axes, kept beside the session (<id>.podraw.csv)
         samples = parse_all(data, self.lsb_per_g)
+        if samples and not self.app_driving:
+            self._count_share(t, len(samples))
         if samples and self.app_driving:
             self.app_samples += len(samples)
         for x in samples:
@@ -907,6 +921,25 @@ class PodSeatSensor:
             if self._kept == 0:
                 self.samples.add(t, x)
                 self.track.feed(t, x)
+
+    def _count_share(self, t: float, n: int) -> None:
+        since, had = self._share_from or (t, 0)
+        self._share_from = (since, had + n)
+        if t - since >= SHARE_S:
+            self.share = min(1.0, (had + n) * DT / (t - since))
+            self._share_from = None
+            if self.share < WEAK_SHARE:
+                log.info("Seat pod: only %.0f%% of its samples arrive", 100 * self.share)
+
+    @property
+    def problem(self) -> str | None:
+        """For Alerts, until the pod is heard well again (26 Dec 2026: a third of its samples missing)."""
+        if self.share is None or self.share >= WEAK_SHARE:
+            return None
+        return (
+            f"The signal of the seat pod is too weak: {self.share * 100:.0f}% of its readings arrive, "
+            "so many strokes aren't timed. Put the Pi closer to the rower."
+        )
 
     # ------------------------------------------------------------------ the copy for the Quiske app
 
@@ -1128,6 +1161,7 @@ class PodSeatSensor:
                 await self._describe(client)
                 await self._subscribe_all(client)
             self.track.restart()
+            self._share_from = None  # not over the time it was away
             self._ready = True
             if self.app_driving:
                 log.info("Seat pod %s: connected for the Quiske app, which drives it", link.address)

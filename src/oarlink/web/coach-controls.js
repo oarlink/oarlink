@@ -13,9 +13,10 @@ function sessionButtons(st) {
   hide($("discardBtn"), !(s && s.session));
   hide($("doneBtn"), !(s && s.session));
   if (s) {
-    put($("drillBtn"), `Drills: ${s.drill ? "on" : "off"}`);
-    $("drillBtn").classList.toggle("on", !!s.drill);
+    $("drillBtn").setAttribute("aria-checked", String(!!s.drill));
   }
+  hide($("drillHelp"), !s);
+  hide($("drillTag"), !(s && s.drill));  // in sight while it is on: the coach says nothing then
 }
 
 // Problems that stay until they are solved (a full SD card, a damaged settings file): a bar
@@ -96,8 +97,7 @@ async function sessionAction(action, on = true) {
     const answer = await r.json().catch(() => ({}));
     if (r.status === 401) return toLogin();
     if (!r.ok) return note(answer.error || `Failed (${r.status})`, true);
-    // The button says on or off; a word only on, on what it does (21 Dec 2026)
-    if (action === "drill") note(answer.drill ? "Drills: saved, without the coach's analysis" : "");
+    if (action === "drill") note("");  // the switch and the word in the header tell
     else if (action === "discard") note(answer.session ? "Session discarded (in the discarded folder)" +
       (answer.uploaded && answer.uploaded.length ? `; already uploaded to ${answer.uploaded.join(" and ")}: delete it there` : "")
       : "No session to discard");
@@ -164,12 +164,15 @@ $("doneBtn").addEventListener("click", () => {
 
 // ------------------------------------------------------------------ the menu
 // Options: how this screen works on this device, and Discard; a choice closes it, as does a tap
-// outside it or Escape.
+// outside it or Escape; a switch leaves it open, to see it change.
 (function menu() {
   const btn = $("menuBtn"), nav = $("menu");
   const set = (open) => { nav.hidden = !open; btn.setAttribute("aria-expanded", String(open)); };
   btn.addEventListener("click", (e) => { e.stopPropagation(); set(nav.hidden); });
-  nav.addEventListener("click", (e) => { if (e.target.closest("button, a")) set(false); });
+  nav.addEventListener("click", (e) => {
+    const hit = e.target.closest("button") || e.target.closest("a");
+    if (hit && !hit.classList.contains("sw")) set(false);
+  });
   document.addEventListener("click", (e) => { if (!nav.hidden && !nav.contains(e.target)) set(false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") set(false); });
 })();

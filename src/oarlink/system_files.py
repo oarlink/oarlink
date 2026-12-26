@@ -32,6 +32,7 @@ FILES = {
     "oarlink-os-updates.timer": f"{UNITS}/oarlink-os-updates.timer",
     "oarlink-os-updates-request.path": f"{UNITS}/oarlink-os-updates-request.path",
     "oarlink-os-updates-request.service": f"{UNITS}/oarlink-os-updates-request.service",
+    "oarlink-wifi.conf": "etc/NetworkManager/conf.d/oarlink-wifi.conf",
     "70-oarlink.rules": "etc/udev/rules.d/70-oarlink.rules",
 }
 # One line to paste on the Pi; the version that runs now, so nothing else changes. From a venv of the

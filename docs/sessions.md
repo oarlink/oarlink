@@ -4,7 +4,7 @@
 
 ## Saved sessions
 
-Every session is saved on the Pi, in `/var/lib/oarlink/sessions`; a running one is written every minute. A session starts with your first stroke and ends two minutes after your last, or when you tap **Done**. While rowing you can also mark it as **Drills** (saved and uploaded without the coach's analysis) or **Discard** it.
+Every session is saved on the Pi, in `/var/lib/oarlink/sessions`; a running one is written every minute. A session starts with your first stroke and ends two minutes after your last, or when you tap **Done**. Under **Options** you can also mark it as a **Drills session** (saved and uploaded without the coach's analysis) or **Discard** it.
 
 To remove a session later, open it and choose **Delete session** at the bottom. It then leaves Sessions and Progress. Its files go to `/var/lib/oarlink/sessions/discarded` on the Pi, so a mistake can be undone by moving them back. What was already sent to Strava or intervals.icu stays there: delete it there too.
 

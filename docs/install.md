@@ -102,7 +102,7 @@ For a new main version of Raspberry Pi OS (a new Debian name, such as after trix
 | Uninstall, keeping the settings | `sudo ~/oarlink-setup/bin/oarlink-setup --uninstall` (from a checkout: `sudo sh deploy/install.sh --uninstall`) |
 | Uninstall, settings too | the same with `--uninstall --purge`. Your saved sessions stay in `/var/lib/oarlink` until you delete them |
 
-A **Wi-Fi watchdog** comes with the install (on with `--enable`): it pings the router once a minute and reconnects after two silent minutes, as a Pi can drop off a mesh network without noticing.
+A **Wi-Fi watchdog** comes with the install (on with `--enable`): it pings the router once a minute and reconnects after two silent minutes, as a Pi can drop off a mesh network without noticing. The install also turns off the power saving of the Pi's Wi-Fi: with it, the Pi misses many of the questions who `<your-pi's-name>.local` is. If that address still fails now and then, use the Pi's IP address; your router lists it.
 
 **A hanging Oarlink** is restarted within a minute or two by systemd, and one that has grown far too large in memory restarts itself while nobody rows. `journalctl -u oarlink` says why.
 

@@ -18,7 +18,7 @@ The coach is on by default and works from the force curve: a SmartRow pulley, a 
   The small white marks at the edges are where the drive would end at the aim. At the right: how long the drive took, and the drive against the recovery.
 - **Planned workouts.** A FIT workout file in the workouts folder (`/var/lib/oarlink/workouts`, for example exported from intervals.icu) is followed from your next stroke, with each step's target, a countdown and beeps.
 - **Your numbers.** FTP, W′ and heart-rate zones from **Settings, Coach**, or from intervals.icu once linked. Without an FTP, the power zones are set from today's Easy rowing.
-- **On the page.** **Options, Voice** says the cues out loud (on that tablet or phone; off until you turn it on); **Live cues** off rows without cues, with the summary afterwards.
+- **On the page.** **Options, Spoken cues** says the cues out loud (on that tablet or phone; off until you turn it on); **Live cues** off rows without cues, with the summary afterwards.
 
 ## With a seat sensor
 

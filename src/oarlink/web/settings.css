@@ -121,7 +121,7 @@ ul.checks small { opacity: .75; font-size: .9rem; }
    section at a time on the right; on a phone the sections sit above, as a wrapping row */
 body.two-columns { max-width: 72rem; }
 .split { display: grid; grid-template-columns: 17rem 1fr; gap: 1.5rem; align-items: start; }
-#side { position: sticky; top: .5rem; display: flex; flex-direction: column; gap: .2rem; }
+#side { position: sticky; top: 5.5rem; display: flex; flex-direction: column; gap: .2rem; }
 #side a { display: flex; justify-content: space-between; gap: .6rem; align-items: baseline; min-height: 44px;
   padding: .6rem .8rem; border-radius: 10px; color: inherit; text-decoration: none; }
 #side a small { color: #666; font-size: .85rem; text-align: right; }

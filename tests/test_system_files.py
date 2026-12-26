@@ -38,7 +38,7 @@ def test_an_older_file_and_a_missing_one_are_named(tmp_path, caplog):
 
 def test_the_list_is_what_install_sh_installs():
     script = (DEPLOY / "install.sh").read_text(encoding="utf-8")
-    named = set(re.findall(r"\b[\w-]+\.(?:service|path|timer|rules|sh)\b", script)) | {
+    named = set(re.findall(r"\b[\w-]+\.(?:service|path|timer|rules|sh|conf)\b", script)) | {
         "oarlink-update",
         "os_updates.py",
     }

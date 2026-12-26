@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from oarlink import phases
-from oarlink.seat_pod import BACK_CM, G_CMS2, PodSeatSensor, PodTrack, parse
+from oarlink.seat_pod import BACK_CM, DT, G_CMS2, PodSeatSensor, PodTrack, parse
 from oarlink.settings import Settings
 
 DATA = Path(__file__).parent / "data" / "quiske_seat_2026-12-13.csv"
@@ -391,6 +391,41 @@ def _sleepy_pod(clock, idle_s=10.0, hub=None):
 
     sensor._run = run
     return sensor, runs
+
+
+def _stroke_samples(keep=lambda i: True):
+    """Ten strokes with a rest at the back, 100 samples a second; keep says which arrive."""
+    out, t = [], 0.0
+    shape = [0.0] * 60 + [0.12] * 60 + [-0.12] * 60 + [-0.5] * 25 + [0.0] * 20 + [0.5] * 25
+    for i in range(10 * len(shape)):
+        if keep(i):
+            out.append((t, shape[i % len(shape)]))
+        t += DT
+    return out
+
+
+def test_no_position_when_too_many_samples_are_missing():
+    """26 Dec 2026: with a third missing the pod gave strokes of 95 cm and more, the lidar 65."""
+    seen = {}
+    for name, keep in (("all", lambda i: True), ("two thirds", lambda i: i % 9 not in (2, 5, 6))):
+        track = PodTrack(lambda t, cm: None)
+        for t, g in _stroke_samples(keep):
+            track.feed(t, g)
+        seen[name] = track
+    assert seen["all"].strokes >= 8
+    assert seen["two thirds"].strokes == 0 and seen["two thirds"].why.get("gap", 0) >= 5
+
+
+def test_a_pod_that_is_hardly_heard_is_told_until_it_is_heard_well():
+    sensor = PodSeatSensor(None)
+    message = bytes([0x03, 0x04, 0, 0, 0, 0, 0, 0])
+    for i in range(3200):
+        if i % 3:
+            sensor.on_data(message, now=i * 0.01)
+    assert sensor.problem and "67%" in sensor.problem
+    for i in range(3200, 9800):
+        sensor.on_data(message, now=i * 0.01)
+    assert sensor.problem is None
 
 
 def test_the_pod_connects_only_once_rowing_starts():

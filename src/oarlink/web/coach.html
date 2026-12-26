@@ -44,7 +44,7 @@ and apart from Done. -->
   <button id="close" hidden>Close</button>
   <button id="fullHint" hidden title="More room for the numbers: hides the browser's bars">&#x26F6; Full screen</button>
   <button id="alertsBtn" hidden aria-haspopup="true" aria-expanded="false" aria-controls="alerts" title="What needs your attention">Alerts <b id="alertsN"></b></button>
-  <button id="drillBtn" hidden title="Mark this session as drills: saved and uploaded, without the coach's analysis">Drills: off</button>
+  <span id="drillTag" hidden>Drills session</span>
   <button id="doneBtn" hidden title="Finish this session now (a second tap confirms): saved and uploaded at once">Done</button>
   <button id="menuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="menu" title="How this screen works on this device">Options</button>
 </header>
@@ -55,10 +55,12 @@ and apart from Done. -->
   <button id="full" hidden title="Hide the browser's address bar (swipe from the top edge, or tap again, to leave)">Full screen</button>
   <button id="float" hidden title="Keep the coach in a floating window over other apps">Float</button>
   <button id="pipShapeBtn" hidden title="The floating window's shape: wide (5:4) or tall (4:5)">Shape: wide</button>
-  <button id="cuesBtn" title="The coach's cues while rowing; off: only the summary afterwards">Live cues: on</button>
-  <button id="voiceBtn" title="The coach says its cues out loud (on this device)">Voice: off</button>
-  <button id="beepBtn" title="Beeps at 3, 2, 1 and at the change of step of a planned workout (on this device)">Beeps: on</button>
+  <button id="cuesBtn" class="sw" role="switch" aria-checked="true" title="The coach's cues while rowing; off: only the summary afterwards">Live cues</button>
+  <button id="voiceBtn" class="sw" role="switch" aria-checked="false" title="The coach says its cues out loud (on this device)">Spoken cues</button>
+  <button id="beepBtn" class="sw" role="switch" aria-checked="true" title="Beeps at 3, 2, 1 and at the change of step of a planned workout (on this device)">Beeps</button>
   <button id="themeBtn" title="Dark, light, or as the device is set (on this device)">Theme: dark</button>
+  <button id="drillBtn" class="sw" role="switch" aria-checked="false" aria-describedby="drillHelp" hidden>Drills session</button>
+  <p id="drillHelp" class="hint" hidden>For technique drills. This session is saved without the coach's analysis.</p>
   <button id="discardBtn" class="danger" hidden title="Discard this session: not uploaded; its files go to the discarded folder on the Pi">Discard this session</button>
 </div>
 

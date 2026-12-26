@@ -24,6 +24,7 @@ POLKIT=/etc/polkit-1/rules.d/50-oarlink.rules
 WATCHDOG=/usr/local/sbin/oarlink-wifi-watchdog
 WATCHDOG_UNITS="/etc/systemd/system/oarlink-wifi-watchdog.service /etc/systemd/system/oarlink-wifi-watchdog.timer"
 UPDATER=/usr/local/sbin/oarlink-update
+WIFI_CONF=/etc/NetworkManager/conf.d/oarlink-wifi.conf
 UPDATE_UNITS="/etc/systemd/system/oarlink-update.path /etc/systemd/system/oarlink-update.service"
 OS_UPDATER=/usr/local/sbin/oarlink-os-updates
 OS_UNITS="oarlink-os-updates.service oarlink-os-updates.timer oarlink-os-updates-request.path oarlink-os-updates-request.service"
@@ -50,7 +51,7 @@ if [ "$UNINSTALL" -eq 1 ]; then
     for unit in $OS_UNITS; do rm -f "/etc/systemd/system/$unit"; done
     rm -f "$OS_UPDATER"
     rm -rf /var/lib/oarlink-os-updates
-    rm -f "$UNIT" "$UDEV" "$POLKIT" "$WATCHDOG" $WATCHDOG_UNITS "$UPDATER" $UPDATE_UNITS
+    rm -f "$UNIT" "$UDEV" "$POLKIT" "$WATCHDOG" $WATCHDOG_UNITS "$UPDATER" $UPDATE_UNITS "$WIFI_CONF"
     systemctl daemon-reload
     udevadm control --reload
     rm -rf "$PREFIX"
@@ -128,6 +129,12 @@ install -m 0644 "$HERE/oarlink.service" "$UNIT"
 install -m 0755 "$HERE/wifi_watchdog.sh" "$WATCHDOG"
 for unit in oarlink-wifi-watchdog.service oarlink-wifi-watchdog.timer; do
     install -m 0644 "$HERE/$unit" "/etc/systemd/system/$unit"
+done
+# Wi-Fi without power saving, so <name>.local keeps answering: now, and at every connection after this
+install -D -m 0644 "$HERE/oarlink-wifi.conf" "$WIFI_CONF"
+nmcli general reload conf >/dev/null 2>&1 || true
+for net in /sys/class/net/*/wireless; do
+    [ ! -d "$net" ] || iw dev "$(basename "$(dirname "$net")")" set power_save off 2>/dev/null || true
 done
 # Updates from Settings (selfupdate.py): the helper, and the unit that runs it when asked
 install -m 0755 -o root -g root "$HERE/oarlink-update" "$UPDATER"

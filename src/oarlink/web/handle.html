@@ -23,6 +23,18 @@
   .dim { color: #aaa; }
   .warn { color: #ffb300; }
   ol { padding-left: 1.2em; }
+  /* A phone on its side in a holder: how it goes on the left, large, and the button on the right */
+  @media (orientation: landscape) and (max-height: 500px) {
+    body { padding: 12px max(20px, env(safe-area-inset-right)) 12px max(20px, env(safe-area-inset-left)); }
+    main { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); column-gap: 20px; align-items: start; }
+    h1, #insecure { grid-column: 1 / -1; }
+    h1 { margin-bottom: 6px; }
+    #state { grid-column: 1; grid-row: 3 / span 2; margin: 6px 0; }
+    #go { grid-column: 2; grid-row: 3; margin: 6px 0; }
+    #rate-line { grid-column: 2; grid-row: 4; margin: 6px 0; text-align: center; }
+    #steps { grid-column: 1 / -1; margin: 6px 0; }
+    #state.good .big { font-size: 40px; }
+  }
 </style>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
@@ -42,7 +54,7 @@
   <div class="big"><span id="sign" aria-hidden="true"></span> <span id="title" role="status">Not measuring</span></div>
   <p id="msg">Tap Start before you strap the phone to the handle.</p>
 </div>
-<p class="dim"><span id="rate">–</span> samples a second</p>
+<p class="dim" id="rate-line"><span id="rate">–</span> samples a second</p>
 </main>
 <script src="/to-login.js"></script>
 <script src="/handle.js"></script>

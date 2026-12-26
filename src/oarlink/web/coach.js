@@ -830,13 +830,20 @@ function say(text) {
   const u = new SpeechSynthesisUtterance(tr(text).toLowerCase());
   u.lang = window.oarlinkLang.locale || "en-GB";
   u.rate = 1.05;
+  // After a page loads, a browser may keep quiet until the first tap: say so, and say the cue later
+  u.onerror = (e) => {
+    if (e.error === "interrupted" || e.error === "canceled") return;
+    lastSaid = { text: "", at: 0 };
+    note(e.error === "not-allowed" ? "Tap the screen once to hear the spoken cues"
+      : "This device can't speak the cues: check its text-to-speech settings", true);
+  };
   speechSynthesis.cancel();
   speechSynthesis.speak(u);
 }
 const voiceBtn = $("voiceBtn"), cuesBtn = $("cuesBtn");
 const showVoice = () => {
-  voiceBtn.textContent = `Voice: ${voiceOn ? "on" : "off"}`;
-  cuesBtn.textContent = `Live cues: ${cuesOn ? "on" : "off"}`;
+  voiceBtn.setAttribute("aria-checked", String(voiceOn));
+  cuesBtn.setAttribute("aria-checked", String(cuesOn));
   voiceBtn.hidden = !cuesOn || !("speechSynthesis" in window);
 };
 showVoice();
@@ -864,7 +871,7 @@ themeBtn.addEventListener("click", () => {
 window.addEventListener("storage", showTheme);
 window.addEventListener("oarlink-theme", showTheme);
 const beepBtn = $("beepBtn");
-const showBeeps = () => { beepBtn.textContent = `Beeps: ${beepsOn ? "on" : "off"}`; };
+const showBeeps = () => { beepBtn.setAttribute("aria-checked", String(beepsOn)); };
 showBeeps();
 beepBtn.addEventListener("click", () => {
   beepsOn = !beepsOn; showBeeps(); audioReady();

@@ -1217,6 +1217,7 @@ class Runtime:
                 problems=lambda: [
                     *self.problems,
                     *([found] if (found := getattr(source, "problem", None)) else []),
+                    *([weak] if (weak := getattr(getattr(coach, "pod", None), "problem", None)) else []),
                     *health.problems(),
                     *system_updates.problems(),
                     *(uploader.problems() if uploader is not None else []),
