@@ -331,6 +331,16 @@ def test_a_wrong_number_is_said_at_its_field(browser, new_oarlink, size):
     context.close()
 
 
+@pytest.mark.parametrize("typed, kept", [("82", 82), ("82.5", 82.5), ("82,55", 82.6)])
+def test_a_weight_with_and_without_a_decimal(browser, new_oarlink, typed, kept):
+    context, page, _ = at_the_coach(browser, new_oarlink)
+    page.fill("#w-weight", typed)
+    page.click("#next")
+    page.locator("#s-links").wait_for()
+    assert coach_settings(page)["weight_kg"] == kept
+    context.close()
+
+
 def test_the_coach_off_asks_for_no_numbers(browser, new_oarlink):
     context, page, _ = at_the_coach(browser, new_oarlink)
     page.fill("#w-maxhr", "18")
