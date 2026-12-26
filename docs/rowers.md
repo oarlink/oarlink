@@ -42,7 +42,7 @@ The SmartRow pulley on a WaterRower, over Bluetooth. Oarlink reads its force cur
 
 ### SmartRow Power Handle
 
-Not supported yet. The Power Handle has the same Bluetooth service as the pulley, but it starts in another way, and how it sends its force curve is not known. When Oarlink finds one, an alert says so and Oarlink looks on for another rower. Do you have one? [Record its messages](#record-the-bluetooth-messages) while the SmartRow app uses it.
+Not supported yet. The Power Handle has the same Bluetooth service as the pulley, but it starts in another way, and how it sends its force curve is not known. When Oarlink finds one, an alert says so and Oarlink looks on for another rower. Do you have one? [Record its messages](#record-the-bluetooth-messages) while the SmartRow app (6.0 or later) uses it: row about ten strokes, stop, then press each button once, a few seconds apart, and note the order. Its buttons send something too, and nobody has described that yet.
 
 ### PowerPulley
 
