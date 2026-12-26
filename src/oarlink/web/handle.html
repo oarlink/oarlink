@@ -23,7 +23,8 @@
   .dim { color: #aaa; }
   .warn { color: #ffb300; }
   ol { padding-left: 1.2em; }
-  /* A phone on its side in a holder: how it goes on the left, large, and the button on the right */
+  /* A phone on its side in a holder: how it goes on the left, large, and the button on the right. The
+     steps come below: the browser's bars leave an iPhone some 290 px (David, 26 Dec 2026) */
   @media (orientation: landscape) and (max-height: 500px) {
     body { padding: 12px max(20px, env(safe-area-inset-right)) 12px max(20px, env(safe-area-inset-left)); }
     main { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); column-gap: 20px; align-items: start; }
@@ -32,7 +33,7 @@
     #state { grid-column: 1; grid-row: 3 / span 2; margin: 6px 0; }
     #go { grid-column: 2; grid-row: 3; margin: 6px 0; }
     #rate-line { grid-column: 2; grid-row: 4; margin: 6px 0; text-align: center; }
-    #steps { grid-column: 1 / -1; margin: 6px 0; }
+    #steps { grid-column: 1 / -1; grid-row: 5; margin: 6px 0; }
     #state.good .big { font-size: 40px; }
   }
 </style>
