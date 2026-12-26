@@ -104,6 +104,44 @@ class SensorTest(unittest.TestCase):
             self.assertTrue(self.wait_for(lambda: len(opened) >= 2))
             s.stop()
 
+    def test_a_connection_that_stalls_is_opened_again(self):
+        """26 Dec 2026, a lidar on a 5 m active cable: silent every few seconds, without an error."""
+        opened = []
+
+        def opener(port):
+            opened.append(FakePort(b"".join(frame(cm) for cm in range(34, 44))))
+            return opened[-1]
+
+        s = seat.SeatSensor("auto", opener=opener, ports=lambda: ["/dev/ttyUSB0"])
+        s.start()
+        self.assertTrue(self.wait_for(lambda: len(opened) >= 4))
+        s.stop()
+        self.assertTrue(s.stalls >= 3 and s.connected)
+        self.assertTrue(all(p.closed for p in opened[:-2]))
+        self.assertEqual([r[2] for r in s.since(0)][-20:], [*range(34, 44)] * 2)
+
+    def test_a_lidar_that_falls_silent_is_looked_for_again(self):
+        opened = []
+
+        def opener(port):
+            opened.append(port)
+            return FakePort(b"".join(frame(50) for _ in range(10)) if len(opened) in (1, 30) else b"")
+
+        s = seat.SeatSensor("auto", opener=opener, ports=lambda: ["/dev/ttyUSB0"])
+        with (
+            mock.patch.object(seat, "PROBE_S", 0.02),
+            mock.patch.object(seat, "GONE_S", 0.2),
+            mock.patch.object(seat, "RETRY_S", 0.01),
+        ):
+            s._stop.wait = lambda t: s._stop.is_set()
+            s.start()
+            self.assertTrue(self.wait_for(lambda: s.seq > 0))
+            self.assertTrue(self.wait_for(lambda: not s.connected))
+            before = s.seq
+            self.assertTrue(self.wait_for(lambda: s.seq > before))
+            s.stop()
+        self.assertFalse(s._ignored)
+
     def test_auto_tries_only_usb_serial_adapters(self):
         from types import SimpleNamespace as P
 

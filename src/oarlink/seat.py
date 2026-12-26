@@ -33,7 +33,7 @@ import time
 from collections import deque
 from collections.abc import Callable
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 from . import serial_ports
 
@@ -48,6 +48,12 @@ BUFFER_READINGS = 90_000  # ~15 min at 100 readings/s: covers a session's first 
 PROBE_S = 1.5  # how long a port is listened to before deciding it is not a TF-Luna
 PROBE_FRAMES = 3  # good frames needed in that time
 RETRY_S = 10.0  # look for the lidar again this often while it isn't there
+# A USB connection that stalls (seen every 2 s on average with a Pi 3 and a 5 m active cable, 26 Dec
+# 2026) stays silent without an error; opened again it goes on at once.
+STALL_S = 0.05  # silence that means so: 5 readings missed...
+STALL_READINGS = 6  # ...or this many, on a lidar set to send fewer a second
+GONE_S = 3.0  # still silent after opening it again: the lidar itself is gone
+STALL_LOG_S = 300.0  # how often the log says how many times it stalled
 OWNER = "seat sensor"
 LEAD_S = 5.0  # readings kept from before a session's first stroke
 SEAT_KEEP = 100  # newest seat files kept (~3 MB per 30 min each)
@@ -93,7 +99,7 @@ def good(cm: float, strength: int) -> bool:
 def _open_serial(port: str):
     import serial  # pyserial, imported here so the bridge runs without it when the sensor is off
 
-    ser = serial.Serial(None, BAUD, timeout=0.05)  # not opened yet: DTR and RTS set first
+    ser = serial.Serial(None, BAUD, timeout=0.02)  # not opened yet: DTR and RTS set first
     ser.dtr = False
     ser.rts = False
     ser.port = port
@@ -128,10 +134,13 @@ class SeatSensor:
         self.seq = 0  # readings so far (the last one's seq)
         self.port: str | None = None  # in use, while connected
         self.bad_checksum = 0
+        self.stalls = 0  # times the port was opened again because it had gone silent
+        self._ser: Any = None  # the open port, for the reading thread
         self._lock = threading.Lock()  # the reading thread appends while the bridge reads
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._ignored: set[str] = set()  # ports found not to be a TF-Luna (until unplugged)
+        self._lidars: set[str] = set()  # ports that sent a good reading: never ignored
 
     @property
     def connected(self) -> bool:
@@ -183,6 +192,8 @@ class SeatSensor:
                 frames += len(parser.feed(ser.read(64)))
         except Exception:
             frames = 0
+        if frames:
+            self._lidars.add(port)
         if frames < PROBE_FRAMES:
             ser.close()
             return None
@@ -199,7 +210,7 @@ class SeatSensor:
                 if found:
                     break
                 serial_ports.release(port, OWNER)
-                if self.setting.lower() == "auto":
+                if self.setting.lower() == "auto" and port not in self._lidars:
                     self._ignored.add(port)
                     log.info("Seat sensor: %s is not a TF-Luna lidar; left alone", port)
             if not found:
@@ -212,27 +223,30 @@ class SeatSensor:
                     warned = True
                 self._stop.wait(RETRY_S)
                 continue
-            ser, parser = found
+            self._ser, parser = found
             self.port = port
             warned = False
             log.info("Seat sensor: TF-Luna lidar on %s", os.path.realpath(port))
             try:
-                self._read(ser, parser)
+                self._read(port, parser)
             except Exception as exc:
                 log.warning("Seat sensor stopped (%s); looking for it again", exc)
             finally:
                 self.port = None
                 try:
-                    ser.close()
+                    self._ser.close()
                 except Exception:
                     pass
                 serial_ports.release(port, OWNER)
             self._stop.wait(1.0)
 
-    def _read(self, ser, parser: FrameParser) -> None:
+    def _read(self, port: str, parser: FrameParser) -> None:
+        heard = opened = time.monotonic()  # the last reading; when the port was last opened
+        usual = 0.0  # between two arrivals
+        told, stalls = float("-inf"), 0
         while not self._stop.is_set():
-            waiting = getattr(ser, "in_waiting", 0) or 0
-            data = ser.read(max(1, waiting))
+            waiting = getattr(self._ser, "in_waiting", 0) or 0
+            data = self._ser.read(max(1, waiting))
             now = time.monotonic()
             frames = parser.feed(data)
             if frames:
@@ -240,6 +254,25 @@ class SeatSensor:
                     for cm, strength in frames:
                         self.seq += 1
                         self.readings.append((self.seq, now, cm, strength))
+                if heard >= opened:  # not the silence of a stall
+                    usual += (now - heard - usual) / 20
+                heard = now
+            elif not data and now - max(heard, opened) > max(STALL_S, STALL_READINGS * usual):
+                if now - heard > GONE_S:
+                    raise OSError("no readings any more")
+                self._ser.close()
+                self._ser = self._open(port)
+                parser.buf.clear()  # half a reading from before
+                opened = time.monotonic()
+                self.stalls += 1
+                stalls += 1
+                if now - told > STALL_LOG_S:
+                    log.info(
+                        "Seat sensor: the USB connection stalled (%d since the last message); opened again, "
+                        "it goes on. Often? Try a shorter cable or another USB port",
+                        stalls,
+                    )
+                    told, stalls = now, 0
             self.bad_checksum = parser.bad_checksum
 
 
