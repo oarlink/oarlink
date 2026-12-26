@@ -1132,6 +1132,7 @@ class WebServer:
         try:
             return settings_mod.from_dict(current)
         except ValueError as exc:
+            log.info("Settings from the web page refused: %s", exc)
             return self._json({"error": str(exc)}, 400)
 
     async def _radio_plan(self, request: web.Request) -> web.Response:

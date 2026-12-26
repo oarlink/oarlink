@@ -38,7 +38,7 @@ has just installed Oarlink. Everything here can be changed later on the Settings
     <h2>Which rower do you have?</h2>
     <fieldset class="choices">
       <legend class="sr">Rower</legend>
-      <label class="choice"><input type="radio" name="rower" value="auto"> <b>Find it myself</b>
+      <label class="choice"><input type="radio" name="rower" value="auto"> <b>Let Oarlink find it</b>
         <span>Oarlink looks for a SmartRow, then a WaterRower S4/S5 or Concept2 on USB, then a Bluetooth rower.</span></label>
       <label class="choice"><input type="radio" name="rower" value="s4"> <b>WaterRower S4/S5 monitor</b>
         <span>The monitor connected to the Pi with a USB cable.</span></label>
@@ -107,7 +107,7 @@ has just installed Oarlink. Everything here can be changed later on the Settings
     <h2>Heart rate and room</h2>
     <fieldset class="choices">
       <legend class="sr">Heart-rate strap</legend>
-      <label class="choice"><input type="radio" name="strap" value="both"> <b>Find my strap myself</b>
+      <label class="choice"><input type="radio" name="strap" value="both"> <b>Let Oarlink find my strap</b>
         <span>Bluetooth or ANT+, whichever is there.</span></label>
       <label class="choice"><input type="radio" name="strap" value="ble"> <b>Bluetooth strap</b>
         <span>Such as a Polar H10: also the beat-to-beat intervals, for HRV.</span></label>
@@ -124,10 +124,16 @@ has just installed Oarlink. Everything here can be changed later on the Settings
     <label class="choice"><input type="checkbox" role="switch" id="w-coach"> <b>Coach my intervals</b>
       <span>Finds your hard efforts, cues during them and sums them up. Needs a rower that measures the force curve: a SmartRow, a Concept2 or a flywheel sensor.</span></label>
     <div id="coach-numbers">
-      <label>Your rowing FTP in watts <span class="muted">(empty: from intervals.icu once linked)</span>
-        <input type="number" id="w-ftp" min="0" max="1000" inputmode="numeric"></label>
-      <label>Your maximum heart rate <span class="muted">(empty: from intervals.icu once linked)</span>
-        <input type="number" id="w-maxhr" min="0" max="230" inputmode="numeric"></label>
+      <p class="muted">You can leave these empty and fill them in later, under Settings.</p>
+      <label class="field"><span class="name">Body weight</span>
+        <span class="unit-input"><input type="text" id="w-weight" data-min="30" data-max="200" inputmode="decimal" autocomplete="off"><span class="unit">kg</span></span>
+        <small class="help">For force per kg and weight-corrected test times.</small></label>
+      <label class="field"><span class="name">Maximum heart rate</span>
+        <span class="unit-input"><input type="text" id="w-maxhr" data-min="100" data-max="230" inputmode="numeric" autocomplete="off"><span class="unit">bpm</span></span>
+        <small class="help">Empty: taken from intervals.icu, once linked.</small></label>
+      <label class="field"><span class="name">Rowing FTP</span>
+        <span class="unit-input"><input type="text" id="w-ftp" data-min="50" data-max="1000" inputmode="numeric" autocomplete="off"><span class="unit">W</span></span>
+        <small class="help">The power you can hold for an hour. Empty: taken from intervals.icu, once linked.</small></label>
     </div>
   </section>
 
@@ -168,6 +174,7 @@ has just installed Oarlink. Everything here can be changed later on the Settings
 
   <p id="message" role="status" aria-live="polite"></p>
   <div class="setup-actions">
+    <p id="restart-note" class="muted" hidden>Saving restarts Oarlink, which takes about 15 seconds. This page waits for it and then goes on by itself.</p>
     <button type="button" id="back">Back</button>
     <button type="button" id="next" class="primary">Next</button>
   </div>

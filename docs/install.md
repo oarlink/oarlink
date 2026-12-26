@@ -60,7 +60,7 @@ Stop other bridges (PiRowFlo, SmartRowBridge) before enabling Oarlink: it takes 
 Open **http://\<your-pi's-name\>.local/** on a tablet or phone on the same Wi-Fi. The first visit sets Oarlink up step by step:
 
 1. **A PIN** of 6 to 12 digits, typed on a number pad. Every device asks for it once, before it shows anything, and then stays logged in for six months after you last used it. Rowing itself, your apps and the saving of sessions go on without anyone logged in.
-2. **Your rower**: "Find it myself", or a specific one.
+2. **Your rower**: "Let Oarlink find it", or a specific one.
 3. **Apps and watches**: what Oarlink offers.
 4. **Heart rate**: ANT+, Bluetooth, or both.
 5. **The coach**: your FTP and heart-rate figures, or taken from intervals.icu.

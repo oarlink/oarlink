@@ -271,3 +271,71 @@ def test_all_sessions_are_downloaded_and_put_back(browser, waiting, tmp_path):
     page.get_by_text("1 session already on the Pi, left as it was.").wait_for()
     assert errors == []
     context.close()
+
+
+@pytest.fixture
+def new_oarlink(tmp_path):
+    def change(s):
+        s.source.kind = "auto"
+
+    oarlink = Oarlink(tmp_path, change=change)
+    yield oarlink
+    oarlink.stop()
+
+
+def at_the_coach(browser, oarlink, size="tablet", locale="en-US"):
+    context, page, errors = opened(browser, oarlink, size, locale=locale)
+    page.route("**/api/restart", lambda route: route.fulfill(json={"ok": True}))
+    page.goto(oarlink.url + "/setup")
+    page.locator("#s-rower").wait_for()
+    for _ in range(3):
+        page.click("#next")
+    page.locator("#s-coach").wait_for()
+    return context, page, errors
+
+
+def coach_settings(page):
+    return page.evaluate("fetch('/api/settings').then((r) => r.json()).then((d) => d.settings.coach)")
+
+
+def test_the_coachs_numbers_may_stay_empty(browser, new_oarlink):
+    context, page, errors = at_the_coach(browser, new_oarlink)
+    assert page.locator("#restart-note").is_visible()
+    page.click("#next")
+    page.locator("#s-links").wait_for()
+    saved = coach_settings(page)
+    assert (saved["weight_kg"], saved["max_hr"], saved["ftp_w"]) == (0, 0, 0)
+    check(page, errors)
+    context.close()
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_a_wrong_number_is_said_at_its_field(browser, new_oarlink, size):
+    context, page, errors = at_the_coach(browser, new_oarlink, size, locale="nl-NL")
+    page.fill("#w-weight", "82,5")
+    page.fill("#w-maxhr", "18")
+    page.click("#next")
+    assert "Van 100 tot 230 bpm, of laat het leeg." in page.locator("#coach-numbers").text_content()
+    assert page.evaluate("document.activeElement.id") == "w-maxhr"
+    bottom = "(s) => document.querySelector(s).getBoundingClientRect().bottom"
+    top = page.evaluate("document.querySelector('.setup-actions').getBoundingClientRect().top")
+    assert page.evaluate(bottom, "#w-maxhr") <= top  # not behind the buttons
+    assert page.locator("#s-coach").is_visible() and coach_settings(page)["weight_kg"] == 0
+    check(page, errors)
+    page.fill("#w-maxhr", "181")
+    assert page.locator(".field-error:visible").count() == 0
+    page.click("#next")
+    page.locator("#s-links").wait_for()
+    saved = coach_settings(page)
+    assert (saved["weight_kg"], saved["max_hr"], saved["ftp_w"]) == (82.5, 181, 0)
+    context.close()
+
+
+def test_the_coach_off_asks_for_no_numbers(browser, new_oarlink):
+    context, page, _ = at_the_coach(browser, new_oarlink)
+    page.fill("#w-maxhr", "18")
+    page.uncheck("#w-coach")
+    assert not page.locator("#coach-numbers").is_visible()
+    page.click("#next")
+    page.locator("#s-links").wait_for()
+    context.close()

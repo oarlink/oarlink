@@ -10,7 +10,10 @@ async function api(path, body) {
   const options = body === undefined ? { cache: "no-store" } : {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   };
-  const response = await fetch(path, options);
+  if (AbortSignal.timeout) options.signal = AbortSignal.timeout(30000);  // without an answer the button stayed off, unsaid
+  let response;
+  try { response = await fetch(path, options); }
+  catch (e) { throw new Error("Oarlink does not answer. Check that the Pi is on, then try again."); }
   const data = await response.json().catch(() => ({}));
   if (response.status === 401) { toLogin(); return new Promise(() => {}); }  // this page goes
   if (!response.ok) { const e = new Error(data.error || response.statusText); e.status = response.status; throw e; }
@@ -33,6 +36,7 @@ function drawSteps() {
 function go(i) {
   at = Math.max(0, Math.min(steps.length - 1, i));
   for (const id of ORDER) $(id).hidden = id !== steps[at];
+  $("restart-note").hidden = steps[at] !== "s-coach";
   $("back").hidden = at === 0 || steps[at] === "s-links" || steps[at] === "s-done";
   const id = steps[at];
   $("next").textContent = id === "s-pin" ? "Choose this PIN"
@@ -60,8 +64,10 @@ function fill(s) {
   $("w-temp").checked = s.temperature.ant;
   $("w-coach").checked = s.coach.enabled;
   $("w-ftp").value = s.coach.ftp_w || "";
+  $("w-weight").value = String(s.coach.weight_kg || "").replace(".", decimal);
   $("w-maxhr").value = s.coach.max_hr || "";
   rowerRows();
+  coachRows();
 }
 
 const BRAND_NOTES = {  // what else a brand needs before it works
@@ -87,11 +93,51 @@ function rowerRows() {
 }
 for (const el of document.querySelectorAll("input[name=rower], #w-brand")) el.addEventListener("change", rowerRows);
 
+// The coach's numbers (26 Dec 2026, David's first visit): all may stay empty, and a wrong one is said at
+// its own field. Text fields, as a number field gives the page nothing at all for "82,5" or "180 bpm".
+const decimal = window.oarlinkLang.decimal;
+const NUMBERS = ["w-weight", "w-maxhr", "w-ftp"];
+const typed = (id) => $(id).value.trim().replace(",", ".");
+function coachRows() { $("coach-numbers").hidden = !$("w-coach").checked; }
+$("w-coach").addEventListener("change", coachRows);
+
+function errorAt(input, text) {
+  const holder = input.closest("label");
+  let el = holder.querySelector(".field-error");
+  if (!el) {
+    el = document.createElement("small");
+    el.className = "field-error";
+    el.setAttribute("role", "alert");
+    holder.append(el);
+  }
+  el.textContent = text;
+  el.hidden = !text;
+  input.setAttribute("aria-invalid", text ? "true" : "false");
+}
+
+function checkNumber(id) {  // true: empty or fine
+  const input = $(id), text = typed(id), v = Number(text);
+  const { min, max } = input.dataset;
+  const unit = input.nextElementSibling.textContent;
+  const fine = $("coach-numbers").hidden || text === "" || (v >= Number(min) && v <= Number(max));
+  errorAt(input, fine ? "" : `From ${min} to ${max} ${unit}, or leave it empty.`);
+  return fine;
+}
+for (const id of NUMBERS) {
+  $(id).addEventListener("change", () => checkNumber(id));
+  $(id).addEventListener("input", () => { if ($(id).getAttribute("aria-invalid") === "true") checkNumber(id); });
+}
+
 function changes() {
   const kind = rowerKind();
   const strap = (document.querySelector("input[name=strap]:checked") || {}).value || "both";
   const bike = $("w-bike").checked;
-  const number = (id, max) => { const v = parseInt($(id).value, 10); return v > 0 && v <= max ? v : 0; };
+  const coach = { enabled: $("w-coach").checked };
+  if (coach.enabled) {  // off: its numbers stay as they are
+    coach.weight_kg = Math.round(Number(typed("w-weight")) * 10) / 10;
+    coach.max_hr = Math.round(Number(typed("w-maxhr")));
+    coach.ftp_w = Math.round(Number(typed("w-ftp")));
+  }
   return {
     source: kind === "kettler" ? { kind, rower_address: $("w-address").value.trim() } : { kind },
     outputs: {
@@ -100,7 +146,7 @@ function changes() {
     },
     heart_rate: { ant_strap: strap === "both" || strap === "ant", ble_strap: strap === "both" || strap === "ble" },
     temperature: { ant: $("w-temp").checked },
-    coach: { enabled: $("w-coach").checked, ftp_w: number("w-ftp", 1000), max_hr: number("w-maxhr", 230) },
+    coach,
     sessions: { save: true },
   };
 }
@@ -115,7 +161,7 @@ async function restart() {  // the server says so when somebody rows (setup open
 }
 
 async function backUp() {  // Oarlink restarts after saving: wait until it answers again
-  say("Oarlink restarts…");
+  say("Saved. Oarlink restarts now, about 15 seconds. This page goes on by itself.");
   await new Promise((r) => setTimeout(r, 2000));
   for (let i = 0; i < 60; i++) {
     try { info = await api("/api/settings"); say(""); return true; } catch (e) { /* not yet */ }
@@ -210,6 +256,9 @@ async function next() {
     } else if (id === "s-rower") {
       if (rowerKind() === "kettler" && !$("w-address").value.trim()) { $("w-address").focus(); return say("Fill in the Kettler's Bluetooth address.", true); }
     } else if (id === "s-coach") {
+      const wrong = NUMBERS.filter((n) => !checkNumber(n));
+      if (wrong.length) { $(wrong[0]).focus(); return say("Not saved yet: one of the numbers can't be right.", true); }
+      say("Saving…");
       const saved = await api("/api/settings", changes());
       if (saved.needs_restart.length) {
         await restart();

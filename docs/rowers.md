@@ -2,7 +2,7 @@
 
 [Back to the documentation](README.md)
 
-Oarlink reads one rower at a time. Choose it under **Settings, Rower**: first the kind, then the model when there is more than one. Or leave it on **Find it myself**: Oarlink looks for a SmartRow, then a WaterRower S4/S5 or Concept2 on USB, then a Bluetooth rower, and takes one it knows before a new one.
+Oarlink reads one rower at a time. Choose it under **Settings, Rower**: first the kind, then the model when there is more than one. Or leave it on **Let Oarlink find it**: Oarlink looks for a SmartRow, then a WaterRower S4/S5 or Concept2 on USB, then a Bluetooth rower, and takes one it knows before a new one.
 
 | Rower | How it connects | Force curve (for the coach) |
 |---|---|---|
@@ -20,11 +20,11 @@ Oarlink reads one rower at a time. Choose it under **Settings, Rower**: first th
 
 The S4 monitor on a USB cable to the Pi. It reports no battery and stays on while its cable is in: pull the cable from the S4 after rowing.
 
-An **S5** should work the same way: WaterRower's USB protocol covers both, and Oarlink recognises it on the cable. Not tried yet: that document lists only the S4's memory addresses, so check the numbers against the monitor. Choose **WaterRower S4/S5 monitor**, or **Find it myself**.
+An **S5** should work the same way: WaterRower's USB protocol covers both, and Oarlink recognises it on the cable. Not tried yet: that document lists only the S4's memory addresses, so check the numbers against the monitor. Choose **WaterRower S4/S5 monitor**, or **Let Oarlink find it**.
 
 ## WaterRower ComModule
 
-WaterRower's Bluetooth module on the monitor. It is an [FTMS rower](#any-other-bluetooth-rower), so **Find it myself** finds it too.
+WaterRower's Bluetooth module on the monitor. It is an [FTMS rower](#any-other-bluetooth-rower), so it is also found with **Let Oarlink find it**.
 
 ## WaterRower A1
 
@@ -48,7 +48,7 @@ Not supported yet. The Power Handle has the same Bluetooth service as the pulley
 
 The newer pulley of the WaterRower Performance Ergometer, which shows up over Bluetooth as `WR-TFP-` and four more characters. Nobody has tried it with Oarlink, and how it sends its numbers is not published. Do you have one? These help, in this order:
 
-1. Whether Oarlink finds it with **Find it myself**, and what it then shows while you row.
+1. Whether it is found with **Let Oarlink find it**, and what it then shows while you row.
 2. What it tells about itself: with the free app nRF Connect on a phone, scan, open the pulley, and take screenshots of the scan result and of the list of services.
 3. Its firmware version, as its app shows it.
 4. [A recording of its messages](#record-the-bluetooth-messages) while its app uses it.
@@ -110,7 +110,7 @@ The monitor sends one message per stroke: distance, pace, stroke rate and power.
 
 ### Technogym SkillRow
 
-**Not tried on a SkillRow yet.** It is an [FTMS rower](#any-other-bluetooth-rower), so choose **Any other Bluetooth rower**, or leave it on **Find it myself**. It also sends the force of each stroke, in a form [skillrow](https://github.com/tigerstrake/skillrow) describes. What those numbers are in newtons isn't known, so Oarlink shows the curve without a unit: the coach judges its shape and compares your strokes, but there is no peak force, no force per kg, no force in the FIT file and no curve on the PM5 that apps see. The SkillRow gives no stroke length, so the coach says nothing about that. If you have one, [tell us](https://github.com/oarlink/oarlink/issues/new?template=hardware-report.yml) what you see.
+**Not tried on a SkillRow yet.** It is an [FTMS rower](#any-other-bluetooth-rower), so choose **Any other Bluetooth rower**, or leave it on **Let Oarlink find it**. It also sends the force of each stroke, in a form [skillrow](https://github.com/tigerstrake/skillrow) describes. What those numbers are in newtons isn't known, so Oarlink shows the curve without a unit: the coach judges its shape and compares your strokes, but there is no peak force, no force per kg, no force in the FIT file and no curve on the PM5 that apps see. The SkillRow gives no stroke length, so the coach says nothing about that. If you have one, [tell us](https://github.com/oarlink/oarlink/issues/new?template=hardware-report.yml) what you see.
 
 ## Any other Bluetooth rower
 

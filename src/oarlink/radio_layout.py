@@ -140,7 +140,7 @@ def capacity(s: Settings, adapters: list[radio.Adapter], kind: str | None = None
     limit, shared} or None; then a row with `missing` for what has no radio at all."""
     lay = layout(s, adapters, kind)
     plan, sources = lay.plan, wanted_sources(s, kind)
-    # "Find it myself" may end on a USB rower, which needs no radio: counted, but said (UX review U3)
+    # "Let Oarlink find it" may end on a USB rower, which needs no radio: counted, but said (UX review U3)
     auto = (kind or s.source.kind) == "auto"
     names = dict(LABELS, rower="Rower, if it is a Bluetooth one") if auto else LABELS
     rows: list[dict[str, Any]] = []

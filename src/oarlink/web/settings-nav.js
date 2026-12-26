@@ -53,7 +53,7 @@
 
   // The short state beside each section's name
   const PART_STATE = {
-    rower: () => (val("source-kind") === "auto" ? "Find it myself"
+    rower: () => (val("source-kind") === "auto" ? "Let Oarlink find it"
       : val("source-kind") === "ble_rower" ? "Another brand" : picked("rower-model") || picked("rower-type")),
     apps: () => {
       const n = ["ftms", "pm5", "heart_rate_sensor", "ant", "smartrow_copy", "seat_pod_copy"].filter(on).length

@@ -78,6 +78,15 @@ label.choice:has(input:checked) { border-color: #2e7d32; box-shadow: 0 0 0 2px #
 .setup-actions { position: sticky; bottom: 0; display: flex; justify-content: space-between; gap: 1rem; padding: .8rem 0;
   background: #fff; border-top: 1px solid #ddd; }
 .setup-actions #next { margin-left: auto; }
+/* 26 Dec 2026: said beside the button that does it, as under the fields it lay below a tablet's edge */
+.setup-actions { flex-wrap: wrap; }
+@media (max-width: 420px) { .setup-actions { gap: .5rem; } .setup-actions button { min-width: 4.5rem; padding: .45rem .7rem; font-size: 1rem; } }
+.setup-actions #restart-note { flex: 1 0 100%; margin: 0; }
+html:has(body.setup) { scroll-padding-bottom: 11rem; }  /* a field in focus stays clear of the buttons */
+.setup #coach-numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: 0 1.5rem; align-items: start; }
+.setup #coach-numbers > p { grid-column: 1 / -1; margin-bottom: 0; }
+.setup #coach-numbers[hidden] { display: none; }
+.setup #coach-numbers .unit-input input[type=text] { width: 9rem; }
 .link { border: 1px solid #ccc; border-radius: 12px; padding: .2rem 1rem .8rem; margin: .8rem 0; }
 .link h3 { margin: .6rem 0 .2rem; }
 .link .state { color: #2e7d32; font-weight: 400; font-size: .95rem; margin-left: .4rem; }
