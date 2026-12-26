@@ -43,7 +43,7 @@ COMMAND = (
 )
 PROBLEM = (
     "Some of Oarlink's system files on the Pi are from an older version. "
-    "Settings, Oarlink and the Pi, has the one command that renews them."
+    "Settings, Oarlink and the Pi, shows the command that renews them."
 )
 
 

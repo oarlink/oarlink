@@ -20,6 +20,12 @@ the page's, so it stays in the same place from page to page. */
 /* The bar's own row on Devices and Settings, where the live page has its header */
 .site-row { display: flex; align-items: center; min-height: 48px;
   padding: max(clamp(8px, 1.6vmin, 18px), env(safe-area-inset-top)) max(clamp(8px, 1.6vmin, 18px), env(safe-area-inset-left)) 8px; }
+/* An iPad puts its own close button over the top left corner in full screen (David, 26 Dec 2026: over
+   the logo and Live): the links start beside it, in place of the logo (nav.js) */
+@media (min-width: 601px), (orientation: landscape) {
+  .ipad-full .site { padding-left: 74px; }
+  .ipad-full .site img { display: none; }
+}
 /* It stays in sight while the page scrolls (David, 26 Dec 2026), as it does on the live page; not on a
    phone on its side, where it would take a sixth of the height, nor upright, where the bar is below */
 @media (min-height: 521px) and (min-width: 601px), (min-height: 521px) and (orientation: landscape) {

@@ -66,6 +66,15 @@ window.oarlinkNav = (() => {
     if (url.hash && url.hash !== location.hash) location.hash = url.hash;
     else if (!url.hash) link("live").click();
   };
+  // An iPad says it is a Mac, but a Mac has no touch screen
+  const ipad = /iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+  const beside = () => {  // the iPad's close button (nav.css); in the frame the page around it is the one in full screen
+    const doc = window.parent !== window ? window.parent.document : document;
+    const on = !!(doc.fullscreenElement || doc.webkitFullscreenElement);
+    document.documentElement.classList.toggle("ipad-full", ipad && on);
+  };
+  for (const type of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(type, beside);
+  beside();
   const above = window.parent !== window ? window.parent.oarlinkNav : null;
   document.addEventListener("click", (e) => {
     const a = e.target.closest && e.target.closest("a[href]");
