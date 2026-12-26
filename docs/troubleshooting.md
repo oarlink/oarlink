@@ -28,6 +28,9 @@ Open **Devices**: is the device offered? If all places on the dongles are taken,
 **No heart rate from my Bluetooth strap.**
 A watch or phone app may hold its connections (an H10 takes two). Use ANT+, or disconnect one of them.
 
+**A Garmin watch shows no rower after a fresh installation.**
+A new installation of Raspberry Pi OS gives the ANT+ rower a new number. Remove the old rower from the watch's sensor list and add the new one.
+
 **A Garmin watch doesn't find the bike.**
 Turn on Cycling Power and Speed and Cadence under **Settings, Apps and watches**; they are off by default.
 
