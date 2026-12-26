@@ -26,10 +26,19 @@ FEED = """([samples, last]) => {
     window.dispatchEvent(e);
   }
 }"""
-# A clock that stood still while the phone slept
 # The question an iPhone asks, and Chrome's newest versions too (161 in CI, 25 Dec 2026): answered here
 ANSWER = """window.DeviceMotionEvent ??= class extends Event {};
 DeviceMotionEvent.requestPermission = async () => "%s";"""
+# Keeping the screen on: a phone that saves its battery can refuse, and so does Chrome in CI
+LOCK = """window.locks = { refuse: %s, held: 0 };
+Object.defineProperty(navigator, "wakeLock", { value: { request: async () => {
+  if (locks.refuse) throw new DOMException("refused", "NotAllowedError");
+  const lock = new EventTarget();
+  lock.release = async () => { locks.held--; lock.dispatchEvent(new Event("release")); };
+  locks.held++; locks.last = lock;
+  return lock;
+} } });"""
+# A clock that stood still while the phone slept
 SLEPT = "(lag) => { const real = performance.now.bind(performance); performance.now = () => real() - lag; }"
 
 
@@ -54,6 +63,7 @@ def phone(browser, oarlink, request):  # noqa: F811
     page = context.new_page()
     page.set_default_timeout(8000)
     page.add_init_script(ANSWER % getattr(request, "param", "granted"))
+    page.add_init_script(LOCK % "false")
     page.goto(oarlink.url + "/handle")
     yield page
     context.close()
@@ -122,15 +132,6 @@ def test_a_phone_that_slept_first(phone, oarlink):
     assert now["connected"], "the samples were put ten minutes back"
 
 
-# Saving its battery, a phone can refuse to keep the screen on
-LOCK = """window.locks = { refuse: %s, held: 0 };
-Object.defineProperty(navigator, "wakeLock", { value: { request: async () => {
-  if (locks.refuse) throw new DOMException("refused", "NotAllowedError");
-  const lock = new EventTarget();
-  lock.release = async () => { locks.held--; lock.dispatchEvent(new Event("release")); };
-  locks.held++; locks.last = lock;
-  return lock;
-} } });"""
 STILL = """() => setInterval(() => {
   const e = new Event("devicemotion");
   Object.defineProperty(e, "acceleration", { value: { x: 0, y: 0, z: 0 } });
@@ -139,8 +140,7 @@ STILL = """() => setInterval(() => {
 
 
 def test_the_screen_stays_on_or_the_page_says_so(phone):
-    phone.add_init_script(LOCK % "true")
-    phone.reload()
+    phone.evaluate("() => { locks.refuse = true; }")
     phone.evaluate(STILL)
     phone.get_by_role("button", name="Start").click()
     says(phone, "Measuring, but the screen may go off")
