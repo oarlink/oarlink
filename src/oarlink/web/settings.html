@@ -184,7 +184,7 @@
 
   <fieldset id="sensors" data-section="Sensors on the rower">
     <legend>Sensors on the rower</legend>
-    <label>Seat sensor
+    <label class="field"><span class="name">Seat sensor</span>
       <select id="coach-seat-kind">
         <option value="auto">A lidar (TF-Luna), found by itself</option>
         <option value="pod">A Quiske pod on the seat</option>
@@ -192,8 +192,8 @@
         <option value="off">None</option>
       </select>
     </label>
-    <label data-show-value="coach-seat-kind=port">Port of the lidar <input type="text" id="coach-seat" placeholder="/dev/ttyUSB0" autocomplete="off"></label>
-    <label data-hide-value="coach-seat-kind=off">Technique targets (with the seat sensor)
+    <label class="field" data-show-value="coach-seat-kind=port"><span class="name">Port of the lidar</span><input type="text" id="coach-seat" placeholder="/dev/ttyUSB0" autocomplete="off"></label>
+    <label class="field" data-hide-value="coach-seat-kind=off"><span class="name">Technique targets (with the seat sensor)</span>
       <select id="coach-technique">
         <option value="easy">Easy</option>
         <option value="moderate">Moderate</option>
@@ -202,14 +202,14 @@
     </label>
     <label class="switch"><span class="txt">A phone on the handle times my strokes<small class="help">Drive and recovery, for a rower that doesn't send them. Start it on the live page: Options, Phone on handle</small></span><input type="checkbox" role="switch" id="handle-on"></label>
     <div data-show="handle-on">
-      <label>The phyphox app on that phone
+      <label class="field"><span class="name">The phyphox app on that phone</span>
         <select id="handle-phyphox-kind">
           <option value="off">Not used: the phone opens Oarlink's own page</option>
           <option value="auto">Find it on the network</option>
           <option value="address">At a fixed address</option>
         </select>
-      </label>
-      <label data-show-value="handle-phyphox-kind=address">Address, as phyphox shows it under Remote access
+        <small class="help" data-hide-value="handle-phyphox-kind=off">In phyphox, open Acceleration (without g), then choose Allow remote access in its menu. Keep it open with the screen on.</small></label>
+      <label class="field" data-show-value="handle-phyphox-kind=address"><span class="name">Address, as phyphox shows it at the bottom of its screen</span>
         <input type="text" id="handle-phyphox" placeholder="192.168.1.20:8080" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
     </div>
     <label class="switch"><span class="txt">Keep the sensors' raw data with each session<small class="help">For developing and testing Oarlink. You don't need it to row</small></span><input type="checkbox" role="switch" id="raw-data"></label>

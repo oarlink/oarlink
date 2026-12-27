@@ -39,7 +39,17 @@ What to expect: a stroke shows one stroke later, as the next drive has to come f
 
 With a [seat sensor](#seat-sensor) as well, the session also gets Kleshnev's **rowing style factor**: how far the seat goes while the handle goes the first fifth of the stroke. About 90 % is his aim on the water. Well over 100 % the seat runs ahead of the handle, under 80 % the back opens early. It is one figure per session, to compare your own rows with.
 
-The free **phyphox** app works too (choose **Find it on the network** under it, and turn on remote access in phyphox).
+### With the phyphox app instead
+
+The free app [phyphox](https://phyphox.org/) can measure in place of Oarlink's own page. It times your strokes just the same; only the drawing of each stroke is not there.
+
+1. In Oarlink, under **Settings, Sensors on the rower**, turn on **A phone on the handle times my strokes** and set **The phyphox app on that phone** to **Find it on the network**. Save, and restart when Oarlink asks.
+2. Put the phone on the same Wi-Fi as the Pi.
+3. In phyphox, open **Acceleration (without g)**, under Raw Sensors. The other one, Acceleration with g, does not do: it measures gravity too.
+4. Open the menu at the top right, choose **Allow remote access** and accept the warning. An address appears at the bottom of the screen.
+5. Strap the phone to the handle, with phyphox open and the screen on. Oarlink finds the phone and starts the measurement by itself.
+
+Not found? Set **The phyphox app on that phone** to **At a fixed address** and fill in the address phyphox shows, such as `192.168.1.20:8080`. Remote access goes off when you leave the experiment: turn it on again each time.
 
 ## WitMotion motion sensor
 
