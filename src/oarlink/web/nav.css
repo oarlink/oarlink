@@ -48,6 +48,7 @@ the page's, so it stays in the same place from page to page. */
 @media (max-height: 520px) and (orientation: landscape) {
   .site a { min-height: 44px; padding: 0 9px; font-size: 15px; }
   .site img { width: 28px; height: 28px; margin-right: 2px; }
+  #siteFull { flex: 0 1 auto; min-width: 0; min-height: 44px; padding: 2px 9px; font-size: 15px; white-space: normal; }
 }
 @media (max-width: 600px) and (orientation: portrait) {
   .site { position: fixed; z-index: 15; left: 0; right: 0; bottom: 0; gap: 0; background: var(--n-bg);

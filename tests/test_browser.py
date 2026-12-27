@@ -400,6 +400,7 @@ def test_the_full_screen_button_stays_in_the_page(browser, waiting, width, heigh
     page.set_viewport_size({"width": width, "height": height})
     for place in ("", "#sessions", "devices", "settings"):
         page.goto(f"{waiting.url}/{place}")
+        page.add_style_tag(content="* { font-family: Verdana, 'DejaVu Sans' !important }")  # wide letters
         page.wait_for_timeout(300)
         for on in (False, True):
             if place and on:
