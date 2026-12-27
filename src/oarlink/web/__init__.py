@@ -932,10 +932,10 @@ class WebServer:
             return self._json({"error": "the handle sensor is off"}, 404)
         data = await self._body(request)
         now, samples = data.get("now"), data.get("s")
-        if not isinstance(now, (int, float)) or not isinstance(samples, list):
+        if not isinstance(now, (int, float)) or not math.isfinite(now) or not isinstance(samples, list):
             return self._json({"error": "now and s, please"}, 400)
         taken = self.handle.add_browser(float(now), samples)
-        strokes = len(self.handle.strokes)
+        strokes = self.handle.timed
         answer = {"taken": taken, "strokes": strokes}
         if data.get("drawn") != strokes:  # a stroke the phone's screen doesn't show yet
             answer["drawing"] = self.handle.drawing()

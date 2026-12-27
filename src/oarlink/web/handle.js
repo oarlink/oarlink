@@ -12,8 +12,9 @@ const KEEP = 60000;  // samples kept while the network is away: over 15 minutes
 const QUIET_MS = 2000;  // no sample for this long: the phone stopped measuring
 let queue = [], running = false, sending = false, refused = "";
 let lastSample = 0, startedAt = 0, awaySince = 0, missed = 0, lost = false;
-let offline = "", strokes = 0, strokesFrom = null;
-let drawing = null, drawn = null, up = 1.5, down = 1;  // the stroke on the screen, Oarlink's count at it, and the scale (m/s)
+let offline = "";
+let drawing = null, drawn = null;  // the stroke on the screen, and Oarlink's count at it
+let reach = [];  // how fast the last strokes went, out and back (m/s): the drawing's scale
 let wakeLock = null, askingLock = false, mayGoOff = false;
 
 if (!window.isSecureContext) {
@@ -62,8 +63,6 @@ async function send() {
       queue.splice(0, sent);
       offline = "";
       const answer = await r.json();
-      if (strokesFrom === null) strokesFrom = answer.strokes;
-      strokes = answer.strokes - strokesFrom;
       if (answer.strokes !== drawn) {
         if (drawn !== null && answer.drawing) draw(answer.drawing);  // the first answer is of before Start
         drawn = answer.strokes;
@@ -120,10 +119,12 @@ function show() {
   if ($("msg").textContent !== tr(text)) $("msg").textContent = tr(text);
 }
 
-// One stroke over the whole width, catch to catch. The scale only grows, so strokes stay comparable.
+// One stroke over the whole width, catch to catch. The scale fits the last 20, so strokes stay
+// comparable, and a swing while the phone was strapped on doesn't keep the drawing small.
 function draw(d) {
   const all = [d.handle, d.seat, d.easy_handle, d.easy_seat].flatMap((c) => c || []).filter((v) => v !== null);
-  up = Math.max(up, ...all); down = Math.max(down, ...all.map((v) => -v));
+  reach = [...reach.slice(-19), [Math.max(...all), Math.max(...all.map((v) => -v))]];
+  const up = Math.max(1.5, ...reach.map((r) => r[0])), down = Math.max(1, ...reach.map((r) => r[1]));
   const y = (v) => 5 + (up - v) / (up + down) * 190;
   const path = (c) => {
     let pen = "M";  // a gap in the seat's readings is a gap in its line
@@ -194,8 +195,8 @@ $("go").addEventListener("click", async () => {
   if (refused) return show();
   window.addEventListener("devicemotion", onMotion);
   running = true;
-  startedAt = performance.now(); lastSample = 0; missed = 0; lost = false; strokes = 0; strokesFrom = null;
-  drawing = drawn = null; up = 1.5; down = 1;
+  startedAt = performance.now(); lastSample = 0; missed = 0; lost = false;
+  drawing = drawn = null; reach = [];
   $("go").textContent = "Stop"; $("go").classList.add("on");
   show();
   keepAwake();

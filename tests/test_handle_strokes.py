@@ -305,3 +305,23 @@ def test_a_seat_that_is_heard_half_the_time_is_drawn_where_it_was():
     h.seat = lambda a, b: [r for r in whole(a, b) if (r[0] - 100.0) % (DRIVE + RECOVERY) < 1.0]
     feed(h, rowing(12, start=200.0))
     assert h.drawing()["seat"] is None
+
+
+def test_the_count_goes_on_when_the_oldest_strokes_are_let_go(monkeypatch):
+    """The phone draws a stroke when the count has changed: at 10,000 it stood still for good."""
+    monkeypatch.setattr(handle_mod, "STROKES_KEPT", 5)
+    h = HandleSensor()
+    feed(h, rowing(15))
+    before = h.status()["strokes"]
+    assert len(h.strokes) == 5 < before == h.timed
+    feed(h, rowing(5, start=100.0 + 15 * (DRIVE + RECOVERY)))
+    assert h.status()["strokes"] > before
+
+
+def test_a_reading_that_is_no_number_does_not_stop_the_strokes():
+    h = HandleSensor()
+    now = 1000.0
+    feed(h, [(now - 0.02, math.nan, 1, 2), (now - 0.01, 1, math.inf, 2), (now, 1, 2, 3)])
+    assert h.seq == 1
+    feed(h, rowing(12, start=now + 10))
+    assert h.timed > 5

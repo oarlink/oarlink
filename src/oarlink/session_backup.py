@@ -37,9 +37,16 @@ def _files(directory: Path, raw: bool) -> list[Path]:
     return [p for i in list_ids(directory) for s in suffixes if (p := directory / f"{i}{s}").is_file()]
 
 
+def _size(path: Path) -> int:
+    try:
+        return path.stat().st_size
+    except FileNotFoundError:  # deleted or discarded meanwhile
+        return 0
+
+
 def contents(directory: Path) -> dict[str, int]:
     """How many sessions there are, and how much they take without and with the raw data."""
-    plain, all_of_it = (sum(p.stat().st_size for p in _files(directory, raw)) for raw in (False, True))
+    plain, all_of_it = (sum(_size(p) for p in _files(directory, raw)) for raw in (False, True))
     return {"sessions": len(list_ids(directory)), "bytes": plain, "raw_bytes": all_of_it - plain}
 
 

@@ -126,6 +126,15 @@ def _description(record: dict[str, Any]) -> dict[str, str]:
     return {"description": coach_report.report(record)} if record.get("coach") else {}
 
 
+def _made_ready(record: dict[str, Any]) -> bytes:
+    """The FIT file, for a thread of its own: with the texts it took a Pi 3 1.6 s, in which the radios
+    stood still (27 Dec 2026). The texts are only looked up here; translate.py then has them at once."""
+    with contextlib.suppress(Exception):  # send() says what is wrong with them
+        activity_name(record)
+        _description(record)
+    return fit.build(record)
+
+
 # ---------------------------------------------------------------------------- the efforts as intervals
 
 WORK_INTENSITIES = ("Moderate", "Challenging", "Max")
@@ -548,7 +557,6 @@ class Uploader:
         """One session to one destination; the outcome is noted. False: stop for now."""
         record = recording.read(self.directory, session_id)
         record["language"] = self.language()
-        await asyncio.to_thread(translate.words, record["language"])  # a Pi 3 reads the catalog in a second
         if self.prepare is not None:
             try:
                 report = await self.prepare(session_id)
@@ -560,7 +568,7 @@ class Uploader:
         marks = read_marks(self.directory, session_id)
         mark = marks.get(destination.key, {})
         try:
-            result = await destination.send(http, record, fit.build(record))
+            result = await destination.send(http, record, await asyncio.to_thread(_made_ready, record))
         except (Unreachable, aiohttp.ClientError, TimeoutError) as exc:
             self._held_until[destination.key] = self.clock() + self.retry_after_s
             self.state[destination.key] = f"not reachable ({exc}); trying again later"

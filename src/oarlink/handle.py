@@ -36,6 +36,7 @@ import contextlib
 import ipaddress
 import itertools
 import logging
+import math
 import socket
 import statistics
 import subprocess
@@ -108,6 +109,7 @@ class HandleSensor:
         self.strokes: deque[HandleStroke] = deque(maxlen=STROKES_KEPT)
         # A seat sensor's (time, cm; most at the front) from one time to another, when there is one
         self.seat: Callable[[float, float], list[tuple[float, float]]] | None = None
+        self.timed = 0  # strokes so far (that deque stops growing)
         self._seat_ways: deque[tuple[float, tuple[float, ...]]] = deque(maxlen=STROKES_KEPT)
         # For the phone's own screen (27 Dec 2026): the last stroke's speeds, and your Easy stroke's
         self.easy: Callable[[], bool] | None = None  # whether you row Easy just now (outputs/coach.py)
@@ -120,6 +122,8 @@ class HandleSensor:
     # ------------------------------------------------------------------ in
 
     def _add(self, route: str, t: float, ax: float, ay: float, az: float) -> None:
+        if not all(map(math.isfinite, (t, ax, ay, az))):  # one would stay in the timer's averages for good
+            return
         last = self._last.get(route)
         if last is not None and t <= last:
             return  # sent twice, or the clock estimate moved back a little
@@ -133,6 +137,7 @@ class HandleSensor:
                 self._timed, self._timer = route, HandleStrokes()
             new = self._timer.add(t, ax, ay, az) if route == self._timed else []
             self.strokes.extend(new)
+            self.timed += len(new)
         self._count.append(time.monotonic())
         for s in new:
             if self.seat is not None and (gone := _seat_way(self.seat, s)):
@@ -273,7 +278,7 @@ class HandleSensor:
             "route": live[0] if live else None,
             "rate": round(len(recent) / 2.0),
             "samples": self.seq,
-            "strokes": len(self.strokes),
+            "strokes": self.timed,
             "stopped": not live and newest is not None and now - newest < STOPPED_FOR_S,
             "phyphox": self.phyphox_at,
         }

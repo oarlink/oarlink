@@ -56,9 +56,23 @@ window.oarlinkLang = (() => {
 
   const words = new Map(Object.entries(catalog.words).filter(([, out]) => out.trim()));  // empty: not translated yet
   // A paragraph is also known by its sentences: a page may put one more behind them
-  const SENTENCE = /(?<=[.!?:]) (?=[\p{Lu}\d])/u;
+  // (No lookbehind in any pattern: Safari before iOS 16.4 can't read it, and then no page works at all.)
+  function sentences(text) {
+    const parts = [];
+    let start = 0;
+    for (const m of text.matchAll(/[.!?:] (?=[\p{Lu}\d])/gu)) {
+      parts.push(text.slice(start, m.index + 1));
+      start = m.index + 2;
+    }
+    return [...parts, text.slice(start)];
+  }
+  // replace(), but not where `before` fits what stands just before the match
+  const replaced = (text, pattern, before, by) => text.replace(pattern, (m, ...rest) => {
+    const at = rest[rest.length - 2];
+    return before.test(text.slice(Math.max(0, at - 2), at)) ? m : by(...rest);
+  });
   for (const [key, out] of [...words]) {
-    const from = key.split(SENTENCE), to = out.split(SENTENCE);
+    const from = sentences(key), to = sentences(out);
     if (from.length > 1 && from.length === to.length && !/[{<]/.test(key)) from.forEach((x, k) => { if (!words.has(x)) words.set(x, to[k]); });
   }
   for (const [key, out] of [...words]) {  // and without its full stop
@@ -82,16 +96,16 @@ window.oarlinkLang = (() => {
     }).join("");
     return { key, order, re: new RegExp(`^${source}$`, "su"), weight: key.replace(/\{\d\}/g, "").length };
   }).filter((p) => LETTERS.test(p.key.replace(/\{\d\}|<\/?\d+\/?>/g, " "))).sort((a, b) => b.weight - a.weight);
-  const NUMBER = /(?<![\p{L}\d.,:]|\d[-/])(\d{1,3},\d{3}|\d+)(\.\d+)?(?![.,]?\d|\.\w)/gu;
-  const TIME = /(?<![\d.:])(\d+:\d+)\.(\d+)(?!\d|\.\d)/g;  // 2:05.3, and a ratio, 1:2.4
+  const NUMBER = /(\d{1,3},\d{3}|\d+)(\.\d+)?(?![.,]?\d|\.\w)/gu;
+  const TIME = /(\d+:\d+)\.(\d+)(?!\d|\.\d)/g;  // 2:05.3, and a ratio, 1:2.4
 
   // 1,234.5 as the language writes it; a version (0.2.1) or an address stays as it is
-  const number = (text) => text.replace(TIME, `$1${catalog.decimal}$2`).replace(NUMBER, (_, whole, rest) =>
-    whole.replace(/,/g, catalog.thousands) + (rest ? catalog.decimal + rest.slice(1) : ""));
+  const number = (text) => replaced(replaced(text, TIME, /[\d.:]$/, (clock, rest) => clock + catalog.decimal + rest),
+    NUMBER, /(?:[\p{L}\d.,:]|\d[-/])$/u, (whole, rest) => whole.replace(/,/g, catalog.thousands) + (rest ? catalog.decimal + rest.slice(1) : ""));
 
   // Units, zones and I1, I2: the same in every language
-  const SAME = /(?<![\p{L}])(km|cm|mm|kg|kJ|spm|bpm|min|ms|GB|MB|am|pm|PM\d|Easy|Moderate|Challenging|Max|Recovery|Endurance|FTP|HRV|ANT|USB|Oarlink|Bluetooth)(?![\p{L}])/gu;
-  const plain = (text) => !LETTERS.test(text.replace(SAME, " "));
+  const SAME = /(km|cm|mm|kg|kJ|spm|bpm|min|ms|GB|MB|am|pm|PM\d|Easy|Moderate|Challenging|Max|Recovery|Endurance|FTP|HRV|ANT|USB|Oarlink|Bluetooth)(?![\p{L}])/gu;
+  const plain = (text) => !LETTERS.test(replaced(text, SAME, /\p{L}$/u, () => " "));
 
   // The pattern that fits a text. Whole: only when every hole's words are known too. A short pattern
   // ("{0} of {1}") is always held to that, or it would match half of any sentence.
@@ -127,8 +141,9 @@ window.oarlinkLang = (() => {
   }
 
   // Where a line may be cut: its parts are often written apart and put together
-  const SPLITS = [[SENTENCE, " "], [" \u00b7 ", " \u00b7 "], [/; /, "; "], [/, /, ", "], [/ (?=\([^()]*\)$)/, " "],
+  const SPLITS = [[sentences, " "], [" \u00b7 ", " \u00b7 "], [/; /, "; "], [/, /, ", "], [/ (?=\([^()]*\)$)/, " "],
     [" and ", ` ${words.get("and") || "and"} `], [" or ", ` ${words.get("or") || "or"} `]];
+  const cut = (text, by) => (typeof by === "function" ? by(text) : text.split(by));
   // One piece of text, or null when there is nothing for it (whole: not even for a part of it)
   const looked = new Map();
   function look(text, whole = false) {
@@ -147,7 +162,7 @@ window.oarlinkLang = (() => {
     if (known !== undefined) return known;
     if (said.has(text)) return text;
     for (const [split, join] of SPLITS) {
-      const parts = text.split(split);
+      const parts = cut(text, split);
       if (parts.length < 2) continue;
       const got = [];
       for (const x of parts) { const y = look(x, true); if (y === null) break; got.push(y); }
@@ -162,7 +177,7 @@ window.oarlinkLang = (() => {
     if (rest) return lead[1] + rest;
     if (whole) return null;
     for (const [split, join] of SPLITS.slice(0, 3)) {  // whole sentences, or what stands between dots
-      const parts = text.split(split), got = parts.map((x) => look(x));
+      const parts = cut(text, split), got = parts.map((x) => look(x));
       if (parts.length < 2 || got.every((x, k) => x === null || plain(parts[k]))) continue;
       parts.forEach((x, k) => { if (got[k] === null) api.missed.add(x); });
       return got.map((x, k) => x ?? parts[k]).join(join);

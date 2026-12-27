@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import os
+import threading
 import time
 
 import pytest
@@ -361,3 +362,17 @@ def test_a_session_with_an_old_date_in_its_id_still_goes(tmp_path):
     assert Uploader(tmp_path, [icu], clock=lambda: NOW).pending(icu) == [old]
     os.utime(path, (NOW - 30 * 86400,) * 2)
     assert Uploader(tmp_path, [icu], clock=lambda: NOW).pending(icu) == []
+
+
+def test_the_file_and_its_texts_are_made_beside_the_radios(tmp_path, monkeypatch):
+    """1.6 s on a Pi 3: made in the event loop, the rower and the watch heard nothing for that long."""
+    uploads.save_secret(tmp_path / "intervals.json", {"api_key": "k3y", "since": NOW - 3600})
+    save_session(tmp_path, day_id(NOW))
+    where, build = [], uploads.fit.build
+    monkeypatch.setattr(uploads.fit, "build", lambda r: where.append(threading.current_thread()) or build(r))
+
+    async def test(fake, base, http):
+        await Uploader(tmp_path, [IntervalsIcu(tmp_path / "intervals.json", api=f"{base}/icu")]).check(http)
+
+    asyncio.run(with_services(test))
+    assert where and threading.main_thread() not in where

@@ -215,3 +215,10 @@ def test_the_server_gives_each_device_its_language(tmp_path):
         return got
 
     assert visit(make(tmp_path), scenario) == [(200, True, True), (200, False, True), (200, True, True)]
+
+
+def test_every_tablet_can_read_the_scripts():
+    """One pattern a browser doesn't know and the whole script is gone: Safari before iOS 16.4 has no
+    lookbehind, and the pages stayed empty there."""
+    for path in sorted((lang_keys.SRC / "web").rglob("*.js")):
+        assert not re.search(r"\(\?<[=!]", path.read_text(encoding="utf-8")), path.name
