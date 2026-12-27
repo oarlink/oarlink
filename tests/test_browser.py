@@ -352,31 +352,59 @@ def test_the_coach_off_asks_for_no_numbers(browser, new_oarlink):
 
 
 @pytest.mark.parametrize("size", SIZES)
-def test_full_screen_is_left_from_every_page(browser, waiting, size):
-    """27 Dec 2026, David: only Live could; on Sessions there was no way out."""
+def test_full_screen_goes_on_and_off_on_every_page(browser, waiting, size):
+    """27 Dec 2026, David: every page could leave it, only Live could go into it."""
     context, page, errors = opened(browser, waiting, size, locale="nl-NL")
     page.goto(waiting.url)
     page.add_style_tag(content="button { font-family: Verdana, 'DejaVu Sans' !important }")  # wide letters
-    full = "!!document.fullscreenElement"
     page.evaluate("document.documentElement.requestFullscreen()")
     for place in ("sessions", "progress", "devices", "settings"):
         page.wait_for_timeout(300)
-        assert page.evaluate(full)
-        frame = page.frame_locator("#over") if page.locator("#over").count() else page
-        frame.locator(f".site a[data-view={place}]").click()
+        assert page.evaluate("!!document.fullscreenElement"), place
+        at = page.frame_locator("#over") if page.locator("#over").count() else page
+        at.locator(f".site a[data-view={place}]").click()
         page.wait_for_timeout(700)
         at = page.frame_locator("#over") if page.locator("#over").count() else page
-        leave = at.get_by_role("button", name="Volledig scherm verlaten")
-        assert leave.is_visible(), place
-        assert at.locator("html").evaluate("e => e.scrollWidth <= e.clientWidth"), place
-        if place == "sessions":
-            leave.click()
-            page.wait_for_timeout(300)
-            assert not page.evaluate(full) and not leave.is_visible()
-            page.evaluate("document.documentElement.requestFullscreen()")
-    leave.click()  # from the frame that holds Settings
-    page.wait_for_timeout(400)
-    assert not page.evaluate(full) and not leave.is_visible()
+        for on in (
+            False,
+            True,
+        ):  # out of it, and in again, also from the frame that holds Devices and Settings
+            at.get_by_role("button", name="Volledig scherm" if on else "Volledig scherm verlaten").click()
+            page.wait_for_function("on => !!document.fullscreenElement === on", arg=on)
+            at.get_by_role("button", name="Volledig scherm verlaten" if on else "Volledig scherm").wait_for()
+            assert page.evaluate("localStorage.getItem('fullScreen')") == ("on" if on else "off")
+            assert at.locator("html").evaluate("e => e.scrollWidth <= e.clientWidth"), (place, on)
+    assert errors == []
+    context.close()
+
+
+@pytest.mark.parametrize("place", ["devices", "settings"])
+def test_full_screen_from_a_page_opened_by_itself(browser, waiting, place):
+    context, page, errors = opened(browser, waiting, "tablet")
+    page.goto(f"{waiting.url}/{place}")
+    page.locator("#siteFull").click()
+    page.wait_for_function("!!document.fullscreenElement")
+    page.locator(
+        ".site a[data-view=live]"
+    ).click()  # a new page: the browser leaves it, the first tap brings it back
+    page.locator("#menuBtn").click()
+    page.wait_for_function("!!document.fullscreenElement")
+    assert errors == []
+    context.close()
+
+
+@pytest.mark.parametrize("width, height", [(620, 900), (800, 1180), (812, 375)])
+def test_the_full_screen_button_stays_in_the_page(browser, waiting, width, height):
+    """Between the phone's bar below and a wide screen the row runs out of room: then on a second line."""
+    context, page, errors = opened(browser, waiting, "tablet", locale="nl-NL")
+    page.set_viewport_size({"width": width, "height": height})
+    for place in ("", "#sessions", "devices", "settings"):
+        page.goto(f"{waiting.url}/{place}")
+        page.wait_for_timeout(300)
+        for on in (False, True):
+            if place and on:
+                page.locator("#siteFull").evaluate("b => { b.textContent = 'Volledig scherm verlaten'; }")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (place, on)
     assert errors == []
     context.close()
 

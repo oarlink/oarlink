@@ -55,7 +55,7 @@ header #status:focus-visible { outline: 3px solid #1e88e5; outline-offset: -3px;
 header #where { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Full screen, offered in sight until you row (22 Dec 2026: the page is made for it, the menu hid it);
    a phone has it in the menu only, its header has no room */
-@media (max-width: 700px) { #fullHint { display: none; } }
+@media (max-width: 700px), (max-width: 850px) and (max-height: 520px) { #fullHint { display: none; } }
 /* Discard sits at the far end, apart from Done, so a tap meant for one can't land on the other */
 #menu { position: fixed; z-index: 20; right: max(10px, env(safe-area-inset-right)); top: 4em;
         display: flex; flex-direction: column; gap: 8px; min-width: 15em; padding: 10px;

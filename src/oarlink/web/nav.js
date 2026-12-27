@@ -69,32 +69,54 @@ window.oarlinkNav = (() => {
   };
   // An iPad says it is a Mac, but a Mac has no touch screen
   const ipad = /iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
-  // In the frame, the page around it is the one in full screen
-  const doc = window.parent !== window ? window.parent.document : document;
-  // Out of full screen from every page (David, 27 Dec 2026: only Live could); Live has it under Options
-  const bar = document.querySelector(".site"), leave = document.createElement("button");
-  leave.type = "button";
-  leave.id = "leaveFull";
-  leave.textContent = "Exit full screen";
-  leave.hidden = true;
-  if (bar) bar.after(leave);
-  leave.addEventListener("click", () => {
-    try { localStorage.setItem("fullScreen", "off"); } catch (e) { /* not kept: fine */ }
-    const left = (doc.exitFullscreen || doc.webkitExitFullscreen).call(doc);
-    if (left) left.catch(() => {});  // left already
-    const at = document.querySelector(".site a[aria-current]");
-    if (at) at.focus({ preventScroll: true });  // the button goes: don't lose the keyboard's place
-  });
+  // In the frame, the page around it is the one in full screen, and it knows how it was opened: a frame
+  // opened in full screen would take itself for an app
+  const above = window.parent !== window ? window.parent.oarlinkNav : null;
+  const doc = above ? window.parent.document : document;
+  const enabled = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+  const standalone = window.matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
+  // An iPad's own bar stays in an app ("standalone" in navigator), and a computer's window is no screen
+  const androidApp = standalone && !("standalone" in navigator) && window.matchMedia("(pointer: coarse)").matches;
+  const barsLeft = () => androidApp && !full() && window.innerHeight < screen.height - 8;
+  nav.screen = above ? above.screen : {
+    on: () => !!full(),
+    offered: () => !!enabled && (!standalone || !!full() || barsLeft()),  // an app without bars needs none
+    wanted() {  // chosen on this device before, or an app that kept its bars
+      try { return standalone ? barsLeft() : localStorage.getItem("fullScreen") === "on"; } catch (e) { return false; }
+    },
+    async toggle() {
+      try {
+        if (full()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        else {
+          const el = document.documentElement;
+          await (el.requestFullscreen ? el.requestFullscreen({ navigationUI: "hide" }) : el.webkitRequestFullscreen());
+        }
+      } catch (e) { /* refused (not from a tap, or not allowed here): nothing changes */ }
+    },
+    choose() {  // by a button: remembered on this device
+      try { localStorage.setItem("fullScreen", full() ? "off" : "on"); } catch (e) { /* not kept: fine */ }
+      nav.screen.toggle();
+    },
+  };
+  // Into and out of full screen on every page (David, 27 Dec 2026: only Live had it); Live has buttons of its own
+  const bar = document.querySelector(".site"), fullBtn = document.createElement("button");
+  fullBtn.type = "button";
+  fullBtn.id = "siteFull";
+  fullBtn.hidden = true;
+  if (bar) bar.after(fullBtn);
+  fullBtn.addEventListener("click", () => nav.screen.choose());
   function beside() {
-    const on = !!(doc.fullscreenElement || doc.webkitFullscreenElement);
+    const on = nav.screen.on();
     document.documentElement.classList.toggle("ipad-full", ipad && on);  // room for its close button (nav.css)
-    leave.hidden = !on || onLive && link("live").hasAttribute("aria-current");
+    const text = on ? "Exit full screen" : "\u26F6 Full screen";
+    if (fullBtn.dataset.text !== text) fullBtn.textContent = fullBtn.dataset.text = text;
+    fullBtn.hidden = !nav.screen.offered() || onLive && link("live").hasAttribute("aria-current");
   }
   const changes = ["fullscreenchange", "webkitfullscreenchange"];
   for (const type of changes) doc.addEventListener(type, beside);
+  window.addEventListener("resize", beside);
   if (doc !== document) window.addEventListener("pagehide", () => { for (const type of changes) doc.removeEventListener(type, beside); });
   beside();
-  const above = window.parent !== window ? window.parent.oarlinkNav : null;
   document.addEventListener("click", (e) => {
     const a = e.target.closest && e.target.closest("a[href]");
     if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || a.target) return;

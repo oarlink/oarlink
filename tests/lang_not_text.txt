@@ -39,7 +39,7 @@ WORK
 [{0}] must be a table
 a JSON object, please
 a bad
-a[href], #full, #fullHint
+a[href], #full, #fullHint, #siteFull
 action must be one of {0}
 attachment; filename="{0}"
 bad JSON

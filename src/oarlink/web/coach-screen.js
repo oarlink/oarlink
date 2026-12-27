@@ -267,49 +267,30 @@ setInterval(drawPip, 500);
 // Exit full screen. However it was opened: an app installed on a Galaxy Tab A9+ (24 Dec 2026) kept its
 // bars and didn't say it was an app.
 
-const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement;
-const fsEnabled = document.fullscreenEnabled || document.webkitFullscreenEnabled;
-const standalone = window.matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
-// An iPad's own bar stays in an app ("standalone" in navigator), and a computer's window is no screen
-const androidApp = standalone && !("standalone" in navigator) && window.matchMedia("(pointer: coarse)").matches;
-const barsLeft = () => androidApp && !fsElement() && window.innerHeight < screen.height - 8;
-let leftFull = false, wantFull = false;
-try { wantFull = localStorage.getItem("fullScreen") === "on"; } catch (e) { /* storage off: ask each time */ }
+// Every page has the button (nav.js); what is here is Live's own, and that first tap.
+
+const fullScreen = window.oarlinkNav.screen;
+let leftFull = false;
 function showFullButton() {
-  put($("full"), fsElement() ? "Exit full screen" : "Full screen");
-  hide($("full"), !fsEnabled || (standalone && !fsElement() && !barsLeft()));
-  hide($("fullHint"), !fsEnabled || (standalone && !barsLeft()) || !!fsElement() || reviewing ||
+  const on = fullScreen.on(), offered = fullScreen.offered();
+  put($("full"), on ? "Exit full screen" : "Full screen");
+  hide($("full"), !offered);
+  hide($("fullHint"), !offered || on || reviewing ||
     !!(state && (state.rowing || (state.session && state.session.session))));  // not in a pause: it pushed Done aside
 }
-function chooseFull() {  // by the button: remembered on this device
-  wantFull = !fsElement();
-  try { localStorage.setItem("fullScreen", wantFull ? "on" : "off"); } catch (e) { /* not kept: fine */ }
-  toggleFull();
-}
-async function toggleFull() {
-  try {
-    if (fsElement()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-    else {
-      const el = document.documentElement;
-      await (el.requestFullscreen ? el.requestFullscreen({ navigationUI: "hide" }) : el.webkitRequestFullscreen());
-    }
-  } catch (e) { /* refused (not from a tap, or not allowed here): nothing changes */ }
-}
-if (fsEnabled) {
-  $("full").addEventListener("click", chooseFull);
-  $("fullHint").addEventListener("click", chooseFull);
-  showFullButton();
-  // left by a swipe or Back: not again until the page is opened anew
-  const changed = () => { leftFull = !fsElement(); showFullButton(); };
-  document.addEventListener("fullscreenchange", changed);
-  document.addEventListener("webkitfullscreenchange", changed);
-  window.addEventListener("resize", showFullButton);
-  document.addEventListener("click", (e) => {
-    if (leftFull || fsElement() || !(standalone ? barsLeft() : wantFull)) return;
-    // a link may open another page, which leaves full screen again; the buttons do it themselves
-    if (!e.target.closest("a[href], #full, #fullHint")) toggleFull();
-  }, true);  // before the Options button, which keeps its tap to itself
-}
+$("full").addEventListener("click", fullScreen.choose);
+$("fullHint").addEventListener("click", fullScreen.choose);
+showFullButton();
+// left by a swipe or Back: not again until the page is opened anew
+const fullChanged = () => { leftFull = !fullScreen.on(); showFullButton(); };
+document.addEventListener("fullscreenchange", fullChanged);
+document.addEventListener("webkitfullscreenchange", fullChanged);
+window.addEventListener("resize", showFullButton);
+document.addEventListener("click", (e) => {
+  if (leftFull || fullScreen.on() || !fullScreen.offered() || !fullScreen.wanted()) return;
+  // a link may open another page, which leaves full screen again; the buttons do it themselves
+  if (!e.target.closest("a[href], #full, #fullHint, #siteFull")) fullScreen.toggle();
+}, true);  // before the Options button, which keeps its tap to itself
 
 // ------------------------------------------------------------------ app install and screen awake
 // Both need a secure context: https, or (on a home network) Chrome's

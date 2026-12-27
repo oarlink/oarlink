@@ -17,15 +17,15 @@ the page's, so it stays in the same place from page to page. */
 .site a:focus-visible { outline: 3px solid #1e88e5; outline-offset: -3px; }
 /* a summary you haven't seen yet: a dot, and words for a screen reader (nav.js) */
 .site a.fresh::after { content: ""; position: absolute; top: 9px; right: 3px; width: 9px; height: 9px; border-radius: 50%; background: #46cd5f; }
-/* At the end of the bar's row, on every page but Live, while in full screen (nav.js) */
-#leaveFull { flex: none; margin: 0 0 0 auto; min-height: 48px; padding: 0 14px; border-radius: 10px;
+/* Into and out of full screen: at the end of the bar's row, on every page but Live (nav.js) */
+#siteFull { flex: none; margin: 0 0 0 auto; min-height: 48px; padding: 0 14px; border-radius: 10px;
   background: transparent; color: #222; border: 1px solid #767676; white-space: nowrap; cursor: pointer;
   font: 600 17px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-[data-theme="dark"] #leaveFull { color: #eee; border-color: #8a8a8a; }
-#leaveFull[hidden] { display: none; }
-#leaveFull:focus-visible { outline: 3px solid #1e88e5; outline-offset: -3px; }
+[data-theme="dark"] #siteFull { color: #eee; border-color: #8a8a8a; }
+#siteFull[hidden] { display: none; }
+#siteFull:focus-visible { outline: 3px solid #1e88e5; outline-offset: -3px; }
 /* The bar's own row on Devices and Settings, where the live page has its header */
-.site-row { display: flex; align-items: center; min-height: 48px;
+.site-row { display: flex; flex-wrap: wrap; align-items: center; row-gap: 6px; min-height: 48px;
   padding: max(clamp(8px, 1.6vmin, 18px), env(safe-area-inset-top)) max(clamp(8px, 1.6vmin, 18px), env(safe-area-inset-left)) 8px; }
 /* An iPad puts its own buttons over the top left corner in full screen: close, and picture in picture
    while a video plays, 140 px together (David, 26 Dec 2026: over
@@ -41,6 +41,9 @@ the page's, so it stays in the same place from page to page. */
   [data-theme="dark"] .site-row { background: #000; border-bottom-color: #333; }
   html:has(.site-row) { scroll-padding-top: 5.5rem; }  /* a field in focus, a part jumped to: below it */
 }
+@media (min-height: 521px) and (min-width: 601px) and (max-width: 850px) {
+  html:has(.site-row) { scroll-padding-top: 8.5rem; }  /* the full-screen button may take a second line */
+}
 /* A phone on its side: little height, so a tighter bar */
 @media (max-height: 520px) and (orientation: landscape) {
   .site a { min-height: 44px; padding: 0 9px; font-size: 15px; }
@@ -52,7 +55,7 @@ the page's, so it stays in the same place from page to page. */
   .site img { display: none; }
   .site a { flex: 1 1 auto; min-width: 0; padding: 0 2px; font-size: clamp(11.5px, 3.47vw, 13px); }  /* as wide as its word: six fit in every language */
   .site-row { min-height: 0; padding: 0; }
-  #leaveFull { flex: 0 1 auto; min-width: 0; padding: 4px 10px; font-size: 15px; white-space: normal; }  /* wide letters: on two lines */
-  .site-row #leaveFull { margin: max(8px, env(safe-area-inset-top)) 8px 0 auto; }
+  #siteFull { flex: 0 1 auto; min-width: 0; padding: 4px 10px; font-size: 15px; white-space: normal; }  /* wide letters: on two lines */
+  .site-row #siteFull { margin: max(8px, env(safe-area-inset-top)) 8px 0 auto; }
   body.has-site { padding-bottom: calc(65px + env(safe-area-inset-bottom)) !important; }
 }
