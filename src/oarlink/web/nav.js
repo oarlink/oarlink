@@ -14,6 +14,7 @@ window.oarlinkNav = (() => {
         if (a.dataset.view === view) a.setAttribute("aria-current", "page");
         else a.removeAttribute("aria-current");
       }
+      beside();
     },
     classes(on) { keep("hasClasses", on); link("classes").hidden = !on; },
     fresh(on) {  // a summary not opened yet
@@ -68,12 +69,30 @@ window.oarlinkNav = (() => {
   };
   // An iPad says it is a Mac, but a Mac has no touch screen
   const ipad = /iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
-  const beside = () => {  // the iPad's close button (nav.css); in the frame the page around it is the one in full screen
-    const doc = window.parent !== window ? window.parent.document : document;
+  // In the frame, the page around it is the one in full screen
+  const doc = window.parent !== window ? window.parent.document : document;
+  // Out of full screen from every page (David, 27 Dec 2026: only Live could); Live has it under Options
+  const bar = document.querySelector(".site"), leave = document.createElement("button");
+  leave.type = "button";
+  leave.id = "leaveFull";
+  leave.textContent = "Exit full screen";
+  leave.hidden = true;
+  if (bar) bar.after(leave);
+  leave.addEventListener("click", () => {
+    try { localStorage.setItem("fullScreen", "off"); } catch (e) { /* not kept: fine */ }
+    const left = (doc.exitFullscreen || doc.webkitExitFullscreen).call(doc);
+    if (left) left.catch(() => {});  // left already
+    const at = document.querySelector(".site a[aria-current]");
+    if (at) at.focus({ preventScroll: true });  // the button goes: don't lose the keyboard's place
+  });
+  function beside() {
     const on = !!(doc.fullscreenElement || doc.webkitFullscreenElement);
-    document.documentElement.classList.toggle("ipad-full", ipad && on);
-  };
-  for (const type of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(type, beside);
+    document.documentElement.classList.toggle("ipad-full", ipad && on);  // room for its close button (nav.css)
+    leave.hidden = !on || onLive && link("live").hasAttribute("aria-current");
+  }
+  const changes = ["fullscreenchange", "webkitfullscreenchange"];
+  for (const type of changes) doc.addEventListener(type, beside);
+  if (doc !== document) window.addEventListener("pagehide", () => { for (const type of changes) doc.removeEventListener(type, beside); });
   beside();
   const above = window.parent !== window ? window.parent.oarlinkNav : null;
   document.addEventListener("click", (e) => {

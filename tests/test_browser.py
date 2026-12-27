@@ -349,3 +349,32 @@ def test_the_coach_off_asks_for_no_numbers(browser, new_oarlink):
     page.click("#next")
     page.locator("#s-links").wait_for()
     context.close()
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_full_screen_is_left_from_every_page(browser, waiting, size):
+    """27 Dec 2026, David: only Live could; on Sessions there was no way out."""
+    context, page, errors = opened(browser, waiting, size, locale="nl-NL")
+    page.goto(waiting.url)
+    full = "!!document.fullscreenElement"
+    page.evaluate("document.documentElement.requestFullscreen()")
+    for place in ("sessions", "progress", "devices", "settings"):
+        page.wait_for_timeout(300)
+        assert page.evaluate(full)
+        frame = page.frame_locator("#over") if page.locator("#over").count() else page
+        frame.locator(f".site a[data-view={place}]").click()
+        page.wait_for_timeout(700)
+        at = page.frame_locator("#over") if page.locator("#over").count() else page
+        leave = at.get_by_role("button", name="Volledig scherm verlaten")
+        assert leave.is_visible(), place
+        assert at.locator("html").evaluate("e => e.scrollWidth <= e.clientWidth"), place
+        if place == "sessions":
+            leave.click()
+            page.wait_for_timeout(300)
+            assert not page.evaluate(full) and not leave.is_visible()
+            page.evaluate("document.documentElement.requestFullscreen()")
+    leave.click()  # from the frame that holds Settings
+    page.wait_for_timeout(400)
+    assert not page.evaluate(full) and not leave.is_visible()
+    assert errors == []
+    context.close()
