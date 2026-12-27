@@ -22,10 +22,11 @@ import asyncio
 import json
 import logging
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from . import recording
+from . import recording, translate
 
 log = logging.getLogger(__name__)
 
@@ -79,7 +80,9 @@ Rules:
 - The room's temperature (totals.avg_temperature_c, if present) can explain a heart rate that
   drifts up at the same power; mention it only when it helps explain what the coach found.
 - No medical advice. Heart rate and HRV are for training load only.
-- Plain sentences, no markdown, no emoji. Write in the language the request names.
+- Plain sentences, no markdown, no emoji. Write in the language the request names, all of it
+  (the workout's name and notes too), with that language's own words for rowing: the findings you
+  get are in English.
 
 The rower's plan (in the request, if given): plan.goal is what they train for, in their own words;
 plan.sessions_per_week how often they row. training_load: the last four weeks, each with its
@@ -362,17 +365,17 @@ def earlier(directory: Path, record: dict[str, Any], count: int = HISTORY) -> li
     return out
 
 
-def text(report: dict[str, Any] | None) -> str | None:
-    """The report as plain text, for an activity's description."""
+def text(report: dict[str, Any] | None, say: Callable[[str], str] = str) -> str | None:
+    """The report as plain text, for an activity's description; its headings through `say`."""
     if not report:
         return None
-    lines = ["Claude's view (AI, from the coach's numbers above):", report["summary"]]
+    lines = [say("Claude's view (AI, from the coach's numbers above):"), report["summary"]]
     if report.get("went_well"):
-        lines += ["Went well:"] + [f"- {x}" for x in report["went_well"]]
+        lines += [say("Went well:")] + [f"- {x}" for x in report["went_well"]]
     if report.get("to_watch"):
-        lines += ["To watch:"] + [f"- {x}" for x in report["to_watch"]]
+        lines += [say("To watch:")] + [f"- {x}" for x in report["to_watch"]]
     if report.get("next_session"):
-        lines.append(f"Next session: {report['next_session']}")
+        lines.append(f"{say('Next session')}: {report['next_session']}")
     return "\n".join(lines)
 
 
@@ -386,12 +389,14 @@ class ClaudeReporter:
         key_file: Path,
         model: str = MODEL,
         effort: str = "medium",
-        language: str = "English",
+        language: str = "",  # one of your own, e.g. German; empty: the pages'
         client: Any = None,
         goal: str = "",
         sessions_per_week: int = 0,
         intervals: Any = None,  # uploads.IntervalsIcu: its fitness and fatigue, when set up
+        pages: Callable[[], str] = lambda: "en",  # the pages' language (translate.PagesLanguage)
     ) -> None:
+        self.pages = pages
         self.intervals = intervals
         self.plan = {"goal": goal.strip(), "sessions_per_week": sessions_per_week}
         self.directory = directory
@@ -486,18 +491,41 @@ class ClaudeReporter:
     def status(self) -> dict[str, Any]:
         return {"last": self.last, "problem": self.problem}
 
-    async def ensure(self, session_id: str, asked: bool = False) -> dict[str, Any] | None:
+    def right_language(self, report: dict[str, Any], code: str) -> bool:
+        """Whether a report is in the language it would get now, on a page in this language. Reports
+        from before 27 Dec 2026 don't say theirs: English, unless a language was set."""
+        return bool(self.language) or report.get("language", "en") == code
+
+    async def ensure(
+        self, session_id: str, asked: bool = False, language: str | None = None, again: bool = False
+    ) -> dict[str, Any] | None:
         """The session's report: from its file, or written now. None if there is none to write
         (drills, no coach summary, not set up) or the API could not write it. asked: its page was
-        opened, so a failed one is tried again sooner (RETRY_ASKED_S)."""
-        existing = read_report(self.directory, session_id)
+        opened, so a failed one is tried again sooner (RETRY_ASKED_S). language: of the page it is for
+        (none: the page opened last). again: a report in another language is written anew; it stays
+        until the new one is there."""
+        code = language or self.pages()
+
+        def there() -> dict[str, Any] | None:
+            report = read_report(self.directory, session_id)
+            return None if report and again and not self.right_language(report, code) else report
+
+        existing = there()
         if existing or not self.configured():
             return existing
         async with self._lock:
-            existing = read_report(self.directory, session_id)
+            existing = there()
             if existing:
                 return existing
-            wait = RETRY_SOON_S if session_id in self.waiting else RETRY_ASKED_S if asked else RETRY_S
+            wait = (
+                0.0
+                if again
+                else RETRY_SOON_S
+                if session_id in self.waiting
+                else RETRY_ASKED_S
+                if asked
+                else RETRY_S
+            )
             if time.time() - self._failed.get(session_id, 0) < wait:
                 return None
             try:
@@ -507,14 +535,14 @@ class ClaudeReporter:
             if not record.get("complete") or record.get("drill") or not record.get("coach"):
                 return None
             try:
-                report = await self._write(record)
+                report = await self._write(record, code)
             except Exception as exc:  # network, key, credit, refusal, a reply that does not parse
                 why = describe_failure(exc)
                 self._failed[session_id] = time.time()
                 self.failures[session_id] = why
                 self.problem = why
                 self.last = f"session {session_id}: no report ({why})"
-                self._wait_for(session_id, why.endswith(TRIED_AGAIN))
+                self._wait_for(session_id, why.endswith(TRIED_AGAIN) and not again)
                 log.warning("Claude report for session %s not written: %s (%s)", session_id, why, exc)
                 return None
             from .uploads import save_secret
@@ -564,7 +592,8 @@ class ClaudeReporter:
             log.info("Claude report: no load from intervals.icu (%s)", exc)
             return None
 
-    async def _write(self, record: dict[str, Any]) -> dict[str, Any]:
+    async def _write(self, record: dict[str, Any], code: str) -> dict[str, Any]:
+        language = self.language or await asyncio.to_thread(translate.describe, code)
         history = await asyncio.to_thread(earlier, self.directory, record)
         load = await asyncio.to_thread(self.load)
         icu = await self.icu_load()
@@ -579,7 +608,7 @@ class ClaudeReporter:
             messages=[
                 {
                     "role": "user",
-                    "content": request_text(record, history, self.language, self.plan, load, icu),
+                    "content": request_text(record, history, language, self.plan, load, icu),
                 }
             ],
         )
@@ -596,6 +625,7 @@ class ClaudeReporter:
             "to_watch": [str(x) for x in data.get("to_watch", [])][:3],
             "next_session": str(data.get("next_session", "")),
             "next_workout": data.get("next_workout") or None,
+            "language": self.language or code,
             "model": getattr(response, "model", self.model),
             "written_at": time.time(),
             "tokens": {

@@ -2,6 +2,7 @@
 events, and Oarlink times the strokes (25 Dec 2026). test_handle_strokes.py checks the timing itself."""
 
 import json
+import re
 import socket
 import time
 import urllib.request
@@ -95,11 +96,11 @@ def test_a_row_with_the_network_gone_for_a_while(phone, oarlink):
     phone.get_by_role("button", name="Start").click()
     says(phone, "Starting")
     phone.evaluate(FEED, [first, row[-1][0]])
-    says(phone, "Measuring")
+    says(phone, re.compile("Ready to row|Measuring"))
     until(oarlink, before["samples"] + len(first))
     phone.context.set_offline(True)
     phone.evaluate(FEED, [second, row[-1][0]])
-    says(phone, "Measuring, not sending")
+    says(phone, "No connection")
     assert at_oarlink(oarlink)["samples"] == before["samples"] + len(first)
     phone.context.set_offline(False)
     after = until(oarlink, before["samples"] + len(row))
@@ -107,6 +108,7 @@ def test_a_row_with_the_network_gone_for_a_while(phone, oarlink):
     timer = HandleStrokes()
     timed = sum(len(timer.add(*s)) for s in row)
     assert timed > 12 and abs(after["strokes"] - before["strokes"] - timed) <= 1
+    expect(phone.locator("#now-handle")).to_have_attribute("d", re.compile("^M.*L"))  # a stroke drawn
     says(phone, "Stopped measuring")  # the phone gives nothing any more
     phone.get_by_role("button", name="Stop").click()
     says(phone, "Not measuring")
@@ -145,7 +147,7 @@ def test_the_screen_stays_on_or_the_page_says_so(phone):
     phone.get_by_role("button", name="Start").click()
     says(phone, "Measuring, but the screen may go off")
     phone.evaluate("() => { locks.refuse = false; }")
-    says(phone, "Measuring")  # asked again by itself
+    says(phone, "Ready to row")  # asked again by itself
     phone.evaluate("() => locks.last.release()")  # the phone takes it back
     phone.wait_for_function("() => locks.held === 1")
     phone.get_by_role("button", name="Stop").click()

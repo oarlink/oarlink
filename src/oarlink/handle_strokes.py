@@ -24,6 +24,7 @@ from __future__ import annotations
 import itertools
 import math
 import statistics
+from bisect import bisect_left, bisect_right
 from collections import deque
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -40,6 +41,7 @@ FALL = 0.6  # past the fastest moment once the rough speed is down to this share
 AIM_AT = 0.45  # ... and a drive is one that reaches this share of the ones before it
 WAY_STEP_S, WAY_N = 0.04, 25  # the start of the drive: 1 s
 EARLY = 0.2  # the part of the stroke the Rowing Style Factor is about
+CURVE_N = 61  # points of a stroke's speed, catch to catch, for the phone's own screen
 SHARE_LO, SHARE_HI = 0.15, 0.65  # of the stroke spent on the drive; outside it, not a rowing stroke
 
 
@@ -60,6 +62,18 @@ class HandleStroke:
     @property
     def recovery_s(self) -> float:
         return self.next_catch - self.finish
+
+
+def resampled(values: Sequence[tuple[float, float]], start: float, end: float) -> list[float]:
+    """(time, value)s as CURVE_N even points from start to end, each the mean of 0.1 s around it."""
+    times = [t for t, _ in values]
+    out = []
+    for i in range(CURVE_N):
+        t = start + (end - start) * i / (CURVE_N - 1)
+        a, b = bisect_left(times, t - 0.05), bisect_right(times, t + 0.05)
+        near = values[a:b] or values[max(0, a - 1) : a + 1]
+        out.append(round(sum(v for _, v in near) / len(near), 2))
+    return out
 
 
 def style_factor(
@@ -87,6 +101,7 @@ class HandleStrokes:
     """add() takes the samples in order and gives a stroke when one is complete."""
 
     def __init__(self) -> None:
+        self.curve: list[float] = []  # the last stroke's speed (m/s), catch to catch: CURVE_N points
         self._start()
 
     def _start(self) -> None:
@@ -106,6 +121,7 @@ class HandleStrokes:
         self._usual: deque[float] = deque(maxlen=5)
         self._before: float | None = None  # the drive before: its fastest moment
         self._catch: float | None = None  # its catch, once known
+        self._begun: list[tuple[float, float]] = []  # ... and its (time, speed) from there on
 
     def add(self, t: float, ax: float, ay: float, az: float) -> list[HandleStroke]:
         now = (ax, ay, az)
@@ -218,6 +234,7 @@ class HandleStrokes:
     def _stroke(self, a: float, b: float) -> HandleStroke | None:
         """From one drive's fastest moment (a) to the next's (b): its finish and the next catch."""
         part = [r for r in self._kept if a <= r[0] <= b]
+        begun, self._begun = self._begun, []
         if len(part) < 20:
             self._catch = None
             return None
@@ -242,8 +259,13 @@ class HandleStrokes:
             return part[i - 1][0] + STEP_S * u / (u - w)
 
         done, self._catch = when(finish), when(catch)
+        went = [(r[0], v) for r, v in zip(part, speeds, strict=True)]
+        self._begun = went[catch:]
         if caught is None:
             return None
         stroke = HandleStroke(caught, done, self._catch, *self._travel(caught, done))
         share = stroke.drive_s / (stroke.next_catch - stroke.catch)
-        return stroke if SHARE_LO <= share <= SHARE_HI else None
+        if not SHARE_LO <= share <= SHARE_HI:
+            return None
+        self.curve = resampled([*begun, *went], stroke.catch, stroke.next_catch)
+        return stroke

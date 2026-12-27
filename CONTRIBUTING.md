@@ -42,11 +42,16 @@ The tests of the pages in a real browser (`tests/test_browser.py`: a phone, a ta
 
 The pages are written in English. In another language, `web/lang.js` puts the translation from `web/lang/<code>.json` in its place, in the browser: page text, the coach's sentences, chart labels and the spoken cues. The English text is the key, with `{0}` for what is filled in and `<0>...</0>` for a tag inside a sentence. A sentence without a translation stays English as a whole.
 
-- **A new or changed text on a page** needs its line in each file in `web/lang/`. `python tests/lang_keys.py` lists what is missing, and the tests fail on it. Can't write the language? Say so in the pull request.
-- **A new language** is one more file: copy `nl.json`, change `code`, `name`, `locale`, `decimal` and `thousands`, and translate the values. The choice then appears by itself. `{1?a:b}` in a translation gives `a` when hole 1 has something in it, and `b` when it is empty: `{0} ha{1?len:al}` for `{0} stroke{1}`.
+- **A new or changed text on a page** needs its line in each file in `web/lang/`. `python tests/lang_keys.py --fill` puts what is missing there with an empty translation, and the tests fail until it is filled in. Can't write the language? Say so in the pull request.
+- **A new language** is one file, and nothing else in the code:
+  1. `python tests/lang_keys.py --new de Deutsch de-DE` makes `web/lang/de.json` with every text the pages can show, still empty. Check `decimal` and `thousands`, and give the language's own words under `terms`: Claude writes its report with them.
+  2. Translate the values. An empty one shows the English, so you can look at the pages along the way: the language is in the list at once.
+  3. `python -m pytest tests/test_lang.py tests/test_browser.py` checks it as it does the others: nothing missing, each hole and tag in place, no English left in what the coach says, and every page on a phone, a tablet and a computer.
+  4. Name it in the README and in `docs/settings.md`.
+- `{1?a:b}` in a translation gives `a` when hole 1 has something in it, and `b` when it is empty: `{0} ha{1?len:al}` for `{0} stroke{1}`.
 - Rowers use the page from the seat, so keep labels and cues about as short as the English ones. The zone names (Easy, Moderate, Challenging, Max) stay as they are.
 
-The log, the command line, the docs and what goes to intervals.icu and Strava are English only.
+What leaves without a page (Claude's report, the text with an upload to intervals.icu and Strava) follows the language of the page opened last; `translate.py` does the same lookup in Python. The log, the command line and the docs are English only.
 
 ## Layout
 

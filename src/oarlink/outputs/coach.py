@@ -22,6 +22,7 @@ import asyncio
 import contextlib
 import dataclasses
 import logging
+import statistics
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -276,6 +277,15 @@ class CoachOutput:
         if self.seat is None:
             return []
         return [(r[1], float(r[2])) for r in self.seat.since(0, start) if r[1] <= end and good(r[2], r[3])]
+
+    def easy_now(self) -> bool:
+        """Whether the last strokes were Easy rowing, and no effort (the handle phone's thin line)."""
+        from ..coach import stroke_power
+
+        c = self.coach
+        if not self.strokes_seen or not c.ready or c.effort is not None or not c.recent:
+            return False
+        return c.intensity(statistics.median(stroke_power(r) for r in c.recent)) == "Easy"
 
     def _sessions_key(self) -> tuple[float, int] | None:
         """Changes when a session file is added, moved or removed (the folder's mtime and size)."""

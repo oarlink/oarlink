@@ -183,7 +183,7 @@ def test_claude_report_on_and_off_from_the_page(tmp_path):
 
     _, _, path = run(scenario, tmp_path)
     saved = settings_mod.load(path)
-    assert saved.claude.enabled and saved.claude.effort == "high" and saved.claude.language == "English"
+    assert saved.claude.enabled and saved.claude.effort == "high" and saved.claude.language == ""
     assert (
         saved.heart_rate.strap_address == "A0:9E:1A:12:34:56" and saved.heart_rate.ant_strap_number == 50392
     )

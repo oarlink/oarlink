@@ -182,7 +182,7 @@ class SessionViews:
         if claude:
             out["claude"] = {
                 k: claude[k]
-                for k in ("summary", "went_well", "to_watch", "next_session", "next_workout")
+                for k in ("summary", "went_well", "to_watch", "next_session", "next_workout", "language")
                 if k in claude
             }
         for old in list(self._cache)[: max(0, len(self._cache) - KEEP_WHOLE + 1)]:

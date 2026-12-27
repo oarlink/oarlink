@@ -96,3 +96,9 @@ def test_a_whole_number_is_fine_for_a_decimal_setting():
     """21 Dec 2026: a weight of 80 gave "coach.weight_kg must be float, not 80"."""
     s = settings.from_dict({"coach": {"weight_kg": 80}})
     assert s.coach.weight_kg == 80.0 and isinstance(s.coach.weight_kg, float)
+
+
+def test_the_old_default_language_of_claudes_report_gives_way_to_the_pages():
+    """Every settings file said "English" before 27 Dec 2026, chosen by nobody."""
+    assert settings.from_dict({"claude": {"language": "English"}}).claude.language == ""
+    assert settings.from_dict({"claude": {"language": "German"}}).claude.language == "German"

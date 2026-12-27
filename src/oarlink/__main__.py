@@ -57,6 +57,7 @@ from .pulley import PulleyBridge
 from .session import SessionManager
 from .sources import Source, UnavailableSource
 from .threads import post
+from .translate import LANGUAGE_FILE, PagesLanguage
 
 # outputs.one_radio_profile -> the persona a radio without sets offers ("cps", "csc" and "bike"
 # are all the bike, which carries whichever of them are on)
@@ -272,7 +273,9 @@ def setup_claude(args: argparse.Namespace) -> int:
     return 0
 
 
-def claude_reporter(args: argparse.Namespace, s: settings_mod.Settings) -> Any:
+def claude_reporter(
+    args: argparse.Namespace, s: settings_mod.Settings, pages: Callable[[], str] = lambda: "en"
+) -> Any:
     """Claude's session reports, when turned on, set up and the SDK is there; else None."""
     if not (s.claude.enabled and s.sessions.save):
         return None
@@ -294,11 +297,12 @@ def claude_reporter(args: argparse.Namespace, s: settings_mod.Settings) -> Any:
         goal=s.claude.goal,
         sessions_per_week=s.claude.sessions_per_week,
         intervals=IntervalsIcu(_secrets_dir(args) / "intervals.json"),
+        pages=pages,
     )
     if not reporter.configured():
         log.warning("Claude reports are on but there is no key (python -m oarlink --setup-claude)")
         return None
-    log.info("Claude reports on (%s, effort %s, %s)", s.claude.model, s.claude.effort, s.claude.language)
+    log.info("Claude reports on (%s, effort %s)", s.claude.model, s.claude.effort)
     return reporter
 
 
@@ -394,12 +398,17 @@ async def _setup_strava(args: argparse.Namespace) -> int:
     return 0
 
 
+def pages_language_of(s: settings_mod.Settings) -> PagesLanguage:
+    return PagesLanguage(Path(s.sessions.directory).parent / LANGUAGE_FILE if s.sessions.save else None)
+
+
 async def _upload(args: argparse.Namespace, s: settings_mod.Settings) -> int:
     import aiohttp
 
     from .uploads import Uploader
 
-    uploader = Uploader(Path(s.sessions.directory), destinations(args, s))
+    code = pages_language_of(s).code
+    uploader = Uploader(Path(s.sessions.directory), destinations(args, s), language=lambda: code)
     ready = [d for d in uploader.destinations if d.configured()]
     if not ready:
         print("No destination is set up (--setup-intervals, --setup-strava).", file=sys.stderr)
@@ -1012,7 +1021,8 @@ class Runtime:
             mqtt.batteries = self.batteries.all
             outputs.append(mqtt)
         uploader = None
-        reporter = ReporterSlot(lambda new: claude_reporter(args, new))
+        pages_language = pages_language_of(s)
+        reporter = ReporterSlot(lambda new: claude_reporter(args, new, lambda: pages_language.code))
         coach = None
         if s.coach.enabled:
             from .outputs.coach import CoachOutput
@@ -1066,7 +1076,10 @@ class Runtime:
                 reporter.use(s)
                 background.append(reporter.run)
                 uploader = Uploader(
-                    Path(s.sessions.directory), destinations(args, s), prepare=reporter.ensure
+                    Path(s.sessions.directory),
+                    destinations(args, s),
+                    prepare=reporter.ensure,
+                    language=lambda: pages_language.code,
                 )
                 background.append(uploader.run)
             report_tasks: set[asyncio.Task[Any]] = set()
@@ -1111,6 +1124,7 @@ class Runtime:
             from .handle import HandleSensor, HandleWriter, phyphox_loop
 
             handle = HandleSensor()
+            handle.easy = coach.easy_now if coach is not None else None
             if coach is not None and coach.seat is not None:
                 handle.seat = coach.seat_window
             if s.handle.phyphox != "off":
@@ -1208,6 +1222,7 @@ class Runtime:
                 switch_system_updates=system_updates.switch,
                 peloton_index=peloton_paths(args, s).index if s.peloton.enabled else None,
                 known=known,
+                language_seen=pages_language.seen,
                 send_again=uploader.again if uploader is not None else None,
                 signals=lambda: {
                     "rower": _rssi(source),

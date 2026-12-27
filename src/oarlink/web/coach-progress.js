@@ -138,8 +138,8 @@ function workoutHtml(w) {
   const total = w.steps.reduce((a, s) => a + (s.minutes || 0), 0);
   const rows = w.steps.map((s) => `<li><b style="color:${ZONE_COLOURS[s.zone] || C.fg}">${s.minutes} min ${esc(s.zone)}</b>` +
     `${s.spm ? ` at ${s.spm}/min` : ""}${s.note ? ` · <span translate="no">${esc(s.note)}</span>` : ""}</li>`).join("");
-  return `<p class="sub"><span translate="no">${esc(w.name)}</span> · ${total} min</p><ul class="findings">${rows}</ul>` +
-    `<p><button class="ready">Put ready for the next row</button> <span class="hint" id="readyMsg"></span></p>`;
+  return `<h3><span translate="no">${esc(w.name)}</span> · ${total} min</h3><ul class="findings">${rows}</ul>` +
+    `<p><button class="ready">Put ready for the next row</button> <span class="hint" id="readyMsg" role="status"></span></p>`;
 }
 async function putReady(button, sessionId) {
   button.disabled = true;
@@ -152,6 +152,34 @@ async function putReady(button, sessionId) {
     $("readyMsg").textContent = "Ready: it starts with your next stroke.";
   } catch (e) {
     $("readyMsg").textContent = e.message;
+    button.disabled = false;
+  }
+}
+
+// Claude wrote this session's report for a page in another language (claude_report.py)
+function otherLanguageHtml() {
+  const lang = window.oarlinkLang.code;
+  const name = lang === "en" ? "English" : window.oarlinkLanguages[lang];
+  return `<p class="other-language">This report is in another language.<br>` +
+    `<button class="again">Write it in ${name} (a few cents)</button> <span class="hint" id="againMsg" role="status"></span></p>`;
+}
+async function writeAgain(button, sessionId) {
+  button.disabled = true;
+  $("againMsg").textContent = "Claude is writing…";
+  try {
+    const r = await fetch("/api/session/report", { method: "POST", headers: { "Content-Type": "application/json" },
+                                                   body: JSON.stringify({ session: sessionId }) });
+    const data = await r.json().catch(() => ({}));
+    if (r.status === 401) return toLogin();
+    if (!r.ok) throw new Error(data.error || r.statusText);
+    const now = await (await fetch(`/session/${sessionId}.json`, { cache: "no-store" })).json();
+    if (reviewing && $("sessPick").value === sessionId) {
+      openSession = now;
+      renderSession(openSession);
+      $("ssClaudeTile").querySelector("[role=heading]").focus();
+    }
+  } catch (e) {
+    if ($("againMsg")) $("againMsg").textContent = `It could not be written: ${e.message}`;
     button.disabled = false;
   }
 }

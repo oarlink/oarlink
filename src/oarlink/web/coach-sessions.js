@@ -496,11 +496,15 @@ function renderSession(s) {
   }
   if (cl) {
     const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-    const list = (title, xs) => xs && xs.length ? `<p class="sub">${title}</p><ul class="findings">${xs.map((x) => `<li translate="no">${esc(x)}</li>`).join("")}</ul>` : "";
-    $("ssClaude").innerHTML = `<p translate="no">${esc(cl.summary)}</p>` + list("Went well", cl.went_well) + list("To watch", cl.to_watch) +
-      (cl.next_session ? `<p class="sub">Next session</p><p translate="no">${esc(cl.next_session)}</p>` : "") + workoutHtml(cl.next_workout);
+    const list = (title, xs) => xs && xs.length ? `<h3>${title}</h3><ul class="findings">${xs.map((x) => `<li translate="no">${esc(x)}</li>`).join("")}</ul>` : "";
+    $("ssClaude").innerHTML = (s.claude_other_language ? otherLanguageHtml() : "") + `<p translate="no">${esc(cl.summary)}</p>` + list("Went well", cl.went_well) + list("To watch", cl.to_watch) +
+      (cl.next_session ? `<h3>Next session</h3><p translate="no">${esc(cl.next_session)}</p>` : "") + workoutHtml(cl.next_workout);
     const ready = $("ssClaude").querySelector("button.ready");
     if (ready) ready.addEventListener("click", () => putReady(ready, s.id));
+    const said = /^[a-z]{2}$/.test(cl.language || "") ? cl.language : s.claude_other_language ? "en" : "";  // read out in its own language
+    if (said) for (const el of $("ssClaude").querySelectorAll("[translate=no]")) el.lang = said;
+    const again = $("ssClaude").querySelector("button.again");
+    if (again) again.addEventListener("click", () => writeAgain(again, s.id));
   }
   $("ssCards").innerHTML = iv.map((i) => {
     const flags = [i.legs_late ? "LATE PUSH" : "", i.peak_wanders ? "PEAK LESS CONSISTENT" : "", i.uneven ? "UNEVEN" : "", i.transition ? `TRANSITION ${i.stall_pct}%` : "",

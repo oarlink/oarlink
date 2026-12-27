@@ -43,7 +43,7 @@ The shape of your curve (how full it is, how fast the force comes on) is shown a
 
 ## Claude's report
 
-Off by default. After each session Claude (Anthropic's API) reads the coach's numbers and writes a short report in your language: what went well, what to watch, and the next session.
+Off by default. After each session Claude (Anthropic's API) reads the coach's numbers and writes a short report in the language of your pages: what went well, what to watch, and the next session.
 
 - **What it uses**: the session, your earlier sessions (up to eight, from the last six weeks), your training load (the last four weeks per zone, and fitness, fatigue and form from intervals.icu when linked), your goal and how often you row (**Settings, Claude's report**), and background from rowing research and training physiology, with their sources. It never invents a number and gives no medical advice.
 - **The next workout**: Claude also gives the next session as steps in your power zones. On the session's page, **Put ready for the next row** puts it in the workouts folder, where it starts with your next stroke.

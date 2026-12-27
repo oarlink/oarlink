@@ -27,7 +27,6 @@ GET
 Generated with
 HTTP {0}
 HTTP {0}: {1}
-Indoor rowing {0} m in {1} min
 MemAvailable:
 Origin
 POST
@@ -39,6 +38,7 @@ WORK
 [{0}] must be a table
 a JSON object, please
 a bad
+a[href], #full, #fullHint
 a[href], #full, #fullHint, #siteFull
 action must be one of {0}
 attachment; filename="{0}"
@@ -49,6 +49,7 @@ cannot write {0} to TOML
 claude mcp add --transport http oarlink {0} --header "Authorization: Bearer {1}"
 claude.effort must be low, medium or high
 claude.model and claude.language must not be empty
+claude.model must not be empty
 coach.sensitivity must be one of {0}
 coach.technique_level must be one of {0}
 color:{0};font-weight:700

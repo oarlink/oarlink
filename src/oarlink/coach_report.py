@@ -12,6 +12,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
+from . import translate
 from .claude_report import text as claude_text
 from .coach import EASY_BOUNDS, SHORTER_CM, bands_text, bands_text_from, over_text
 from .technique import line as technique_line
@@ -136,9 +137,21 @@ def coach_line(summary: dict[str, Any]) -> str:
     return head + ("; " + "; ".join(notes) if notes else f"; {kept}") + "."
 
 
+def _said(record: dict[str, Any], text: str) -> str:
+    """In the pages' language (record["language"], from uploads.py); English without one."""
+    words = translate.words(record.get("language", "en"))
+    return words.lines(text) if words else text
+
+
 def report(record: dict[str, Any]) -> str:
-    """The description for a saved session: what was rowed and, with the coach, what it saw.
-    Without the coach's summary only the first line."""
+    """The description for a saved session, in the pages' language: what was rowed and, with the
+    coach, what it saw. Without the coach's summary only the first line."""
+    text = _said(record, _report(record))
+    claude = claude_text(record.get("claude"), lambda x: _said(record, x)) if record.get("coach") else None
+    return f"{text}\n\n{claude}" if claude and not (record["coach"]).get("drill") else text
+
+
+def _report(record: dict[str, Any]) -> str:
     summary = record.get("coach")
     if not summary:
         return FIRST_LINE
@@ -174,9 +187,6 @@ def report(record: dict[str, Any]) -> str:
     if intervals:
         lines += ["", "Efforts (finish against your usual stroke at that intensity):"]
         lines += [effort_line(i) for i in intervals]
-    claude = claude_text(record.get("claude"))
-    if claude:
-        lines += ["", claude]
     return "\n".join(lines)
 
 
@@ -215,15 +225,16 @@ def note_for(record: dict[str, Any]) -> dict[str, Any]:
         )
     description = report(record)
     if not summary:
-        description += (
-            f"\n\nRowed at {started.strftime('%H:%M')}: {_clock(rowing_s)}, {km:.2f} km"
+        description += "\n\n" + _said(
+            record,
+            f"Rowed at {started.strftime('%H:%M')}: {_clock(rowing_s)}, {km:.2f} km"
             + (f", {totals['avg_power_w']} W average" if totals.get("avg_power_w") else "")
-            + f", {totals.get('strokes', 0)} strokes."
+            + f", {totals.get('strokes', 0)} strokes.",
         )
     return {
         "category": "NOTE",
         "start_date_local": started.strftime("%Y-%m-%dT00:00:00"),
-        "name": title,
+        "name": _said(record, title),
         "description": description,
         "uid": f"oarlink-{record['id']}",
     }

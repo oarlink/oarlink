@@ -360,3 +360,41 @@ def test_turning_the_reports_on_does_not_load_the_sdk(tmp_path, monkeypatch):
     s.claude.enabled, s.sessions.directory = True, str(tmp_path)
     made = main_mod.claude_reporter(argparse.Namespace(config=str(tmp_path / "settings.toml")), s)
     assert made is not None and "anthropic" not in sys.modules
+
+
+def test_the_report_is_in_the_language_of_the_pages(tmp_path):
+    """27 Dec 2026: Dutch headings around an English report. One from before says it is in another
+    language, and is only written again when asked; until then, and when that fails, it stays."""
+    session = "2026-12-12T090000"
+    save(tmp_path, session, time.time())
+    recording.write_json(claude_report.report_path(tmp_path, session), {**REPLY, "summary": "Old"})
+    fake, messages = client()
+    rep = ClaudeReporter(tmp_path, tmp_path / "claude.json", client=fake, pages=lambda: "nl")
+    old = asyncio.run(rep.ensure(session))
+    assert old["summary"] == "Old" and not messages.calls
+    assert not rep.right_language(old, "nl") and rep.right_language(old, "en")
+    messages.fail = RuntimeError("no network")
+    assert asyncio.run(rep.ensure(session, language="nl", again=True)) is None
+    assert claude_report.read_report(tmp_path, session)["summary"] == "Old" and rep.failures[session]
+    messages.fail = None
+    new = asyncio.run(rep.ensure(session, language="nl", again=True))
+    assert new["language"] == "nl" and new["summary"] == REPLY["summary"]
+    assert messages.calls[-1]["messages"][0]["content"].startswith("Language: Nederlands (nl)")
+    asyncio.run(rep.ensure(session, language="nl", again=True))  # pressed on two devices
+    assert len(messages.calls) == 2
+    own = ClaudeReporter(tmp_path, tmp_path / "claude.json", client=fake, language="German")
+    assert own.right_language(old, "nl")  # a language of one's own goes before the pages'
+
+
+def test_an_upload_speaks_the_language_of_the_pages(tmp_path):
+    record = save(tmp_path, "2026-12-12T090000", time.time())
+    record["coach"]["findings"] = ["Heart rate averaged 134 bpm and peaked at 147."]
+    said = coach_report.report(
+        {**record, "language": "nl", "claude": {**REPLY, "summary": "Een rustige rit."}}
+    )
+    assert said.startswith("Geroeid met Oarlink\n") and "Wat de coach zag:\n- " in said
+    assert "Een rustige rit." in said and "Ging goed:" in said and "Heart rate" not in said
+    assert uploads.activity_name(
+        {**record, "totals": {"distance_m": 6000, "elapsed_s": 1800}, "language": "nl"}
+    ) == ("Indoor roeien, 6000 m in 30 min")
+    assert coach_report.report(record).startswith("Rowed with Oarlink\n")

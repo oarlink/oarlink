@@ -222,6 +222,12 @@ button.danger { color: var(--red); border-color: var(--red); }
 .stats .sub { color: var(--dim); font-size: var(--label); margin-top: 2px; }
 .findings { margin: 0; padding-left: 1.2em; font-size: clamp(14px, 2.6vmin, 22px); line-height: 1.4; }
 .findings li { margin: 4px 0; }
+.claude { font-size: clamp(14px, 2.6vmin, 22px); line-height: 1.4; }  /* one size with its lists */
+.claude .findings { font-size: inherit; }
+.claude h3 { margin: 1em 0 4px; font-size: inherit; }
+.claude p { margin: 8px 0; }
+.claude .other-language { color: var(--dim); }
+.claude .again { margin-top: 6px; }
 .cards { display: grid; gap: var(--pad); grid-template-columns: repeat(auto-fill, minmax(min(17em, 100%), 1fr)); }
 .card { display: flex; flex-direction: column; gap: 6px; }
 .card .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }

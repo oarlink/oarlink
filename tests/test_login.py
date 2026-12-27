@@ -12,6 +12,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from test_web import HASH, PIN, run
 from weblogin import log_in
 
+from oarlink import recording
 from oarlink import settings as settings_mod
 from oarlink import web as web_mod
 from oarlink.web import COOKIE, HEALTH, LOGIN_S, OPEN, RESTORE, WebServer, _from_this_pi
@@ -332,3 +333,41 @@ def test_a_pin_that_can_not_be_is_asked_again_in_the_terminal(tmp_path, monkeypa
     assert settings_mod.load(path).web.pin_hash
     monkeypatch.setattr(main_mod.getpass, "getpass", lambda _q: "12")
     assert main_mod.set_pin(path) == 1  # it does not ask for ever
+
+
+def test_the_language_of_a_logged_in_page_is_noted_and_a_report_written_in_it(tmp_path):
+    """27 Dec 2026: what is written without a page follows the page opened last by who is logged in."""
+    from test_claude_report import REPLY, client, save
+
+    from oarlink import claude_report
+
+    session = "2026-12-12T090000"
+    folder = tmp_path / "sessions"
+    folder.mkdir()
+    save(folder, session, time.time())
+    recording.write_json(claude_report.report_path(folder, session), {**REPLY, "summary": "Old"})
+    fake, messages = client()
+    reporter = claude_report.ClaudeReporter(folder, tmp_path / "claude.json", client=fake)
+    seen = []
+    server = make(tmp_path, sessions_dir=folder, claude=lambda: reporter, language_seen=seen.append)
+    dutch = {"Accept-Language": "nl-NL"}
+
+    async def scenario(client, h):
+        await client.get("/lang.js", headers=dutch)
+        out = (await client.post("/api/session/report", json={"session": session}, headers=h)).status
+        assert out == 401 and seen == []
+        log_in(server, client)
+        await client.get("/lang.js", headers=dutch)
+        before = await (await client.get(f"/session/{session}.json", headers=dutch)).json()
+        ask = {**h, **dutch}
+        ok = await client.post("/api/session/report", json={"session": session}, headers=ask)
+        after = await (await client.get(f"/session/{session}.json", headers=dutch)).json()
+        gone = await client.post("/api/session/report", json={"session": "2020-01-01T000000"}, headers=ask)
+        bad = await client.post("/api/session/report", json={"session": "../x"}, headers=ask)
+        return before, ok.status, after, gone.status, bad.status
+
+    before, ok, after, gone, bad = visit(server, scenario)
+    assert seen == ["nl"]
+    assert before["claude_other_language"] and before["claude"]["summary"] == "Old"
+    assert ok == 200 and not after["claude_other_language"] and after["claude"]["language"] == "nl"
+    assert (gone, bad) == (404, 409) and len(messages.calls) == 1

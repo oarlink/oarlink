@@ -37,7 +37,7 @@ from typing import Any, Protocol
 
 import aiohttp
 
-from . import coach_report, fit, recording
+from . import coach_report, fit, recording, translate
 from .waiting import within
 
 log = logging.getLogger(__name__)
@@ -76,7 +76,9 @@ class Rejected(Exception):
 def activity_name(record: dict[str, Any]) -> str:
     totals = record["totals"]
     minutes = int(totals["elapsed_s"] // 60)
-    return f"Indoor rowing {round(totals['distance_m'])} m in {minutes} min"
+    name = f"Indoor rowing {round(totals['distance_m'])} m in {minutes} min"
+    words = translate.words(record.get("language", "en"))
+    return words(name) if words else name
 
 
 def read_secret(path: Path) -> dict[str, Any] | None:
@@ -447,7 +449,9 @@ class Uploader:
         check_every_s: float = CHECK_EVERY_S,
         retry_after_s: float = RETRY_AFTER_S,
         prepare: Callable[[str], Awaitable[dict[str, Any] | None]] | None = None,
+        language: Callable[[], str] = lambda: "en",  # the pages' language (translate.PagesLanguage)
     ) -> None:
+        self.language = language
         self.directory = directory
         self.prepare = prepare  # Claude's report (claude_report.ClaudeReporter.ensure), before sending
         self.destinations = destinations
@@ -543,6 +547,8 @@ class Uploader:
     async def send(self, http: aiohttp.ClientSession, destination: Destination, session_id: str) -> bool:
         """One session to one destination; the outcome is noted. False: stop for now."""
         record = recording.read(self.directory, session_id)
+        record["language"] = self.language()
+        await asyncio.to_thread(translate.words, record["language"])  # a Pi 3 reads the catalog in a second
         if self.prepare is not None:
             try:
                 report = await self.prepare(session_id)

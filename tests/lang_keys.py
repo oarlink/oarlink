@@ -3,7 +3,13 @@
 HTML, the scripts' strings and the Python that writes for the pages. The same keys as web/lang.js makes from
 the page itself: spaces as one, {0} for what is filled in, <0>...</0> for a tag inside a sentence.
 
-    python tests/lang_keys.py        the texts without a translation, for each language
+    python tests/lang_keys.py                       what each language still lacks
+    python tests/lang_keys.py --new de Deutsch de-DE    start a language: every text, still to translate
+    python tests/lang_keys.py --fill                put what is lacking in each language's file, empty
+
+An empty translation counts as none: the page shows the English until it is there. Some texts are put
+together while Oarlink runs and can't be read from the sources; those are known from the other languages'
+files, so a new language gets them too.
 """
 
 from __future__ import annotations
@@ -15,6 +21,7 @@ import sys
 from collections.abc import Iterator
 from html.parser import HTMLParser
 from pathlib import Path
+from typing import Any
 
 SRC = Path(__file__).resolve().parent.parent / "src" / "oarlink"
 LANGS = SRC / "web" / "lang"
@@ -286,16 +293,71 @@ def not_text() -> set[str]:
     return {line for line in lines if line and not line.startswith("# ")}
 
 
+def codes() -> list[str]:
+    return sorted(p.stem for p in LANGS.glob("*.json"))
+
+
+def catalog(code: str) -> dict[str, Any]:
+    found: dict[str, Any] = json.loads((LANGS / f"{code}.json").read_text(encoding="utf-8"))
+    return found
+
+
 def missing(code: str) -> dict[str, list[str]]:
-    catalog = json.loads((LANGS / f"{code}.json").read_text(encoding="utf-8"))["words"]
-    known = set(catalog) | not_text()
+    """The texts without a translation: by source file, then those that another language has."""
+    known = {key for key, out in catalog(code)["words"].items() if out.strip()} | not_text()
     left = {name: [k for k in keys if k not in known] for name, keys in texts().items()}
+    listed = {k for keys in left.values() for k in keys}
+    for other in codes():
+        more = [k for k in catalog(other)["words"] if k not in known and k not in listed]
+        left[f"put together while it runs (from {other}.json)"] = more
+        listed |= set(more)
     return {name: keys for name, keys in left.items() if keys}
+
+
+# Oarlink's rowing words, for Claude's report (translate.py): a language gives its own for each
+TERMS = ("stroke", "catch", "drive", "finish", "recovery", "seat", "handle", "stall", "effort", "row")
+
+
+def write(code: str, found: dict[str, Any]) -> None:
+    words = dict(sorted(found["words"].items(), key=lambda x: (x[0].lower(), x[0])))
+    text = json.dumps({**found, "words": words}, ensure_ascii=False, indent=1)
+    (LANGS / f"{code}.json").write_text(text + "\n", encoding="utf-8", newline="\n")
+
+
+def fill(code: str) -> int:
+    """What a language lacks goes into its file with an empty translation; how many texts are empty."""
+    found = catalog(code)
+    for keys in missing(code).values():
+        for key in keys:
+            found["words"].setdefault(key, "")
+    write(code, found)
+    return sum(not out.strip() for out in found["words"].values())
+
+
+def new(code: str, name: str, locale: str) -> int:
+    if not re.fullmatch(r"[a-z]{2,3}", code) or code == "en" or code in codes():
+        raise SystemExit(f"{code}: a new language's own code, two or three small letters")
+    terms = ", ".join(f"{t} = " for t in TERMS)
+    head = {"code": code, "name": name, "locale": locale, "terms": terms, "decimal": ",", "thousands": "."}
+    write(code, {**head, "words": {}})
+    return fill(code)
+
+
+def main(args: list[str]) -> None:
+    if args[:1] == ["--new"] and len(args) == 4:
+        print(f"{LANGS / args[1]}.json: {new(*args[1:])} texts to translate; see CONTRIBUTING.md, Languages")
+    elif args == ["--fill"]:
+        for code in codes():
+            print(f"{code}: {fill(code)} texts to translate")
+    elif args:
+        raise SystemExit(__doc__)
+    else:
+        for code in codes():
+            for name, keys in missing(code).items():
+                print(f"\n== {code} {name}")
+                print("\n".join(keys))
 
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
-    for lang in sorted(LANGS.glob("*.json")):
-        for name, keys in missing(lang.stem).items():
-            print(f"\n== {lang.stem} {name}")
-            print("\n".join(keys))
+    main(sys.argv[1:])

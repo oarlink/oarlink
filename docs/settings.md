@@ -6,7 +6,7 @@
 
 Everything can be set on the web page under **Settings**. The sections are on the left with their current state, one section at a time on the right. Choices that can't apply given the rest are hidden or greyed with the reason (a link or key that is missing, for example), and a field left empty means the setting in grey (such as "from intervals.icu"). Each change is saved as you make it. The coach's numbers and cues, the uploads, Claude's report and access for AI assistants change at once; a new FTP counts from your next session. The rower, the sensors, the radios and what apps connect to need a restart: the bar at the bottom says how many changes wait for one, with **Restart now** (about 10 seconds).
 
-The pages are in English or Dutch, as the browser of each device is set. Choose another one under **Settings**, **Oarlink and the Pi**, **This device**; the login and the first setup have the same choice.
+The pages are in English or Dutch ([another language](../CONTRIBUTING.md#languages) is one file), as the browser of each device is set. Choose another one under **Settings**, **Oarlink and the Pi**, **This device**; the login and the first setup have the same choice.
 
 ## The settings file
 
@@ -27,7 +27,7 @@ The settings live in `/etc/oarlink/settings.toml`; Oarlink reads them at the sta
 | `uploads` | intervals.icu (as an activity or a note) and Strava |
 | `coach` | on or off, FTP, W′, maximum heart rate and zones, body weight, cue sensitivity, the workouts folder, the seat sensor, a pod recorded beside a lidar, the technique level |
 | `mqtt` | broker, port, TLS, user, topic |
-| `claude` | on or off, model, effort, language, your goal, sessions a week |
+| `claude` | on or off, model, effort, language (empty: the pages' language), your goal, sessions a week |
 | `peloton` | Peloton's classes, and their skylines on the intervals.icu calendar |
 
 ## Command line

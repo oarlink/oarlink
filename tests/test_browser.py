@@ -5,6 +5,7 @@ Runs where Playwright and a browser are (CI has a job for it); set OARLINK_BROWS
 rather than skip without them."""
 
 import json
+import math
 import os
 import re
 import socket
@@ -16,6 +17,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import lang_keys
 import pytest
 from test_coach_page import rowed_session
 
@@ -116,13 +118,14 @@ def rowing(tmp_path_factory):
     oarlink.stop()
 
 
-def opened(browser, oarlink, size, theme="dark", login=True, locale="en-US"):
+def opened(browser, oarlink, size, theme="dark", login=True, locale="en-US", **more):
     width, height = SIZES[size]
     context = browser.new_context(
         viewport={"width": width, "height": height},
         has_touch=size != "computer",
         color_scheme=theme,
         locale=locale,
+        **more,
     )
     if login:
         context.add_cookies([{"name": COOKIE, "value": TOKEN, "url": oarlink.url}])
@@ -167,25 +170,52 @@ def test_a_page(browser, waiting, place, size):
 
 
 # A name, a date already in the language, and the device's own words: what may stand there untranslated
-NAMES = re.compile(r"^(replay:|\w{2} \d+ \w+$|\d+ \w+$|SmartRow|smartrow)")
+NAMES = re.compile(r"^(replay:|\w{2} \d+ \w+$|\d+ \w+$|SmartRow|smartrow|Nederlands$)")
 
 
+@pytest.mark.parametrize("code", lang_keys.codes())
 @pytest.mark.parametrize("size", SIZES)
 @pytest.mark.parametrize("place", PLACES)
-def test_a_page_in_dutch(browser, waiting, place, size):
-    context, page, errors = opened(browser, waiting, size, locale="nl-NL")
+def test_a_page_in_another_language(browser, waiting, place, size, code):
+    context, page, errors = opened(browser, waiting, size, locale=lang_keys.catalog(code)["locale"])
     path, there = PLACES[place]
     page.goto(waiting.url + path.format(id=waiting.session_id))
     page.locator(there).first.wait_for()
     page.wait_for_timeout(600)
-    assert page.evaluate("document.documentElement.lang") == "nl"
-    missed = page.evaluate("[...oarlinkLang.missed]")
+    assert page.evaluate("document.documentElement.lang") == code
+    missed = page.evaluate("[...oarlinkLang.missed, ...oarlinkLang.half]")
     assert [m for m in missed if not NAMES.match(m)] == []
     check(page, errors)
     context.close()
 
 
-@pytest.mark.parametrize("locale", ["en-US", "nl-NL"])
+def longer(text):
+    """A text as long as German makes it: each word of four letters or more about a third longer."""
+    parts = re.split(r"(</?\d+/?>|\{\d+\})", text)
+    word = re.compile(r"[^\W\d_]{4,}")
+    grown = (word.sub(lambda m: m[0] + "nungen"[: max(1, round(len(m[0]) * 0.3))], x) for x in parts[::2])
+    return "".join(x for pair in zip(grown, [*parts[1::2], ""], strict=True) for x in pair)
+
+
+def test_the_pages_have_room_for_a_language_with_longer_words(browser, waiting):
+    """27 Dec 2026: before somebody translates everything into German and finds that it doesn't fit."""
+    dutch = lang_keys.catalog("nl")
+    catalog = {**dutch, "code": "de", "locale": "de-DE", "words": {k: longer(k) for k in dutch["words"]}}
+    script = (lang_keys.SRC / "web" / "lang.js").read_text(encoding="utf-8")
+    body = f"window.oarlinkCatalog={json.dumps(catalog)};\n{script}"
+    context, page, errors = opened(browser, waiting, "phone", service_workers="block")
+    page.route("**/lang.js", lambda r: r.fulfill(body=body, content_type="text/javascript; charset=utf-8"))
+    for path, there in PLACES.values():
+        page.goto("about:blank")
+        page.goto(waiting.url + path.format(id=waiting.session_id))
+        page.locator(there).first.wait_for()
+        page.wait_for_timeout(300)
+        assert page.evaluate("document.documentElement.lang") == "de"
+        check(page, errors)
+    context.close()
+
+
+@pytest.mark.parametrize("locale", ["en-US", *(lang_keys.catalog(c)["locale"] for c in lang_keys.codes())])
 def test_all_six_pages_fit_in_a_phones_bar(browser, waiting, locale):
     context, page, _ = opened(browser, waiting, "phone", locale=locale)
     page.set_viewport_size({"width": 320, "height": 640})
@@ -430,4 +460,107 @@ def test_the_hidden_picture_rests_until_the_floating_window_opens(browser, waiti
     page.wait_for_timeout(300)
     assert said and page.evaluate("pipVideo.paused && !pipOn")  # refused: at rest again
     assert errors == []
+    context.close()
+
+
+STROKE = {
+    "handle": [round(1.4 * math.sin(i / 60 * 2 * math.pi), 2) for i in range(61)],
+    "seat": [None if 40 < i < 45 else round(math.sin(i / 60 * 2 * math.pi), 2) for i in range(61)],
+    "easy_handle": [round(1.2 * math.sin(i / 60 * 2 * math.pi), 2) for i in range(61)],
+    "easy_seat": None,
+}
+MOTION = """setInterval(() => { if (window.still) return; const e = new Event("devicemotion");
+  Object.defineProperty(e, "acceleration", { value: { x: 1, y: 0.1, z: 0.1 } }); dispatchEvent(e); }, 40)"""
+
+
+@pytest.mark.parametrize("size", [(740, 290), (360, 740), (568, 250)])
+def test_the_phone_on_the_handle_draws_your_strokes(browser, waiting, size):
+    """The handle's page through a row: ready, a stroke, the network gone, no motion, stopped."""
+    context, page, errors = opened(browser, waiting, "phone", locale="nl-NL")
+    page.set_viewport_size({"width": size[0], "height": size[1]})
+    oarlink = {"strokes": 7, "drawing": STROKE, "away": False}  # 7: of before this page was opened
+
+    def samples(route):
+        if oarlink["away"]:
+            return route.abort()
+        return route.fulfill(json={"taken": 1, "strokes": oarlink["strokes"], "drawing": oarlink["drawing"]})
+
+    page.route("**/api/handle/samples", samples)
+    page.goto(waiting.url + "/handle")
+    check(page, errors)
+    page.evaluate(MOTION)
+    page.locator("#go").click()
+
+    def shows(title, text=None):
+        page.wait_for_function("(t) => document.querySelector('#title').textContent === t", arg=title)
+        if text:
+            page.get_by_text(text).wait_for()
+        assert page.evaluate("[...oarlinkLang.missed, ...oarlinkLang.half]") == []
+        check(page, errors)
+        box = page.locator("#go").bounding_box()
+        assert box["height"] >= 44 and box["x"] + box["width"] <= size[0]
+
+    shows("Klaar om te roeien", "Je eerste haal verschijnt hier vanzelf.")
+    assert not page.locator("#stroke").is_visible()
+    oarlink["strokes"] = 8
+    page.locator("#stroke").wait_for()
+    shows("Meet", "boven de lijn: doorhaal, eronder: terug")
+    assert page.locator("#legend-seat").is_visible() and page.locator("#legend-easy").is_visible()
+    assert page.locator("#now-seat").get_attribute("d").count("M") == 2  # the gap in its readings
+    assert page.locator("#stroke").bounding_box()["height"] > size[1] * 0.45
+    oarlink["away"] = True
+    shows("Geen verbinding", "Roei door: je metingen worden bewaard.")
+    assert not page.locator("#stroke").is_visible()
+    oarlink.update(away=False, strokes=9, drawing={**STROKE, "seat": None})
+    page.locator("#stroke").wait_for()
+    assert not page.locator("#legend-seat").is_visible()
+    page.evaluate("window.still = true")
+    shows("Gestopt met meten")
+    page.locator("#go").click()
+    page.get_by_role("heading", name="Telefoon aan de hendel").wait_for()
+    context.close()
+
+
+def test_claudes_report_in_another_language_can_be_written_again(browser, waiting):
+    """27 Dec 2026: an English report between Dutch headings."""
+    context, page, errors = opened(browser, waiting, "tablet", locale="nl-NL", service_workers="block")
+    asked = []
+    report = {"summary": "A calm row.", "went_well": ["The rhythm."], "to_watch": [], "next_session": "Easy."}
+    steps = [
+        {"minutes": 5, "zone": "Easy", "spm": 18, "note": "Relaxed"},
+        {"minutes": 9, "zone": "Easy", "spm": 0},
+    ]
+    report["next_workout"] = {"name": "A calm half hour", "steps": steps}
+
+    def session(route):
+        data = route.fetch().json()
+        done = len(asked) > 1
+        data["claude"] = {**report, "summary": "Een rustige rit."} if done else report
+        route.fulfill(json={**data, "claude_other_language": not done})
+
+    def again(route):
+        asked.append(route.request.post_data_json)
+        if len(asked) == 1:
+            return route.fulfill(status=502, json={"error": "Claude did not answer"})
+        return route.fulfill(json={"ok": True})
+
+    page.route(f"**/session/{waiting.session_id}.json", session)
+    page.route("**/api/session/report", again)
+    page.goto(f"{waiting.url}/#sessions/{waiting.session_id}")
+    button = page.get_by_role("button", name="Schrijf het in het Nederlands (een paar cent)")
+    assert page.get_by_text("A calm row.").get_attribute("lang") == "en"
+    button.click()
+    page.get_by_text("Het schrijven lukte niet: Claude gaf geen antwoord").wait_for()
+    check(page, errors)
+    button.click()
+    page.get_by_text("Een rustige rit.").wait_for()
+    left = page.evaluate("[...oarlinkLang.missed, ...oarlinkLang.half]")
+    assert [m for m in left if not NAMES.match(m)] == []
+    assert asked == [{"session": waiting.session_id}] * 2 and button.count() == 0
+    sizes = page.evaluate(
+        "[...document.querySelectorAll('#ssClaude p, #ssClaude h3, #ssClaude li')]"
+        ".map((e) => getComputedStyle(e).fontSize)"
+    )
+    assert len(sizes) >= 5 and len(set(sizes)) == 1
+    check(page, errors)
     context.close()

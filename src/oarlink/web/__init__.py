@@ -350,12 +350,14 @@ class WebServer:
         known: Any = None,  # known_devices.KnownDevices: My devices on the Devices page
         signals: Callable[[], dict[str, int | None]] | None = None,  # role -> dBm when last connected
         send_again: Callable[[str], list[str]] | None = None,  # uploads.Uploader.again
+        language_seen: Callable[[str], None] = lambda code: None,  # translate.PagesLanguage.seen
     ) -> None:
         from .. import radio
 
         self.known = known
         self.signals = signals
         self.send_again = send_again
+        self.language_seen = language_seen
         self.list_radios = list_radios or radio.list_adapters
         self.peloton_index = peloton_index
         self.updater = updater
@@ -374,6 +376,7 @@ class WebServer:
         self.names = own_names() if names is None else names
         self.secrets_dir = settings_path.parent
         self._claude_tasks: set[asyncio.Task[Any]] = set()
+        self._languages: frozenset[str] = frozenset({"en"})  # those the pages have
         self.status = status
         self.handle = handle
         self.https_url: str | None = None  # the handle page's address, once https is up
@@ -469,6 +472,7 @@ class WebServer:
         app.router.add_post("/api/update/install", self._update_install)
         app.router.add_post("/api/session", self._session_action)
         app.router.add_post("/api/session/delete", self._delete_session)
+        app.router.add_post("/api/session/report", self._report_again)
         app.router.add_get("/api/sessions/contents", self._backup_contents)
         app.router.add_get("/api/sessions/backup", self._backup)
         app.router.add_post(RESTORE, self._restore)
@@ -647,6 +651,10 @@ class WebServer:
 
         return handler
 
+    def _language_of(self, request: web.Request) -> str:
+        chosen = request.cookies.get(LANGUAGE_COOKIE, "")
+        return page_language(chosen, request.headers.get("Accept-Language", ""), self._languages)
+
     def _language_file(self) -> Callable[[web.Request], Awaitable[web.Response]]:
         """lang.js with the catalog of the device's language in front (web/lang/nl.json; none: English)."""
         web_files = resources.files(__package__)
@@ -663,10 +671,12 @@ class WebServer:
             script = f"window.oarlinkLanguages={names};window.oarlinkCatalog={words};\n{engine}"
             bodies[code] = (script.encode(), gzip.compress(script.encode()))
 
+        self._languages = frozenset(bodies)
+
         async def handler(request: web.Request) -> web.Response:
-            code = page_language(
-                request.cookies.get(LANGUAGE_COOKIE, ""), request.headers.get("Accept-Language", ""), bodies
-            )
+            code = self._language_of(request)
+            if self._authorised(request):  # what is written without a page follows it (translate.py)
+                self.language_seen(code)
             plain, packed = bodies[code]
             small = "gzip" in request.headers.get("Accept-Encoding", "")
             response = web.Response(
@@ -823,10 +833,35 @@ class WebServer:
         ):
             # No report yet: say so, and why the last try failed; try again now
             found = {**found, "claude_pending": True, "claude_problem": self.claude.failures.get(session_id)}
-            task = asyncio.get_running_loop().create_task(self.claude.ensure(session_id, asked=True))
-            self._claude_tasks.add(task)
-            task.add_done_callback(self._claude_tasks.discard)
+            self._write_report(session_id, asked=True, language=self._language_of(request))
+        elif self.claude is not None and found.get("claude"):
+            right = self.claude.right_language(found["claude"], self._language_of(request))
+            found = {**found, "claude_other_language": not right}
         return self._json(found)
+
+    def _write_report(self, session_id: str, **how: Any) -> asyncio.Task[Any]:
+        task = asyncio.get_running_loop().create_task(self.claude.ensure(session_id, **how))
+        self._claude_tasks.add(task)
+        task.add_done_callback(self._claude_tasks.discard)
+        return task
+
+    async def _report_again(self, request: web.Request) -> web.Response:
+        """Claude's report of a session once more, in the language of the page that asks."""
+        if (refused := self._need_login(request)) is not None:
+            return refused
+        from .. import recording
+
+        session_id = str((await self._body(request)).get("session", ""))
+        if self.claude is None or not recording.ID_PATTERN.fullmatch(session_id):
+            return self._json({"error": "Claude's report is off (Settings, Coach)."}, 409)
+        if not await asyncio.to_thread(self.claude.due, session_id):
+            return self._json({"error": "This session isn't there any more."}, 404)
+        # Shielded: a page that is closed meanwhile finds the report when it comes back
+        task = self._write_report(session_id, language=self._language_of(request), again=True)
+        if await asyncio.shield(task):
+            return self._json({"ok": True})
+        why = self.claude.failures.get(session_id, "Claude did not answer")
+        return self._json({"error": why}, 502)
 
     async def _strokes(self, request: web.Request) -> web.Response:
         found = None
@@ -900,7 +935,11 @@ class WebServer:
         if not isinstance(now, (int, float)) or not isinstance(samples, list):
             return self._json({"error": "now and s, please"}, 400)
         taken = self.handle.add_browser(float(now), samples)
-        return self._json({"taken": taken, "strokes": len(self.handle.strokes)})
+        strokes = len(self.handle.strokes)
+        answer = {"taken": taken, "strokes": strokes}
+        if data.get("drawn") != strokes:  # a stroke the phone's screen doesn't show yet
+            answer["drawing"] = self.handle.drawing()
+        return self._json(answer)
 
     async def _health(self, _request: web.Request) -> web.Response:
         from .. import __version__

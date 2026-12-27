@@ -1,17 +1,19 @@
 // The phone on the handle: sends the accelerometer (without gravity) to Oarlink. Browsers give a
 // page the motion sensors only over https; iPhones and iPads ask permission, from a tap.
 //
-// Nobody looks at this screen while rowing, so what goes wrong has to be plain at a glance when the
-// phone is in your hand again: one state in large words, with a sign and a colour, and read out.
+// While you row it draws your last stroke: how fast the handle and the seat went, with your Easy stroke
+// thin behind it. The drive is above the line, the way back below it. No numbers: the dashboard has them.
+// What goes wrong takes the screen: one state in large words, with a sign and a colour, and read out.
 // While the network is away the samples wait here, and go when it is back.
 "use strict";
 const $ = (id) => document.getElementById(id);
 const BATCH = 40;  // samples a request at most: the server takes small requests only
 const KEEP = 60000;  // samples kept while the network is away: over 15 minutes
 const QUIET_MS = 2000;  // no sample for this long: the phone stopped measuring
-let queue = [], count = 0, running = false, sending = false, refused = "";
+let queue = [], running = false, sending = false, refused = "";
 let lastSample = 0, startedAt = 0, awaySince = 0, missed = 0, lost = false;
 let offline = "", strokes = 0, strokesFrom = null;
+let drawing = null, drawn = null, up = 1.5, down = 1;  // the stroke on the screen, Oarlink's count at it, and the scale (m/s)
 let wakeLock = null, askingLock = false, mayGoOff = false;
 
 if (!window.isSecureContext) {
@@ -29,7 +31,6 @@ function onMotion(e) {
   queue.push([(performance.timeOrigin + e.timeStamp) / 1000, +a.x.toFixed(3), +a.y.toFixed(3), +a.z.toFixed(3)]);
   if (queue.length > KEEP) { lost = true; queue.splice(0, 1000); }
   lastSample = performance.now();
-  count++;
 }
 
 // The samples' own clock, not Date.now(): in Chrome it can stand still while the phone sleeps, and the
@@ -41,7 +42,7 @@ async function post(part) {
   try {
     return await fetch("/api/handle/samples", {
       method: "POST", headers: { "Content-Type": "application/json" }, signal: stop.signal,
-      body: JSON.stringify({ now: phoneNow(), s: part }),
+      body: JSON.stringify({ now: phoneNow(), s: part, drawn }),
     });
   } finally { clearTimeout(timer); }
 }
@@ -63,6 +64,10 @@ async function send() {
       const answer = await r.json();
       if (strokesFrom === null) strokesFrom = answer.strokes;
       strokes = answer.strokes - strokesFrom;
+      if (answer.strokes !== drawn) {
+        if (drawn !== null && answer.drawing) draw(answer.drawing);  // the first answer is of before Start
+        drawn = answer.strokes;
+      }
     }
   } catch (e) {
     offline = "away";
@@ -89,16 +94,25 @@ function now() {  // what is going on: [kind, title, text]
   }
   const gone = lost ? " Some of it is lost: Oarlink was out of reach too long."
     : missed ? ` ${secs(missed)} missed while the page was closed or the screen was off.` : "";
-  if (offline) return ["wait", "Measuring, not sending", "Oarlink is out of reach. What is measured stays here and goes when it is back." + gone];
+  if (offline) return ["wait", "No connection", "Row on: what is measured is kept." + gone];
   if (mayGoOff) {
+    if (drawing) return ["good", "Measuring", "", "The screen may go off: turn off the phone's battery saver"];
     return ["wait", "Measuring, but the screen may go off", "Then the phone stops measuring. Turn off its battery saver, or let the screen stay on longer in its settings." + gone];
   }
-  return ["good", "Measuring", (strokes ? `${strokes} stroke${strokes === 1 ? "" : "s"} timed.` : "Your strokes are counted once you row.") + gone];
+  if (drawing) return ["good", "Measuring", "", gone.trim()];
+  return ["good", "Ready to row", "Your first stroke appears here by itself." + gone];
 }
 function show() {
-  const [kind, title, text] = now();
+  const [kind, title, text, warning] = now();
   $("state").className = kind;
-  $("sign").textContent = { good: "\u2713", bad: "\u2717", wait: "\u2026", idle: "" }[kind];
+  const curve = running && kind === "good" && !!drawing;
+  $("main").className = running ? `on ${kind}${curve ? " drawn" : ""}` : "";
+  if (curve) {
+    const under = tr(warning || "above the line: drive, below it: back");
+    if ($("caption").textContent !== under) $("caption").textContent = under;
+    $("caption").classList.toggle("warn", !!warning);
+  }
+  $("sign").textContent = { good: "\u2713", bad: "\u2717", wait: offline ? "\u26a0" : "\u2026", idle: "" }[kind];
   if ($("title").textContent !== tr(title)) {  // only a new state is read out, not every stroke
     $("title").textContent = tr(title);
     if (kind === "bad" && navigator.vibrate) navigator.vibrate([300, 150, 300]);
@@ -106,7 +120,31 @@ function show() {
   if ($("msg").textContent !== tr(text)) $("msg").textContent = tr(text);
 }
 
-setInterval(() => { $("rate").textContent = running ? count : "–"; count = 0; show(); }, 1000);
+// One stroke over the whole width, catch to catch. The scale only grows, so strokes stay comparable.
+function draw(d) {
+  const all = [d.handle, d.seat, d.easy_handle, d.easy_seat].flatMap((c) => c || []).filter((v) => v !== null);
+  up = Math.max(up, ...all); down = Math.max(down, ...all.map((v) => -v));
+  const y = (v) => 5 + (up - v) / (up + down) * 190;
+  const path = (c) => {
+    let pen = "M";  // a gap in the seat's readings is a gap in its line
+    return (c || []).map((v, i) => {
+      if (v === null) { pen = "M"; return ""; }
+      const at = `${pen}${(i * 600 / (c.length - 1)).toFixed(1)} ${y(v).toFixed(1)}`;
+      pen = "L";
+      return at;
+    }).join("");
+  };
+  for (const [id, c] of [["now-handle", d.handle], ["now-seat", d.seat], ["easy-handle", d.easy_handle], ["easy-seat", d.seat && d.easy_seat]]) {
+    $(id).setAttribute("d", path(c));
+  }
+  $("zero").setAttribute("y1", y(0)); $("zero").setAttribute("y2", y(0));
+  $("legend-seat").hidden = !d.seat;
+  $("legend-easy").hidden = !d.easy_handle;
+  drawing = d;
+  show();
+}
+
+setInterval(show, 1000);
 setInterval(() => { if (queue.length) send(); }, 200);  // after Stop too, until all is sent
 
 // A phone can refuse to keep its screen on, or take that back (saving its battery): ask again, and say so
@@ -157,6 +195,7 @@ $("go").addEventListener("click", async () => {
   window.addEventListener("devicemotion", onMotion);
   running = true;
   startedAt = performance.now(); lastSample = 0; missed = 0; lost = false; strokes = 0; strokesFrom = null;
+  drawing = drawn = null; up = 1.5; down = 1;
   $("go").textContent = "Stop"; $("go").classList.add("on");
   show();
   keepAwake();

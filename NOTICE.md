@@ -54,6 +54,7 @@ It is assembled from parts of four GPL-3.0 projects ([SmartRowBridge](https://gi
 
 Test captures:
 
+- `tests/data/coach_texts.txt`: Oarlink's own coach's sentences, one of each shape, with made-up numbers.
 - `tests/data/smartrow_sniff2.log`: from [madooroy/SmartRowBridge](https://github.com/madooroy/SmartRowBridge) `captures/sniff2.log` (GPL-3.0).
 - `tests/test_bests.py`: from [madooroy/SmartRowBridge](https://github.com/madooroy/SmartRowBridge) `tests/test_bests.py` (GPL-3.0, commit 2ae3c23).
 - `tests/data/orm/*.csv`: flywheel recordings from [JaapvanEkris/openrowingmonitor](https://github.com/JaapvanEkris/openrowingmonitor) `recordings/` (GPL-3.0, commit 502d077); the expected results in `tests/test_flywheel.py` from its `app/engine/Rower.test.js`.

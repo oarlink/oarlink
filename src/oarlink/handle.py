@@ -41,14 +41,14 @@ import statistics
 import subprocess
 import threading
 import time
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
 from . import phases, rhythm
-from .handle_strokes import WAY_STEP_S, HandleStroke, HandleStrokes, style_factor
+from .handle_strokes import CURVE_N, WAY_STEP_S, HandleStroke, HandleStrokes, style_factor
 from .seat import SeatWriter
 
 log = logging.getLogger(__name__)
@@ -61,6 +61,8 @@ STOPPED_FOR_S = 600.0  # a phone that sent this recently and doesn't now has sto
 PAUSED_S = 0.5  # phyphox's clock this far behind, PAUSED_POLLS times in a row: it was paused
 PAUSED_POLLS = 3
 STROKES_KEPT = 10_000
+EASY_FROM, EASY_OF = 5, 30  # your Easy stroke on the phone's screen: the median of the last ones
+SEAT_STEP_S = 0.07  # the seat's speed: between this long before and after
 STYLE_MIN = 20  # strokes timed with a seat sensor too, for the Rowing Style Factor
 FRONT_S = 0.4  # the seat turns up to this long before the handle
 PHYPHOX_PORTS = (8080, 80)  # Android, iPhone
@@ -107,6 +109,13 @@ class HandleSensor:
         # A seat sensor's (time, cm; most at the front) from one time to another, when there is one
         self.seat: Callable[[float, float], list[tuple[float, float]]] | None = None
         self._seat_ways: deque[tuple[float, tuple[float, ...]]] = deque(maxlen=STROKES_KEPT)
+        # For the phone's own screen (27 Dec 2026): the last stroke's speeds, and your Easy stroke's
+        self.easy: Callable[[], bool] | None = None  # whether you row Easy just now (outputs/coach.py)
+        self._shown: tuple[list[float], list[float | None] | None] | None = None
+        self._easy: tuple[deque[list[float]], deque[list[float | None]]] = (
+            deque(maxlen=EASY_OF),
+            deque(maxlen=EASY_OF),
+        )
 
     # ------------------------------------------------------------------ in
 
@@ -129,6 +138,8 @@ class HandleSensor:
             if self.seat is not None and (gone := _seat_way(self.seat, s)):
                 with self._lock:
                     self._seat_ways.append((s.catch, gone))
+        if new:
+            self._draw(new[-1])
 
     def add_browser(
         self,
@@ -183,7 +194,34 @@ class HandleSensor:
         self._clock.pop("phyphox", None)
         self._late = []
 
+    def _draw(self, s: HandleStroke) -> None:
+        """The stroke for the phone's screen: how fast the handle and the seat went, catch to catch."""
+        handle = self._timer.curve
+        seat = _seat_speed(self.seat, s) if self.seat is not None else None
+        with self._lock:
+            self._shown = (handle, seat)
+        if self.easy is not None and self.easy():
+            with self._lock:
+                self._easy[0].append(handle)
+                if seat is not None:
+                    self._easy[1].append(seat)
+
     # ------------------------------------------------------------------ out
+
+    def drawing(self) -> dict[str, Any] | None:
+        """The last stroke and your Easy stroke for the phone's screen, speeds in m/s (to the drive's
+        side positive); None before the first."""
+        with self._lock:
+            if self._shown is None:
+                return None
+            handle, seat = self._shown
+            easy, easy_seat = list(self._easy[0]), list(self._easy[1])
+        return {
+            "handle": handle,
+            "seat": seat,
+            "easy_handle": _middle(easy) if len(easy) >= EASY_FROM else None,
+            "easy_seat": _middle(easy_seat) if len(easy_seat) >= EASY_FROM else None,
+        }
 
     def rhythm(self, now: float | None = None) -> dict[str, Any] | None:
         """The live rhythm bar, as rhythm.live gives it for a rower that times its own strokes: the
@@ -260,6 +298,33 @@ def _seat_way(
         (ta, a), (tb, b) = readings[k - 1], readings[k]
         out.append(round(front - (a + (b - a) * (t - ta) / (tb - ta) if tb > ta else b), 1))
     return tuple(out)
+
+
+def _seat_speed(
+    seat: Callable[[float, float], list[tuple[float, float]]], s: HandleStroke
+) -> list[float | None] | None:
+    """The seat's speed (m/s, away from the front positive) at the points of the stroke's curve; None at
+    a point without readings around it, and in all when half of them have none."""
+    readings = seat(s.catch - 0.2, s.next_catch + 0.2)
+    times = [t for t, _ in readings]
+
+    def mean(t: float) -> float | None:
+        near = [cm for _, cm in readings[bisect_left(times, t - 0.05) : bisect_right(times, t + 0.05)]]
+        return sum(near) / len(near) if near else None
+
+    out: list[float | None] = []
+    for i in range(CURVE_N):
+        t = s.catch + (s.next_catch - s.catch) * i / (CURVE_N - 1)
+        before, after = mean(t - SEAT_STEP_S), mean(t + SEAT_STEP_S)
+        known = before is not None and after is not None
+        out.append(round((before - after) / (2 * SEAT_STEP_S) / 100, 2) if known else None)  # type: ignore[operator]
+    return out if sum(v is not None for v in out) >= CURVE_N / 2 else None
+
+
+def _middle(curves: Sequence[Sequence[float | None]]) -> list[float | None]:
+    """The median at each point."""
+    points = ([v for v in at if v is not None] for at in zip(*curves, strict=True))
+    return [round(statistics.median(p), 2) if p else None for p in points]
 
 
 def _medians(strokes: list[HandleStroke]) -> dict[str, Any]:

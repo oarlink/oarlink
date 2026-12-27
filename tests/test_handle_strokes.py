@@ -259,3 +259,49 @@ def test_saved_and_shown_with_the_session(tmp_path):
     assert session_views.view(own)["findings"] == ["x"]
     both = {**own, "phone_rhythm": {**figures, "style_pct": 112}}
     assert [x[:27] for x in session_views.view(both)["findings"]] == ["x", "Rowing style factor 112 %: "]
+
+
+# ------------------------------------------------------------------ the phone's own screen
+
+
+def test_the_phone_shows_the_handle_and_the_seat_over_the_whole_stroke():
+    h = HandleSensor()
+    h.seat = seat_of(0.3)
+    assert h.drawing() is None
+    feed(h, rowing(12))
+    got = h.drawing()
+    drive = DRIVE / (DRIVE + RECOVERY)
+    top = 1.4 * math.pi / (2 * DRIVE)  # half a sine over 1.4 m
+    assert len(got["handle"]) == len(got["seat"]) == 61
+    assert max(got["handle"]) == pytest.approx(top, abs=0.2)
+    assert got["handle"].index(max(got["handle"])) / 60 == pytest.approx(drive / 2, abs=0.05)
+    assert abs(got["handle"][0]) < 0.3 and abs(got["handle"][-1]) < 0.3  # it stands still at the catch
+    assert min(got["handle"]) == pytest.approx(-1.4 * math.pi / (2 * RECOVERY), abs=0.2)
+    seat = [v for v in got["seat"] if v is not None]
+    assert max(seat) == pytest.approx(0.3 * top, abs=0.1)
+    assert got["easy_handle"] is None and got["easy_seat"] is None  # nobody said it was Easy
+
+
+def test_your_easy_stroke_is_there_after_a_few_and_stays_easy():
+    easy = [True]
+    h = HandleSensor()
+    h.easy = lambda: easy[0]
+    feed(h, rowing(15))
+    kept = h.drawing()["easy_handle"]
+    assert max(kept) == pytest.approx(2.0, abs=0.2) and h.drawing()["seat"] is None
+    easy[0] = False  # a harder effort is drawn against it, and is no part of it
+    feed(h, rowing(15, start=200.0, drive=0.8, recovery=1.6))
+    got = h.drawing()
+    assert got["easy_handle"] == kept and max(got["handle"]) > 2.5
+
+
+def test_a_seat_that_is_heard_half_the_time_is_drawn_where_it_was():
+    whole = seat_of(0.3)
+    h = HandleSensor()
+    h.seat = lambda a, b: [r for r in whole(a, b) if (r[0] - 100.0) % (DRIVE + RECOVERY) < 2.2]
+    feed(h, rowing(12))
+    seat = h.drawing()["seat"]
+    assert seat[5] is not None and seat[55] is None
+    h.seat = lambda a, b: [r for r in whole(a, b) if (r[0] - 100.0) % (DRIVE + RECOVERY) < 1.0]
+    feed(h, rowing(12, start=200.0))
+    assert h.drawing()["seat"] is None

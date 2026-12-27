@@ -205,7 +205,7 @@ class ClaudeSettings:
     enabled: bool = False
     model: str = "claude-opus-5-5"
     effort: str = "medium"  # low | medium | high: how much it thinks (and costs)
-    language: str = "English"  # the report's language, e.g. Dutch
+    language: str = ""  # the report's language, e.g. German; empty: the pages' (translate.PagesLanguage)
     goal: str = ""  # what you train for, in your own words; the report fits the next session to it
     sessions_per_week: int = 0  # how often you row; 0: not said
 
@@ -285,8 +285,8 @@ class Settings:
             raise ValueError("mqtt.topic must be a topic name without + or #")
         if self.claude.effort not in ("low", "medium", "high"):
             raise ValueError("claude.effort must be low, medium or high")
-        if not self.claude.model.strip() or not self.claude.language.strip():
-            raise ValueError("claude.model and claude.language must not be empty")
+        if not self.claude.model.strip():
+            raise ValueError("claude.model must not be empty")
         if self.mqtt.enabled and not self.mqtt.broker.strip():
             raise ValueError("mqtt.broker is needed when mqtt is enabled")
         if self.coach.sensitivity not in COACH_SENSITIVITIES:
@@ -381,6 +381,8 @@ def tidy(s: Settings) -> Settings:
     o = s.outputs
     o.smartrow_copy = o.smartrow_copy and s.source.kind in ("auto", "smartrow")
     o.seat_pod_copy = o.seat_pod_copy and s.coach.enabled and s.coach.seat_sensor == "pod"
+    if s.claude.language == "English":  # what every file had until 27 Dec 2026, chosen by nobody
+        s.claude.language = ""
     if not s.sessions.save:  # uploads and Claude's report work on saved sessions
         s.uploads.intervals = s.uploads.strava = False
         s.claude.enabled = False

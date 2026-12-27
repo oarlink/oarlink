@@ -25,37 +25,77 @@
   ol { padding-left: 1.2em; }
   /* A phone on its side in a holder: how it goes on the left, large, and the button on the right. The
      steps come below: the browser's bars leave an iPhone some 290 px (David, 26 Dec 2026) */
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* While it measures the whole screen is your stroke (27 Dec 2026): how fast the handle and the seat go,
+     to be read from the seat at a glance. No numbers: those are on the dashboard */
+  main.on { position: fixed; inset: 0; display: flex; flex-direction: column; box-sizing: border-box; border: 5px solid transparent;
+    padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+  main.on.wait { border-color: #ffb300; }
+  main.on.bad { border-color: #ff6b60; background: #3a0d0a; }
+  .on h1, .on #steps, .on #insecure { display: none; }
+  .top { display: contents; }
+  .on .top { display: flex; justify-content: flex-end; align-items: flex-start; gap: 16px; flex: none; }
+  .on #go { width: auto; min-width: 7em; margin: 0; padding: 10px 18px; font-size: 20px; background: #444; }
+  #legend, #stroke, #caption { display: none; }
+  .drawn #legend { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 4px 0 0; font-size: 20px; font-weight: 600; }
+  #legend span:not([hidden]) { display: flex; align-items: center; gap: 10px; }
+  #legend .thin { font-size: 17px; font-weight: 400; color: #ccc; }
+  #legend svg { width: 40px; height: 6px; flex: none; }
+  .drawn #stroke { display: block; flex: 1 1 0; min-height: 0; width: 100%; }
+  .drawn #caption { display: block; flex: none; margin: 2px 0 0; font-size: 17px; color: #ccc; }
+  .drawn #caption.warn { color: #ffb300; font-weight: 600; }
+  .handle { stroke: #4da3ff; stroke-width: 6; }
+  .seat { stroke: #ff8a4c; stroke-width: 6; stroke-dasharray: 13 11; }
+  .easy { stroke-width: 2; }
+  .easy.handle { stroke: #7f95ad; }
+  .easy.seat { stroke: #a98469; stroke-dasharray: 9 6; }
+  #stroke path, #stroke line { fill: none; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+  #stroke line { stroke: #777; stroke-width: 2; }
+  main.on #state { border: 0; background: none; margin: auto; padding: 0; text-align: center; font-size: 22px; }
+  .on #state .big { font-size: clamp(30px, 11vmin, 44px); line-height: 1.2; }
+  .on #state p { color: #ccc; }
+  main.drawn #state { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   @media (orientation: landscape) and (max-height: 500px) {
     body { padding: 12px max(20px, env(safe-area-inset-right)) 12px max(20px, env(safe-area-inset-left)); }
-    main { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); column-gap: 20px; align-items: start; }
+    main:not(.on) { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); column-gap: 20px; align-items: start; }
     h1, #insecure { grid-column: 1 / -1; }
     h1 { margin-bottom: 6px; }
     #state { grid-column: 1; grid-row: 3 / span 2; margin: 6px 0; }
     #go { grid-column: 2; grid-row: 3; margin: 6px 0; }
-    #rate-line { grid-column: 2; grid-row: 4; margin: 6px 0; text-align: center; }
     #steps { grid-column: 1 / -1; grid-row: 5; margin: 6px 0; }
-    #state.good .big { font-size: 40px; }
   }
 </style>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 </head>
 <body>
-<main>
+<main id="main">
 <h1>Phone on the handle</h1>
 <p id="insecure" class="warn" hidden>This page needs the secure address to read the phone's motion:
   <a id="secure-link" href="#">open it here</a>. The phone asks once whether to trust Oarlink's own certificate.</p>
 <ol id="steps">
   <li>Tap <b>Start</b> (the phone may ask to allow motion).</li>
   <li>Strap the phone firmly to the handle. Leave the screen on and this page open.</li>
-  <li>Row. The live page shows your rhythm after a few strokes.</li>
+  <li>Row. This page draws each stroke; the live page shows your rhythm after a few.</li>
 </ol>
-<button id="go">Start</button>
+<div class="top">
+  <div id="legend">
+    <span><svg aria-hidden="true" viewBox="0 0 40 6"><line class="handle" x2="40" y1="3" y2="3"/></svg><b>Handle</b></span>
+    <span id="legend-seat"><svg aria-hidden="true" viewBox="0 0 40 6"><line class="seat" x2="40" y1="3" y2="3"/></svg><b>Seat</b></span>
+    <span id="legend-easy" class="thin">thin: your Easy</span>
+  </div>
+  <button id="go">Start</button>
+</div>
+<svg id="stroke" viewBox="0 0 600 200" preserveAspectRatio="none" role="img" aria-label="How fast the handle and the seat went in your last stroke">
+  <line id="zero" x1="0" x2="600"/>
+  <path id="easy-handle" class="easy handle"/><path id="easy-seat" class="easy seat"/>
+  <path id="now-handle" class="handle"/><path id="now-seat" class="seat"/>
+</svg>
+<p id="caption"></p>
 <div id="state" class="idle">
   <div class="big"><span id="sign" aria-hidden="true"></span> <span id="title" role="status">Not measuring</span></div>
   <p id="msg">Tap Start before you strap the phone to the handle.</p>
 </div>
-<p class="dim" id="rate-line"><span id="rate">–</span> samples a second</p>
 </main>
 <script src="/to-login.js"></script>
 <script src="/handle.js"></script>

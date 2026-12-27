@@ -32,6 +32,7 @@ window.oarlinkLang = (() => {
     locale: catalog ? catalog.locale : choice() === "en" ? "en-GB" : undefined,
     decimal: catalog ? catalog.decimal : ".",
     missed: new Set(),  // English that had no translation, for the tests
+    half: new Set(),  // English left inside a translated sentence: a name, or a fault (tests/test_lang.py)
   };
   // Every <select data-lang> chooses the language for this device; the names are in their own language
   const pickers = () => {
@@ -53,7 +54,7 @@ window.oarlinkLang = (() => {
 
   // ------------------------------------------------------------------ words
 
-  const words = new Map(Object.entries(catalog.words));
+  const words = new Map(Object.entries(catalog.words).filter(([, out]) => out.trim()));  // empty: not translated yet
   // A paragraph is also known by its sentences: a page may put one more behind them
   const SENTENCE = /(?<=[.!?:]) (?=[\p{Lu}\d])/u;
   for (const [key, out] of [...words]) {
@@ -101,13 +102,15 @@ window.oarlinkLang = (() => {
     const use = (p) => {
       const m = p.re.exec(text);
       if (!m) return null;
-      const held = {};
+      const held = {}, left = [];
       for (const [k, name] of p.order.entries()) {
         const [, before, core, after] = /^(\s*)(.*?)(\s*)$/su.exec(m[k + 1]);
         const said = core && look(core, whole || p.weight < LONG);
         if (said === null && (whole || p.weight < LONG)) return null;
+        if (core && said === null) left.push(core);
         held[name[1]] = before + (said ?? core) + after;
       }
+      left.forEach((x) => api.half.add(x));
       return words.get(p.key).replace(/\{(\d)(?:\?([^:}]*):([^}]*))?\}/g,
         (_, hole, some, none) => some === undefined ? held[hole] ?? "" : held[hole] ? some : none);
     };

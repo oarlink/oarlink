@@ -5,26 +5,62 @@ import json
 import re
 import shutil
 import subprocess
+from pathlib import Path
 
 import lang_keys
 import pytest
 
+from oarlink import curves, translate
 from oarlink.web import page_language
 
-CODES = sorted(p.stem for p in lang_keys.LANGS.glob("*.json"))
+CODES = lang_keys.codes()
 HOLES = re.compile(r"\{(\d+)[?}]")
 PLURAL = re.compile(r"(?<=\w)\{(\d+)\}")
 TAGS = re.compile(r"</?\d+/?>")
 
 
 def words(code):
-    return json.loads((lang_keys.LANGS / f"{code}.json").read_text(encoding="utf-8"))["words"]
+    return lang_keys.catalog(code)["words"]
 
 
 @pytest.mark.parametrize("code", CODES)
 def test_every_text_is_translated(code):
     """A new text on a page needs its line in web/lang/<code>.json: see CONTRIBUTING.md."""
     assert lang_keys.missing(code) == {}
+
+
+@pytest.mark.parametrize("code", CODES)
+def test_a_catalog_says_which_language_it_is(code):
+    found = lang_keys.catalog(code)
+    assert found["code"] == code and found["locale"].startswith(code) and found["name"]
+    assert found["decimal"] and found["decimal"] != found["thousands"]
+    terms = dict(pair.split(" = ") for pair in found["terms"].split(";")[0].split(", "))
+    assert set(lang_keys.TERMS) <= set(terms) and all(x.strip() for x in terms.values())
+
+
+def test_a_new_language_starts_with_every_text(tmp_path, monkeypatch):
+    """27 Dec 2026: a third language, complete from one command; those that only run-time makes too."""
+    (tmp_path / "nl.json").write_bytes((lang_keys.LANGS / "nl.json").read_bytes())
+    monkeypatch.setattr(lang_keys, "LANGS", tmp_path)
+    lang_keys.main(["--new", "de", "Deutsch", "de-DE"])
+    german = lang_keys.catalog("de")
+    assert set(german["words"]) >= set(words("nl")) and not any(german["words"].values())
+    assert {k for keys in lang_keys.missing("de").values() for k in keys} == set(german["words"])
+    lang_keys.write("de", {**german, "words": {key: "x" for key in german["words"]}})
+    assert lang_keys.missing("de") == {} and lang_keys.fill("de") == 0
+    found = lang_keys.catalog("de")
+    del found["words"]["{0} strokes"]
+    lang_keys.write("de", found)
+    assert "{0} strokes" in str(lang_keys.missing("de")) and lang_keys.fill("de") == 1
+    for bad in ("en", "nl", "../x", "DE"):
+        with pytest.raises(SystemExit):
+            lang_keys.new(bad, "X", "x")
+
+
+def test_a_text_not_translated_yet_stays_english():
+    half = {"name": "Deutsch", "decimal": ",", "thousands": ".", "words": {"Settings": "", "Stop": "Halt"}}
+    say = translate.Words(half)
+    assert (say("Settings"), say("Stop")) == ("Settings", "Halt")
 
 
 @pytest.mark.parametrize("code", CODES)
@@ -74,9 +110,24 @@ SAMPLES = {
 }
 
 
-@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
-def test_the_engine_on_its_own():
-    """web/lang.js without a browser: words, numbers, and a text it doesn't know left as it is."""
+def quarters():
+    """Every shape of the sentence under the quarters' curves (curves.py)."""
+    first, last = {"power_w": 146}, {"power_w": 135}
+    for kind in ("easy", "all"):
+        for early in (12, -7, None):
+            for middle in (9, -6, None):
+                for late in (11, -5, None):
+                    yield curves.sentence(kind, [first, last], {20: early, 50: middle, 80: late})
+
+
+def coach_texts():
+    """What the coach says, one of each shape, from real sessions and the coach's tests."""
+    lines = (Path(__file__).parent / "data" / "coach_texts.txt").read_text(encoding="utf-8")
+    return [*lines.splitlines(), *quarters()]
+
+
+def on_the_page(texts, code="nl"):
+    """web/lang.js without a browser: the texts in a language, and the English left in or between them."""
     script = """
     const read = require("fs").readFileSync;
     globalThis.window = globalThis;
@@ -87,23 +138,63 @@ def test_the_engine_on_its_own():
     globalThis.confirm = globalThis.alert = () => {};
     globalThis.oarlinkCatalog = JSON.parse(read(process.argv[2], "utf8"));
     require("vm").runInThisContext(read(process.argv[1], "utf8"));
-    console.log(JSON.stringify(JSON.parse(read(0, "utf8")).map((x) => tr(x))));
+    const out = JSON.parse(read(0, "utf8")).map((x) => tr(x));
+    console.log(JSON.stringify([out, [...oarlinkLang.missed, ...oarlinkLang.half]]));
     """
-    files = [str(lang_keys.SRC / "web" / "lang.js"), str(lang_keys.LANGS / "nl.json")]
+    files = [str(lang_keys.SRC / "web" / "lang.js"), str(lang_keys.LANGS / f"{code}.json")]
     out = subprocess.run(
         ["node", "-e", script, *files],
-        input=json.dumps(list(SAMPLES)),
+        input=json.dumps(list(texts)),
         capture_output=True,
         encoding="utf-8",
         timeout=60,
     )
     assert out.returncode == 0, out.stderr
-    assert dict(zip(SAMPLES, json.loads(out.stdout), strict=True)) == SAMPLES
+    return json.loads(out.stdout)
 
 
-def test_a_catalog_goes_out_packed():
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_the_engine_on_its_own():
+    """Words, numbers, and a text it doesn't know left as it is."""
+    out, _ = on_the_page(SAMPLES)
+    assert dict(zip(SAMPLES, out, strict=True)) == SAMPLES
+
+
+@pytest.mark.parametrize("code", CODES)
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_no_english_is_left_in_what_the_coach_says(code):
+    """27 Dec 2026: "kracht 15% less early in the drive": a sentence half translated, and no test saw it."""
+    _, left = on_the_page(coach_texts(), code)
+    assert left == []
+
+
+@pytest.mark.parametrize("code", CODES)
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_uploads_say_it_as_the_pages_do(code):
+    """translate.py, for what leaves without a page, against web/lang.js."""
+    texts = [*SAMPLES, *coach_texts()]
+    out, _ = on_the_page(texts, code)
+    say = translate.words(code)
+    assert [say(x) for x in texts] == out
+
+
+def test_the_pages_language_is_kept_over_a_restart(tmp_path):
+    path = tmp_path / "language.json"
+    assert translate.PagesLanguage(path).code == "en"
+    translate.PagesLanguage(path).seen("nl")
+    assert translate.PagesLanguage(path).code == "nl"
+    path.write_text('{"pages": "../x"}', encoding="utf-8")
+    assert translate.PagesLanguage(path).code == "en"
+    path.write_text("[]", encoding="utf-8")
+    assert translate.PagesLanguage(path).code == "en"
+    assert translate.words("en") is None and translate.describe("en") == "English"
+    assert translate.describe("nl").startswith("Nederlands (nl)") and "haal" in translate.describe("nl")
+
+
+@pytest.mark.parametrize("code", CODES)
+def test_a_catalog_goes_out_packed(code):
     """What the page weighs with a language in it: the Pi's Wi-Fi carries it at each page."""
-    size = len(gzip.compress(json.dumps(words("nl"), ensure_ascii=False).encode()))
+    size = len(gzip.compress(json.dumps(words(code), ensure_ascii=False).encode()))
     assert size < 80_000
 
 
