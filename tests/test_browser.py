@@ -379,3 +379,26 @@ def test_full_screen_is_left_from_every_page(browser, waiting, size):
     assert not page.evaluate(full) and not leave.is_visible()
     assert errors == []
     context.close()
+
+
+def test_the_hidden_picture_rests_until_the_floating_window_opens(browser, waiting):
+    """27 Dec 2026, David: his tablet never went dark. Chrome keeps the screen on while a live video plays,
+    also a hidden one of 2 pixels, and the floating window's picture always played."""
+    context, page, errors = opened(browser, waiting, "tablet")
+    page.goto(waiting.url)
+    page.wait_for_function("pipVideo.readyState >= 1 && pipVideo.paused")  # it did load, for a quick start
+    page.goto(waiting.url + "/#sessions")
+    page.wait_for_timeout(700)  # longer than its redraw
+    assert page.evaluate("pipVideo.paused && awakeVideo.paused && !wakeLock")
+    # stands in for the browser's window, which a test browser may not open
+    page.evaluate("pipVideo.requestPictureInPicture = () => Promise.resolve(); togglePip()")
+    page.wait_for_function("!pipVideo.paused")
+    page.evaluate("pipVideo.dispatchEvent(new Event('leavepictureinpicture'))")
+    assert page.evaluate("pipVideo.paused")
+    said = []
+    page.on("dialog", lambda d: (said.append(d.message), d.accept()))
+    page.evaluate("pipVideo.requestPictureInPicture = () => Promise.reject(new Error('no')); togglePip()")
+    page.wait_for_timeout(300)
+    assert said and page.evaluate("pipVideo.paused && !pipOn")  # refused: at rest again
+    assert errors == []
+    context.close()
