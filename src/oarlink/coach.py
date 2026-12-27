@@ -701,6 +701,7 @@ def mean_curve(strokes) -> list[float]:
 OVER_MIN_STROKES = 30  # at least 10 strokes a third
 OVER_MIN_S = 120.0
 OVER_POWER_PCT = -5.0  # power fell this much: slipped
+OVER_PACING_PCT = -10.0  # ... and this much: a clear fade, worth a word on pacing (docs/coach.md, Sources)
 OVER_FINISH_PCT = -5.0  # the finish (force in the back half of the drive) fell this much
 OVER_LENGTH_CM = -2.0
 OVER_STALL_PTS = 15.0  # the stall came on this many more strokes
@@ -1804,7 +1805,7 @@ class IntervalCoach:
             "workout": workout_result,
             "kleshnev": k_numbers,
             "findings": workout_mod.findings(workout_result)
-            + findings(intervals)
+            + findings(intervals, workout_result)
             + steps.ladder_findings(ladders)
             + easy_findings(self.easy_drift(), self._length_note())
             + early_late.findings(ends, len(intervals), not self.force_relative)
@@ -2194,14 +2195,33 @@ def over_text(over: dict, only_slipped: bool = False, skip: tuple = ()) -> str:
     return ", ".join(text for k in keys if (text := parts.get(k)) and k not in skip)
 
 
-def findings(intervals: list[dict]) -> list[str]:
+def _eased_by_plan(interval: dict, workout: dict | None) -> bool:
+    """Whether the planned workout (workout.Player.result) steps down within this effort."""
+    if not workout or "started_at_s" not in interval:
+        return False
+    from .workout import STEP_SETTLE_S
+
+    start = interval["started_at_s"]
+    end = start + interval["duration_s"]
+    # (a step that only touches the effort, as the Easy one after it can, is no part of it)
+    targets = [
+        s["target_w"]
+        for s in workout["steps"]
+        if s.get("target_w") is not None and min(end, s["end_s"]) - max(start, s["start_s"]) > STEP_SETTLE_S
+    ]
+    return any(b < a for a, b in zip(targets, targets[1:]))
+
+
+def findings(intervals: list[dict], workout: dict | None = None) -> list[str]:
     """A few plain sentences about the session's intervals (summary dicts, as in as_dict()).
 
     Only says what the numbers show clearly; nothing when there is nothing to say.
+    workout: the planned workout's result, if one was rowed (a step down in it is no fade).
     """
     if not intervals:
         return ["No efforts: Easy rowing only, or efforts too short or too close to the Easy pace to count."]
-    return [line for about in FINDINGS_ABOUT for line in about(intervals)]
+    told = [{**i, "eased_by_plan": True} if _eased_by_plan(i, workout) else i for i in intervals]
+    return [line for about in FINDINGS_ABOUT for line in about(told)]
 
 
 def _about_kinds(intervals: list[dict]) -> list[str]:
@@ -2334,12 +2354,24 @@ def _about_over(intervals: list[dict]) -> list[str]:
     ]
     # (a stall that grows is told with the other stall lines, by thirds: only the rest here)
     told = [i for i in slid if [r for r in i["over"]["slipped"] if r != "stall grew"]]
+    # A clear fade in power gets a word on pacing, on the same line; not when the plan stepped down. No
+    # claim that even is faster: at the same work a fast start only feels hard sooner (Boillet, 2022), and
+    # elite 2k races start fast (Garland, 2005).
+    fast = [
+        i for i in told if i["over"]["change"]["power_pct"] <= OVER_PACING_PCT and not i.get("eased_by_plan")
+    ]
+    pacing = (
+        f" A clear fade in power in {_which(fast, len(overs))}: at an even pace the same work feels hard "
+        f"later, unless the fast start was the plan."
+        if fast
+        else ""
+    )
     if len(told) > 4:
         reasons = [r for i in told for r in i["over"]["slipped"] if r != "stall grew"]
         top = max(reasons, key=reasons.count)  # (of a set, a tie fell differently at each start)
         out.append(
             f"{len(told)} of {len(overs)} efforts faded from their first third to their last "
-            f"(most often: {top})."
+            f"(most often: {top})." + pacing
         )
     elif told:
         # One line, each figure said against what it compares: within the effort (its first third to its
@@ -2354,17 +2386,8 @@ def _about_over(intervals: list[dict]) -> list[str]:
                 text += f" ({_pct(i['finish_pct'])} against Easy overall)"
             return text
 
-        out.append("Within the effort, first third to last: " + "; ".join(within(i) for i in told) + ".")
-    # Pacing (14 Dec 2026, after the expert review): coaches advise patience in the first part of a long
-    # piece; an effort whose power fell from its first third to its last started harder than it could hold.
-    fast = [i for i in overs if "power fell" in i["over"]["slipped"] and not i["over"].get("built")]
-    if fast:
-        one = len(fast) == 1
         out.append(
-            f"{_names(fast) if len(fast) <= 4 else f'{len(fast)} efforts'} started harder than "
-            f"{'it' if one else 'they'} finished (power {_span([i['over']['change']['power_pct'] for i in fast])} "
-            f"from the first third to the last): an even pace from the first strokes, and building in the "
-            f"second half if it feels good, usually gets more out of the whole effort."
+            "Within the effort, first third to last: " + "; ".join(within(i) for i in told) + "." + pacing
         )
     built = [i for i in overs if i["over"].get("built") and not i.get("no_reference")]
     if built:

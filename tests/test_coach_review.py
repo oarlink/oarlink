@@ -163,26 +163,50 @@ def test_heart_rate_drift_bands():
         assert words in coach_mod.heart_rate_findings(hr, [])[-1], (hr_to, hr["drift_pct"])
 
 
-def test_an_effort_that_started_too_hard_gets_the_pacing_advice():
-    over = {
-        "slipped": ["power fell"],
-        "held": False,
-        "built": False,
-        "change": {"power_pct": -9.0, "peak_pct": -6.0, "spm": 0.0, "stall_pts": 0},
-        "thirds": [{"stall_pct": 0}] * 3,
-    }
-    i = {
-        "index": 2,
-        "intensity": "Challenging",
-        "power_w": 190,
-        "duration_s": 240,
-        "rating": "good",
-        "length_delta_cm": 0,
-        "over": over,
-    }
-    text = " ".join(coach_mod.findings([i]))
-    assert "I2 started harder than it finished (power -9%" in text.replace("\u2212", "-")
-    assert "even pace from the first strokes" in text
+def _within(*power_pct, workout=None, **extra):
+    """The line on what moved within efforts of 240 s, 300 s apart, whose power fell this much."""
+    efforts = [
+        {
+            "index": k + 1,
+            "started_at_s": 300 * k,
+            "intensity": "Challenging",
+            "power_w": 190,
+            "duration_s": 240,
+            "rating": "good",
+            "length_delta_cm": 0,
+            "over": {
+                "slipped": ["power fell"],
+                "held": False,
+                "built": False,
+                "change": {"power_pct": pct, "peak_pct": -6.0, "spm": 0.0, "stall_pts": 0},
+                "thirds": [{"stall_pct": 0}] * 3,
+            },
+            **extra,
+        }
+        for k, pct in enumerate(power_pct)
+    ]
+    lines = coach_mod.findings(efforts, workout)
+    return " ".join(x for x in lines if "first third to" in x).replace("\u2212", "-")
+
+
+def test_a_clear_fade_in_power_gets_a_word_on_pacing():
+    text = _within(-12.0, -7.0)
+    assert "I1 power -12%; I2 power -7%. A clear fade in power in I1: at an even pace" in text
+    assert "even pace" not in _within(-7.0)  # told, without advice: elite races start this fast
+    many = _within(*[-12.0] * 5, -7.0)
+    assert "6 of 6 efforts faded" in many and "A clear fade in power in 5 of 6 efforts: " in many
+    assert "even pace" not in _within(-12.0, no_reference=True)  # as the other lines on a fade
+
+
+def test_no_word_on_pacing_when_the_workout_steps_down():
+    def plan(*steps):
+        return {"steps": [{"start_s": a, "end_s": b, "target_w": w} for a, b, w in steps]}
+
+    down = _within(-12.0, workout=plan((0, 120, 210), (120, 240, 180), (240, 300, 90)))
+    assert "I1 power -12%" in down and "even pace" not in down
+    # One step for the whole effort, and the Easy step after it that the effort just touches
+    assert "even pace" in _within(-12.0, workout=plan((0, 235, 210), (235, 300, 90)))
+    assert "even pace" in _within(-12.0, workout=plan((0, 240, None)))  # no target: no step down
 
 
 # ---------------------------------------------------------------------- the curve's shape (E2, E3)

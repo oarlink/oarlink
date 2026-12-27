@@ -1858,7 +1858,7 @@
   "{0} session{1}": "{0} sessie{1?s:}",
   "{0} session{1} and {2} km {3}{4}.": "{0} sessie{1?s:} en {2} km {3}{4}.",
   "{0} spm{1}{2}": "{0} spm{1}{2}",
-  "{0} started harder than {1} finished (power {2} from the first third to the last): an even pace from the first strokes, and building in the second half if it feels good, usually gets more out of the whole effort.": "{0} begon harder dan {1} eindigde (vermogen {2} van het eerste tot het laatste derde): een gelijkmatig tempo vanaf de eerste halen, en opbouwen in de tweede helft als het goed voelt, haalt meestal meer uit de hele inspanning.",
+  "A clear fade in power in {0}: at an even pace the same work feels hard later, unless the fast start was the plan.": "Duidelijk vermogensverlies in {0}: in een gelijkmatig tempo voelt hetzelfde werk pas later zwaar, tenzij de snelle start de bedoeling was.",
   "{0} step {1}/{2}": "{0} stap {1}/{2}",
   "{0} steps, {1} → {2} W · {3}–{4}": "{0} stappen, {1} → {2} W · {3}–{4}",
   "{0} stroke cut short (shortest {1} cm)": "{0} haal afgebroken ({1} cm)",

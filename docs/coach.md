@@ -56,5 +56,7 @@ Off by default. After each session Claude (Anthropic's API) reads the coach's nu
 - Kleshnev, V. (2020). *The Biomechanics of Rowing* (2nd edition). The Crowood Press. [Amazon](https://www.amazon.com/dp/1785007777)
 - Warmenhoven, J., Cobley, S., Draper, C. and Smith, R. (2018). Over 50 years of researching force profiles in rowing: what do we know? *Sports Medicine*, 48, 2703-2714. [doi:10.1007/s40279-018-0992-3](https://doi.org/10.1007/s40279-018-0992-3)
 - Seiler, K. S. and Kjerland, G. Ø. (2006). Quantifying training intensity distribution in elite endurance athletes: is there evidence for an "optimal" distribution? *Scandinavian Journal of Medicine and Science in Sports*, 16(1), 49-56. [doi:10.1111/j.1600-0838.2004.00418.x](https://doi.org/10.1111/j.1600-0838.2004.00418.x)
+- Boillet, A., Haas, B., Samozino, P., Morel, B., Bowen, M., Cohen, C. and Messonnier, L. A. (2022). Is the most commonly used strategy for the first 1,500 m of a 2,000 m rowing ergometer race the most appropriate? *Frontiers in Physiology*, 13, 827875. [doi:10.3389/fphys.2022.827875](https://doi.org/10.3389/fphys.2022.827875)
+- Garland, S. W. (2005). An analysis of the pacing strategy adopted by elite competitors in 2000 m rowing. *British Journal of Sports Medicine*, 39(1), 39-42. [PMC1725010](https://pmc.ncbi.nlm.nih.gov/articles/PMC1725010)
 
 The coach on the Pi is SmartRowBridge's coach, ported, with Oarlink's additions (the technique measures, the seat pod, Kleshnev's figures, spoken cues and the next workout).
