@@ -204,10 +204,11 @@
     <div data-show="handle-on">
       <label class="field"><span class="name">The phyphox app on that phone</span>
         <select id="handle-phyphox-kind">
-          <option value="off">Not used: the phone opens Oarlink's own page</option>
+          <option value="off">Not used</option>
           <option value="auto">Find it on the network</option>
           <option value="address">At a fixed address</option>
         </select>
+        <small class="help" data-show-value="handle-phyphox-kind=off">Not needed: the phone measures on Oarlink's own page.</small>
         <small class="help" data-hide-value="handle-phyphox-kind=off">In phyphox, open Acceleration (without g), then choose Allow remote access in its menu. Keep it open with the screen on.</small></label>
       <label class="field" data-show-value="handle-phyphox-kind=address"><span class="name">Address, as phyphox shows it at the bottom of its screen</span>
         <input type="text" id="handle-phyphox" placeholder="192.168.1.20:8080" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false"></label>

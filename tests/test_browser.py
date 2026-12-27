@@ -583,3 +583,31 @@ def test_claudes_report_in_another_language_can_be_written_again(browser, waitin
     assert len(sizes) >= 5 and len(set(sizes)) == 1
     check(page, errors)
     context.close()
+
+
+@pytest.mark.parametrize("locale", ["en-US", "nl-NL"])
+@pytest.mark.parametrize("size", ["phone", "tablet"])
+def test_every_choice_fits_its_list(browser, waiting, size, locale):
+    """A choice longer than its list was cut off in the middle of a word (David's iPad, 27 Dec 2026)."""
+    context, page, _ = opened(browser, waiting, size, locale=locale)
+    for path in ("/settings", "/setup"):
+        page.goto(waiting.url + path)
+        page.wait_for_timeout(500)
+        cut = page.evaluate("""() => {
+          const pen = document.createElement("canvas").getContext("2d"), cut = [];
+          for (const e of document.querySelectorAll("[hidden]"))
+            if (!e.querySelector("#source-kind")) e.hidden = false;
+          for (const e of document.querySelectorAll("details")) e.open = true;
+          for (const s of document.querySelectorAll("select[id]")) {
+            if (s.id === "source-kind") continue;  // never on the screen: the page's own two lists set it
+            const c = getComputedStyle(s);
+            const arrow = 18, sides = parseFloat(c.paddingLeft) + parseFloat(c.paddingRight);
+            const room = s.clientWidth - sides - arrow;
+            pen.font = c.font;
+            for (const o of s.options)
+              if (s.offsetWidth && pen.measureText(o.text).width > room) cut.push(o.text);
+          }
+          return cut;
+        }""")
+        assert cut == [], path
+    context.close()
