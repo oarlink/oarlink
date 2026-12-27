@@ -136,6 +136,16 @@ def opened(browser, oarlink, size, theme="dark", login=True, locale="en-US", **m
     return context, page, errors
 
 
+def until(page, script, arg=None, seconds=10):
+    """Waits until the script says true. Playwright's wait_for_function needs eval once it has to ask twice,
+    and the pages' policy forbids that."""
+    for _ in range(int(seconds * 10)):
+        if page.evaluate(script, arg):
+            return
+        page.wait_for_timeout(100)
+    raise AssertionError(f"not true within {seconds} s: {script} {arg or ''}")
+
+
 def check(page, errors):
     assert errors == []
     wide = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
@@ -258,12 +268,7 @@ def test_a_page_in_light(browser, waiting, place):
 def test_the_live_page_while_rowing(browser, rowing, size):
     context, page, errors = opened(browser, rowing, size)
     page.goto(rowing.url)
-    for _ in range(40):  # (wait_for_function needs eval, which the page's policy forbids)
-        if page.evaluate("!!(state && state.rowing)"):
-            break
-        page.wait_for_timeout(250)
-    else:
-        raise AssertionError("the page never saw the rowing")
+    until(page, "!!(state && state.rowing)")
     page.wait_for_timeout(1500)
     check(page, errors)
     context.close()
@@ -400,7 +405,7 @@ def test_full_screen_goes_on_and_off_on_every_page(browser, waiting, size):
             True,
         ):  # out of it, and in again, also from the frame that holds Devices and Settings
             at.get_by_role("button", name="Volledig scherm" if on else "Volledig scherm verlaten").click()
-            page.wait_for_function("on => !!document.fullscreenElement === on", arg=on)
+            until(page, "on => !!document.fullscreenElement === on", on)
             at.get_by_role("button", name="Volledig scherm verlaten" if on else "Volledig scherm").wait_for()
             assert page.evaluate("localStorage.getItem('fullScreen')") == ("on" if on else "off")
             assert at.locator("html").evaluate("e => e.scrollWidth <= e.clientWidth"), (place, on)
@@ -413,12 +418,12 @@ def test_full_screen_from_a_page_opened_by_itself(browser, waiting, place):
     context, page, errors = opened(browser, waiting, "tablet")
     page.goto(f"{waiting.url}/{place}")
     page.locator("#siteFull").click()
-    page.wait_for_function("!!document.fullscreenElement")
+    until(page, "!!document.fullscreenElement")
     page.locator(
         ".site a[data-view=live]"
     ).click()  # a new page: the browser leaves it, the first tap brings it back
     page.locator("#menuBtn").click()
-    page.wait_for_function("!!document.fullscreenElement")
+    until(page, "!!document.fullscreenElement")
     assert errors == []
     context.close()
 
@@ -445,13 +450,13 @@ def test_the_hidden_picture_rests_until_the_floating_window_opens(browser, waiti
     also a hidden one of 2 pixels, and the floating window's picture always played."""
     context, page, errors = opened(browser, waiting, "tablet")
     page.goto(waiting.url)
-    page.wait_for_function("pipVideo.readyState >= 1 && pipVideo.paused")  # it did load, for a quick start
+    until(page, "pipVideo.readyState >= 1 && pipVideo.paused")  # it did load, for a quick start
     page.goto(waiting.url + "/#sessions")
     page.wait_for_timeout(700)  # longer than its redraw
     assert page.evaluate("pipVideo.paused && awakeVideo.paused && !wakeLock")
     # stands in for the browser's window, which a test browser may not open
     page.evaluate("pipVideo.requestPictureInPicture = () => Promise.resolve(); togglePip()")
-    page.wait_for_function("!pipVideo.paused")
+    until(page, "!pipVideo.paused")
     page.evaluate("pipVideo.dispatchEvent(new Event('leavepictureinpicture'))")
     assert page.evaluate("pipVideo.paused")
     said = []
@@ -469,6 +474,9 @@ STROKE = {
     "easy_handle": [round(1.2 * math.sin(i / 60 * 2 * math.pi), 2) for i in range(61)],
     "easy_seat": None,
 }
+# The newest Chrome asks before it gives motion, as an iPhone does
+ALLOWED = """window.DeviceMotionEvent ??= class extends Event {};
+DeviceMotionEvent.requestPermission = async () => "granted";"""
 MOTION = """setInterval(() => { if (window.still) return; const e = new Event("devicemotion");
   Object.defineProperty(e, "acceleration", { value: { x: 1, y: 0.1, z: 0.1 } }); dispatchEvent(e); }, 40)"""
 
@@ -486,13 +494,14 @@ def test_the_phone_on_the_handle_draws_your_strokes(browser, waiting, size):
         return route.fulfill(json={"taken": 1, "strokes": oarlink["strokes"], "drawing": oarlink["drawing"]})
 
     page.route("**/api/handle/samples", samples)
+    page.add_init_script(ALLOWED)
     page.goto(waiting.url + "/handle")
     check(page, errors)
     page.evaluate(MOTION)
     page.locator("#go").click()
 
     def shows(title, text=None):
-        page.wait_for_function("(t) => document.querySelector('#title').textContent === t", arg=title)
+        until(page, "(t) => document.querySelector('#title').textContent === t", title)
         if text:
             page.get_by_text(text).wait_for()
         assert page.evaluate("[...oarlinkLang.missed, ...oarlinkLang.half]") == []

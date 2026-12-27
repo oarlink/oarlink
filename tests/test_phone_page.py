@@ -13,6 +13,7 @@ pytest.importorskip("playwright")
 
 from playwright.sync_api import expect
 from test_browser import COOKIE, SIZES, TOKEN, Oarlink, browser  # noqa: F401 (a fixture)
+from test_browser import until as until_true
 from test_handle_strokes import rowing
 
 from oarlink.handle_strokes import HandleStrokes
@@ -149,6 +150,6 @@ def test_the_screen_stays_on_or_the_page_says_so(phone):
     phone.evaluate("() => { locks.refuse = false; }")
     says(phone, "Ready to row")  # asked again by itself
     phone.evaluate("() => locks.last.release()")  # the phone takes it back
-    phone.wait_for_function("() => locks.held === 1")
+    until_true(phone, "() => locks.held === 1")
     phone.get_by_role("button", name="Stop").click()
-    phone.wait_for_function("() => locks.held === 0")
+    until_true(phone, "() => locks.held === 0")
