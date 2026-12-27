@@ -62,6 +62,7 @@ from .. import live_settings
 from .. import settings as settings_mod
 from ..devices_view import plain_name, wake_hint
 from ..metrics import SessionState
+from ..waiting import within
 
 log = logging.getLogger(__name__)
 
@@ -301,13 +302,16 @@ def page_status(
 
 
 class _Outgoing(io.RawIOBase):
-    """A file that a thread writes and the browser gets: each piece waits until the last one is gone."""
+    """A file that a thread writes and the browser gets: each piece waits until the last one is gone. A
+    browser that takes nothing for PATIENCE_S is gone too (a tablet out of reach): don't wait on."""
 
     PIECE = 1 << 16
+    PATIENCE_S = 120.0
 
     def __init__(self, response: web.StreamResponse, loop: asyncio.AbstractEventLoop) -> None:
         self._response, self._loop = response, loop
         self._waiting = bytearray()
+        self._stopped = False
 
     def writable(self) -> bool:
         return True
@@ -320,7 +324,19 @@ class _Outgoing(io.RawIOBase):
 
     def finish(self) -> None:
         piece, self._waiting = bytes(self._waiting), bytearray()
-        asyncio.run_coroutine_threadsafe(self._response.write(piece), self._loop).result()
+        if self._stopped:  # the zip still wants to write its end
+            raise ConnectionError("the download was stopped")
+        try:
+            asyncio.run_coroutine_threadsafe(self._send(piece), self._loop).result()
+        except ConnectionError:
+            self._stopped = True
+            raise
+
+    async def _send(self, piece: bytes) -> None:
+        try:
+            await within(self._response.write(piece), self.PATIENCE_S)
+        except TimeoutError:
+            raise ConnectionError(f"nothing was taken for {self.PATIENCE_S:.0f} s") from None
 
 
 class WebServer:
@@ -1401,8 +1417,10 @@ class WebServer:
             await asyncio.to_thread(session_backup.write_zip, self.sessions.directory, file, raw)
             await asyncio.to_thread(out.finish)
             await response.write_eof()
-        except ConnectionError:
-            log.info("The download of the sessions was stopped")
+        except ConnectionError as exc:
+            log.info("The download of the sessions was stopped (%s)", exc)
+            if request.transport is not None:
+                request.transport.abort()  # or half a zip would end as if it were whole
         return response
 
     async def _restore(self, request: web.Request) -> web.Response:

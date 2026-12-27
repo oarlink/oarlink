@@ -1,8 +1,11 @@
 """All sessions in one zip and back, and the digests that make a long list quick (25 Dec 2026)."""
 
+import asyncio
 import io
 import json
+import os
 import shutil
+import threading
 import zipfile
 
 import pytest
@@ -109,6 +112,38 @@ def test_the_page_downloads_and_puts_back(tmp_path):
         assert (await client.post("/api/sessions/restore", data=data, headers=evil)).status == 403
         assert (await client.post("/api/sessions/restore", json={}, headers={"Origin": origin})).status == 415
         assert (await client.post("/api/restart", data=data, headers=h)).status == 415
+
+    run(scenario, tmp_path, sessions_dir=sessions, logged_in=True)
+
+
+def test_a_download_nobody_takes_is_let_go(tmp_path, monkeypatch):
+    """A tablet out of reach halfway: the thread that makes the zip waited for it for good. The browser
+    must not take the half it has for the whole."""
+    import aiohttp
+
+    from oarlink import web as web_mod
+
+    sessions = tmp_path / "sessions"
+    session_id = with_session(sessions)
+    (sessions / f"{session_id}.seat.csv").write_bytes(os.urandom(24_000_000))  # more than the buffers hold
+    monkeypatch.setattr(web_mod._Outgoing, "PATIENCE_S", 0.5)
+    write_zip, ended = session_backup.write_zip, threading.Event()
+
+    def watched(*args):
+        try:
+            write_zip(*args)
+        finally:
+            ended.set()
+
+    monkeypatch.setattr(session_backup, "write_zip", watched)
+
+    async def scenario(client, _origin):
+        r = await client.get("/api/sessions/backup?raw=1")
+        assert r.status == 200
+        assert await asyncio.to_thread(ended.wait, 10)
+        with pytest.raises((aiohttp.ClientError, ConnectionError)):
+            await r.read()
+        assert (await client.get("/api/sessions/contents")).status == 200
 
     run(scenario, tmp_path, sessions_dir=sessions, logged_in=True)
 

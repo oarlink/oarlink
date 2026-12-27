@@ -80,6 +80,7 @@ mini trio
 next-{0}.fit
 not JSON
 note warn
+nothing was taken for {0} s
 now and s, please
 oarlink-peloton/1 (personal use)
 oarlink-sessions-{0}.zip
@@ -97,6 +98,7 @@ source.rfcomm_channel must be 0-30
 stroke rate
 sudo -u oarlink /opt/oarlink/venv/bin/python -m oarlink --setup-peloton
 technique_level must be one of {0}, not {1}
+the download was stopped
 unknown action {0}
 unknown measure {0}
 unknown section {0}
