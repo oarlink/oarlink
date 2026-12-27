@@ -477,6 +477,15 @@ STROKE = {
 # The newest Chrome asks before it gives motion, as an iPhone does
 ALLOWED = """window.DeviceMotionEvent ??= class extends Event {};
 DeviceMotionEvent.requestPermission = async () => "granted";"""
+# Keeping the screen on: a phone that saves its battery can refuse, and so does Chrome in CI
+LOCK = """window.locks = { refuse: %s, held: 0 };
+Object.defineProperty(navigator, "wakeLock", { value: { request: async () => {
+  if (locks.refuse) throw new DOMException("refused", "NotAllowedError");
+  const lock = new EventTarget();
+  lock.release = async () => { locks.held--; lock.dispatchEvent(new Event("release")); };
+  locks.held++; locks.last = lock;
+  return lock;
+} } });"""
 MOTION = """setInterval(() => { if (window.still) return; const e = new Event("devicemotion");
   Object.defineProperty(e, "acceleration", { value: { x: 1, y: 0.1, z: 0.1 } }); dispatchEvent(e); }, 40)"""
 
@@ -495,6 +504,7 @@ def test_the_phone_on_the_handle_draws_your_strokes(browser, waiting, size):
 
     page.route("**/api/handle/samples", samples)
     page.add_init_script(ALLOWED)
+    page.add_init_script(LOCK % "false")
     page.goto(waiting.url + "/handle")
     check(page, errors)
     page.evaluate(MOTION)

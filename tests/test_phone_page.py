@@ -12,7 +12,7 @@ import pytest
 pytest.importorskip("playwright")
 
 from playwright.sync_api import expect
-from test_browser import COOKIE, SIZES, TOKEN, Oarlink, browser  # noqa: F401 (a fixture)
+from test_browser import COOKIE, LOCK, SIZES, TOKEN, Oarlink, browser  # noqa: F401 (a fixture)
 from test_browser import until as until_true
 from test_handle_strokes import rowing
 
@@ -31,15 +31,6 @@ FEED = """([samples, last]) => {
 # The question an iPhone asks, and Chrome's newest versions too (161 in CI, 25 Dec 2026): answered here
 ANSWER = """window.DeviceMotionEvent ??= class extends Event {};
 DeviceMotionEvent.requestPermission = async () => "%s";"""
-# Keeping the screen on: a phone that saves its battery can refuse, and so does Chrome in CI
-LOCK = """window.locks = { refuse: %s, held: 0 };
-Object.defineProperty(navigator, "wakeLock", { value: { request: async () => {
-  if (locks.refuse) throw new DOMException("refused", "NotAllowedError");
-  const lock = new EventTarget();
-  lock.release = async () => { locks.held--; lock.dispatchEvent(new Event("release")); };
-  locks.held++; locks.last = lock;
-  return lock;
-} } });"""
 # A clock that stood still while the phone slept
 SLEPT = "(lag) => { const real = performance.now.bind(performance); performance.now = () => real() - lag; }"
 
