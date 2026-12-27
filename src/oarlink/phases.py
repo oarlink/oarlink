@@ -113,6 +113,13 @@ def _speed(ts: list[float], cms: list[float], k: int) -> float:
     return sum((ts[j] - mt) * (cms[j] - mc) for j in idx) / den if den else 0.0
 
 
+def _seen_around(ts: Sequence[float], k: int) -> bool:
+    """Whether there are readings well to both sides of k to take its speed from: beside a gap a few whole
+    centimetres in as many hundredths of a second say little."""
+    a, b = bisect_left(ts, ts[k] - SPEED_S), bisect_left(ts, ts[k] + SPEED_S)
+    return min(ts[k] - ts[a], ts[b - 1] - ts[k]) >= 0.7 * SPEED_S
+
+
 def _cross_time(ts: list[float], cms: list[float], k: int, level: float) -> float:
     """When the line between readings k-1 and k crosses level."""
     a, b = cms[k - 1], cms[k]
@@ -219,7 +226,11 @@ def stroke_events(
     # The legs' top speed in the drive and when it came (the seat moves toward the lidar: cm falling)
     # (the readings are whole centimetres, so the top is flat and noisy: its time is the middle of
     # the readings within PEAK_BAND of the top, weighted by speed)
-    drive_v = [(ts[i], -_speed(ts, cms, i)) for i in range(k, j + 1) if catch <= ts[i] <= legs]
+    drive_v = [
+        (ts[i], -_speed(ts, cms, i))
+        for i in range(k, j + 1)
+        if catch <= ts[i] <= legs and _seen_around(ts, i)
+    ]
     peak_v = max((v for _, v in drive_v), default=0.0)
     top = [(t, v) for t, v in drive_v if v >= PEAK_BAND * peak_v] if peak_v > 0 else []
     peak_t = sum(t * v for t, v in top) / sum(v for _, v in top) if top else 0.0
