@@ -356,6 +356,7 @@ def test_full_screen_is_left_from_every_page(browser, waiting, size):
     """27 Dec 2026, David: only Live could; on Sessions there was no way out."""
     context, page, errors = opened(browser, waiting, size, locale="nl-NL")
     page.goto(waiting.url)
+    page.add_style_tag(content="button { font-family: Verdana, 'DejaVu Sans' !important }")  # wide letters
     full = "!!document.fullscreenElement"
     page.evaluate("document.documentElement.requestFullscreen()")
     for place in ("sessions", "progress", "devices", "settings"):

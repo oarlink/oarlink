@@ -52,6 +52,7 @@ the page's, so it stays in the same place from page to page. */
   .site img { display: none; }
   .site a { flex: 1 1 auto; min-width: 0; padding: 0 2px; font-size: clamp(11.5px, 3.47vw, 13px); }  /* as wide as its word: six fit in every language */
   .site-row { min-height: 0; padding: 0; }
+  #leaveFull { flex: 0 1 auto; min-width: 0; padding: 4px 10px; font-size: 15px; white-space: normal; }  /* wide letters: on two lines */
   .site-row #leaveFull { margin: max(8px, env(safe-area-inset-top)) 8px 0 auto; }
   body.has-site { padding-bottom: calc(65px + env(safe-area-inset-bottom)) !important; }
 }
