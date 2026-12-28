@@ -119,3 +119,5 @@ wk note-only
 {0}{1}px system-ui, sans-serif
 attachment; filename="{0}"
 oarlink-report-{0}.txt
+Accept-Encoding, Cookie
+Cache-Control

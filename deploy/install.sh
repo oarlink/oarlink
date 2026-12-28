@@ -89,12 +89,13 @@ in_venv() { program=$1; shift; runuser -u oarlink -- "$PREFIX/venv/bin/$program"
 in_venv pip install --no-cache-dir --quiet --upgrade pip
 EXTRAS=ble,ant,s4,web,claude  # claude: optional reports, off until set up
 PINS=/dev/null
+LOCK=
 case "$(uname -m)" in
     aarch64 | x86_64)
         # flywheel: gpiod for a sensor on a GPIO pin; PyPI has its wheels for 64-bit systems only.
         EXTRAS="$EXTRAS,flywheel"
         # The tested package versions, on the Python they were tested on: not all exist for another
-        ! in_venv python -I -c 'import sys; sys.exit(sys.version_info[:2] != (3, 13))' || PINS=$HERE/constraints.txt
+        ! in_venv python -I -c 'import sys; sys.exit(sys.version_info[:2] != (3, 13))' || { PINS=$HERE/constraints.txt; LOCK=$HERE/requirements.lock; }
         ;;
 esac
 # A copy that oarlink can read: a home folder may be closed to other users
@@ -110,6 +111,14 @@ else  # the checkout
     FROM="$WORK/oarlink[$EXTRAS]"
 fi
 chown -R oarlink:oarlink "$WORK"
+if [ -n "$LOCK" ]; then
+    # Only files that fit the hashes this Oarlink came with, and from PyPI itself: Raspberry Pi OS also
+    # looks on piwheels.org, whose packages are built anew and so differ
+    cp "$LOCK" "$WORK/requirements.lock"
+    chown oarlink:oarlink "$WORK/requirements.lock"
+    runuser -u oarlink -- env PIP_CONFIG_FILE=/dev/null "$PREFIX/venv/bin/pip" install --no-cache-dir --quiet --no-deps \
+        --require-hashes -r "$WORK/requirements.lock"
+fi
 in_venv pip install --no-cache-dir --quiet -c "$WORK/constraints.txt" "$FROM"
 
 install -d -m 0750 -o oarlink -g oarlink "$CONF"

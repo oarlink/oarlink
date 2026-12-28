@@ -316,6 +316,32 @@ def page_status(
     }
 
 
+class _Kept:
+    """One of the pages' own files: sent packed, and kept by the browser, which asks each time whether it is
+    still the same (28 Dec 2026: every page fetched 458 kB anew over the Pi's Wi-Fi)."""
+
+    def __init__(self, body: bytes, content_type: str) -> None:
+        self.body = body
+        self.packed = b"" if content_type == "image/png" else gzip.compress(body, mtime=0)
+        self.content_type = content_type
+        self.charset = None if content_type.startswith("image/") else "utf-8"
+        self.tag = hashlib.sha256(body).hexdigest()[:20]
+
+    def answer(self, request: web.Request) -> web.Response:
+        # The same words for each device, so nothing in it is anybody's; "no-cache" asks before each use
+        headers = {"Cache-Control": "no-cache", "ETag": f'"{self.tag}"', "Vary": "Accept-Encoding, Cookie"}
+        if any(t.value in (self.tag, "*") for t in request.if_none_match or ()):
+            return web.Response(status=304, headers=headers)
+        body = self.body
+        if self.packed and "gzip" in request.headers.get("Accept-Encoding", ""):
+            body = self.packed
+            headers["Content-Encoding"] = "gzip"
+        return web.Response(body=body, content_type=self.content_type, charset=self.charset, headers=headers)
+
+
+PACK_FROM = 20_000  # characters: a session with its strokes, not the status that comes four times a second
+
+
 class _Outgoing(io.RawIOBase):
     """A file that a thread writes and the browser gets: each piece waits until the last one is gone. A
     browser that takes nothing for PATIENCE_S is gone too (a tablet out of reach): don't wait on."""
@@ -621,7 +647,9 @@ class WebServer:
         except web.HTTPException as exc:  # a 404, Strava's redirect
             exc.headers.update(SECURITY_HEADERS)
             raise
-        response.headers.update(SECURITY_HEADERS)
+        for name, value in SECURITY_HEADERS.items():
+            if name != "Cache-Control" or name not in response.headers:
+                response.headers[name] = value
         return response
 
     async def _checked(self, request: web.Request, handler: Any) -> web.StreamResponse:
@@ -710,6 +738,16 @@ class WebServer:
     def _json(data: Any, status: int = 200) -> web.Response:
         return web.json_response(data, status=status)
 
+    async def _packed(self, request: web.Request, data: Any) -> web.Response:
+        """A long answer, packed beside the loop."""
+        text = await asyncio.to_thread(json.dumps, data)
+        headers = {}
+        body = text.encode()
+        if len(text) > PACK_FROM and "gzip" in request.headers.get("Accept-Encoding", ""):
+            body = await asyncio.to_thread(gzip.compress, body, 5)
+            headers["Content-Encoding"] = "gzip"
+        return web.Response(body=body, content_type="application/json", charset="utf-8", headers=headers)
+
     async def _body(self, request: web.Request) -> dict[str, Any]:
         try:
             data = await request.json()
@@ -722,12 +760,10 @@ class WebServer:
     # ------------------------------------------------------------------ pages
 
     def _file(self, name: str, content_type: str) -> Callable[[web.Request], Awaitable[web.Response]]:
-        body = resources.files(__package__).joinpath(name).read_bytes()
+        page = _Kept(resources.files(__package__).joinpath(name).read_bytes(), content_type)
 
-        charset = None if content_type.startswith("image/") else "utf-8"
-
-        async def handler(_request: web.Request) -> web.Response:
-            return web.Response(body=body, content_type=content_type, charset=charset)
+        async def handler(request: web.Request) -> web.Response:
+            return page.answer(request)
 
         return handler
 
@@ -749,7 +785,7 @@ class WebServer:
         for code, catalog in [("en", None), *catalogs.items()]:
             words = json.dumps(catalog, ensure_ascii=False, separators=(",", ":"))
             script = f"window.oarlinkLanguages={names};window.oarlinkCatalog={words};\n{engine}"
-            bodies[code] = (script.encode(), gzip.compress(script.encode()))
+            bodies[code] = _Kept(script.encode(), "text/javascript")
 
         self._languages = frozenset(bodies)
 
@@ -757,14 +793,7 @@ class WebServer:
             code = self._language_of(request)
             if self._authorised(request):  # what is written without a page follows it (translate.py)
                 self.language_seen(code)
-            plain, packed = bodies[code]
-            small = "gzip" in request.headers.get("Accept-Encoding", "")
-            response = web.Response(
-                body=packed if small else plain, content_type="text/javascript", charset="utf-8"
-            )
-            if small:
-                response.headers["Content-Encoding"] = "gzip"
-            return response
+            return bodies[code].answer(request)
 
         return handler
 
@@ -967,7 +996,7 @@ class WebServer:
     async def _sessions_list(self, _request: web.Request) -> web.Response:
         if self.sessions is None:
             return self._json([])
-        return self._json(await asyncio.to_thread(self.sessions.list_sessions))
+        return await self._packed(_request, await asyncio.to_thread(self.sessions.list_sessions))
 
     async def _session(self, request: web.Request) -> web.Response:
         found = None
@@ -1017,7 +1046,9 @@ class WebServer:
         found = None
         if self.sessions is not None:
             found = await asyncio.to_thread(self.sessions.strokes, request.match_info["id"])
-        return self._json(found) if found is not None else self._json({"error": "not found"}, 404)
+        if found is None:
+            return self._json({"error": "not found"}, 404)
+        return await self._packed(request, found)
 
     async def _curves(self, request: web.Request) -> web.Response:
         """How the force curve changed over a session (curves.py); null when there is too little of it."""
@@ -1046,7 +1077,7 @@ class WebServer:
         weeks = int(weeks_text) if weeks_text.isdigit() and 0 < int(weeks_text) <= 520 else None
         if self.sessions is None:
             return self._json({"weeks": weeks, "sessions": [], "by_week": [], "findings": []})
-        return self._json(await asyncio.to_thread(self.sessions.progress, weeks))
+        return await self._packed(request, await asyncio.to_thread(self.sessions.progress, weeks))
 
     def _peloton_file(self, name: str) -> Callable[[web.Request], Awaitable[web.Response]]:
         """The Classes view's index and its update state (peloton.plans writes them); 404 while off."""

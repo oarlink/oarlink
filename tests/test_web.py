@@ -108,6 +108,28 @@ def test_the_tab_icon_is_served_and_linked(tmp_path):
     run(scenario, tmp_path, logged_in=True)
 
 
+def test_the_pages_files_are_packed_and_kept_by_the_browser(tmp_path):
+    """28 Dec 2026: every page fetched all of its scripts anew."""
+
+    async def scenario(client, origin):
+        r = await client.get("/coach.js", headers={"Accept-Encoding": "gzip"})
+        assert r.headers["Content-Encoding"] == "gzip" and r.headers["Cache-Control"] == "no-cache"
+        assert int(r.headers["Content-Length"]) < len(await r.read()) / 2
+        tag = {"If-None-Match": r.headers["ETag"]}
+        again = await client.get("/coach.js", headers=tag)
+        assert again.status == 304 and "Content-Security-Policy" in again.headers
+        assert (await client.get("/coach.css", headers=tag)).status == 200
+        plain = await client.get("/coach.js", headers={"Accept-Encoding": "identity"})
+        assert "Content-Encoding" not in plain.headers and plain.status == 200
+        # another language is another file
+        dutch = await client.get("/lang.js", headers={"Accept-Language": "nl"})
+        english = {"Accept-Language": "en", "If-None-Match": dutch.headers["ETag"]}
+        assert (await client.get("/lang.js", headers=english)).status == 200
+        assert (await client.get("/api/settings")).headers["Cache-Control"] == "no-store"
+
+    run(scenario, tmp_path, logged_in=True)
+
+
 def test_changes_need_a_login(tmp_path):
     async def scenario(client, origin):
         h = {"Origin": origin}

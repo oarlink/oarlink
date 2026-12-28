@@ -291,7 +291,7 @@ function drawCurves() {
     g.textAlign = "right"; g.fillText("finish", a.x1, a.h - 5);
     g.textAlign = "center"; g.fillText(`${place}%`, Math.min(Math.max(px, a.x0 + 60), a.x1 - 60), a.h - 5);
     // the names, at the right where the curves are low
-    [[0, C.blue, [9, 5]], [last, C.amber, []]].forEach(([k, colour, dash], n) => {
+    [[0, C.blue, [9, 5]], [last, C.amber, []]].forEach(([, colour, dash], n) => {
       const y = a.y0 + 10 + n * 22;
       g.strokeStyle = colour; g.lineWidth = 3; g.setLineDash(dash);
       g.beginPath(); g.moveTo(a.x1 - 34, y - 4); g.lineTo(a.x1, y - 4); g.stroke(); g.setLineDash([]);
@@ -339,7 +339,7 @@ function lapsTable(laps) {
     (hr ? "<th>♥ avg / max</th>" : "") + `<th>shape</th></tr></thead><tbody>${rows.join("")}</tbody></table>`;
 }
 
-function drawTimeline(canvas, strokes, iv, bands) {
+function drawTimeline(canvas, strokes, iv) {
   describe(canvas, `Power${strokes.some((r) => r.heart_rate) ? " and heart rate" : ""} through the session: ` +
     `${strokes.length} strokes${Array.isArray(iv) && iv.length ? `, ${iv.length} hard effort${iv.length === 1 ? "" : "s"} marked` : ""}`);
   const box = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
@@ -405,7 +405,7 @@ async function loadTimeline(s) {
   tile.hidden = false;
   $("ssTimeKey").textContent = "white: watts (over 5 strokes)" + (strokes.some((r) => r.heart_rate) ? " · red: heart rate" : "") +
     (iv.length ? " · shaded: the efforts" : "");
-  drawTimeline($("ssTime"), strokes, iv, s.power_bands);
+  drawTimeline($("ssTime"), strokes, iv);
   if (iv.length) { lapsTile.hidden = false; $("ssLaps").innerHTML = lapsTable(lapsFrom(strokes, iv)); }
 }
 

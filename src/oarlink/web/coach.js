@@ -20,7 +20,7 @@ window.addEventListener("oarlink-theme", (e) => {
   // after every listener (the zone colours too), the drawings in the new colours
   setTimeout(() => { if (typeof state !== "undefined" && state) render(); }, 0);
 });  // drill: the drill stretches of a class on its skyline  // blue: the force curve during steady rowing (no cue; steady is the reference)
-const GOOD_PCT = -5, OK_PCT = -12, METER_MIN = -30, METER_MAX = 15, FORCE_HALF = 12;
+const GOOD_PCT = -5, OK_PCT = -12;
 // The bridge writes its status after each stroke (and once a second): four looks a second show a new
 // stroke within a quarter of a second, without redrawing when nothing changed.
 const STALE_S = 5, RECALL_S = 20, POLL_MS = 250, POLL_TIMEOUT_MS = 3000;
@@ -49,7 +49,6 @@ function finishColour(pct) {
   if (pct === null || pct === undefined) return C.dim;
   return pct >= GOOD_PCT ? C.green : pct >= OK_PCT ? C.amber : C.red;
 }
-const meterPos = (p) => (Math.max(METER_MIN, Math.min(METER_MAX, p)) - METER_MIN) / (METER_MAX - METER_MIN) * 100;
 const fmtPace = (s) => s > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "–";
 function fmtTime(s) {
   s = Math.max(0, Math.round(s || 0));

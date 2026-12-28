@@ -17,8 +17,8 @@ jobs:
       matrix:
         python-version: ["3.11", "3.13"]
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
       # Python 3.13: the versions a Pi gets (deploy/constraints.txt). Python 3.11, and once a week both:
@@ -27,14 +27,18 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: mypy
-      - run: pytest -q
+      - if: matrix.python-version != '3.13'
+        run: pytest -q
+      # How much of the Python the tests reach; the pages have a job of their own
+      - if: matrix.python-version == '3.13'
+        run: pytest -q --cov=oarlink --cov-report=term:skip-covered --cov-fail-under=86
 
   # The pages in Chromium on a phone, a tablet and a computer, with axe for WCAG 2.2 AA
   browser:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.13"
       - run: pip install -e .[ble,web,dev,browser] -c deploy/constraints.txt
@@ -43,12 +47,23 @@ jobs:
         env:
           OARLINK_BROWSER_TESTS: "1"
 
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: "24"
+      - run: npm install --no-save --ignore-scripts eslint@10.17.0
+      - run: node .github/scripts/lint_pages.mjs
+
   audit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.13"
       - run: pip install -e .[ble,ant,s4,web,claude,flywheel] pip-audit -c deploy/constraints.txt
       - run: pip-audit --skip-editable
+      - run: python .github/scripts/lock.py --check

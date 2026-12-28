@@ -3,7 +3,8 @@
 # has rowed with. pyproject.toml says what Oarlink can work with; this says what it is known to.
 # On another Python (3.11 on an older Raspberry Pi OS) pip chooses: not all of these exist for it.
 #
-# To renew it before a release: install the newest on a Pi, row, and take over `pip freeze`. CI
+# To renew it before a release: install the newest on a Pi, row, take over `pip freeze`, and run
+# .github/scripts/lock.py for requirements.lock: the same versions with the hash of each file. CI
 # tests with these versions at every push, and with the newest on Python 3.11 and once a week.
 aiohappyeyeballs==2.7.1
 aiohttp==3.14.5

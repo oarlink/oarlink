@@ -39,6 +39,17 @@ ProtectControlGroups=yes
 ProtectKernelModules=yes
 ProtectClock=yes
 ProtectHostname=yes
+ProtectKernelTunables=yes
+ProtectKernelLogs=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RemoveIPC=yes
+# What an ordinary service may ask of the kernel, and nothing about its clock, modules, mounts or restart
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+# Normally some 100 MB. Oarlink restarts itself when it has grown too large and nobody rows (watchdog.py);
+# this is for when it can't. A Raspberry Pi counts it only with cgroup_enable=memory in cmdline.txt
+MemoryMax=60%
 LockPersonality=yes
 RestrictRealtime=yes
 RestrictSUIDSGID=yes

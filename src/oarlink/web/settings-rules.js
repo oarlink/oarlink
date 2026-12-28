@@ -17,7 +17,6 @@
   const seatPod = () => on("coach-on") && val("coach-seat-kind") === "pod";
   const podBeside = () => on("raw-data") && on("coach-on") && !["off", "pod"].includes(val("coach-seat-kind"));
   const anyPod = () => seatPod() || (podBeside() && on("pod-beside"));
-  const linked = (id) => /^linked/.test($(id).textContent);
   const dongles = () => (window.radioAdapters || []).filter((a) => /^Dongle/.test(a.label)).length;
 
   const canCopy = () => window.radioAdapters === undefined || dongles() > 0;  // the built-in radio can't offer a copy

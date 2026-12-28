@@ -1,0 +1,11 @@
+# The workflows' steps are pinned to a commit; this keeps them up to date. The Python packages are renewed by
+# hand, on a Pi (deploy/constraints.txt says how); GitHub warns of those with a known hole.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

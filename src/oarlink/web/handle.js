@@ -12,7 +12,8 @@ const KEEP = 60000;  // samples kept while the network is away: over 15 minutes
 const SWEEP_MS = 900;  // how long a new stroke takes to be drawn
 const STILL = window.matchMedia("(prefers-reduced-motion: reduce)");  // then it is there at once
 const QUIET_MS = 2000;  // no sample for this long: the phone stopped measuring
-let queue = [], running = false, sending = false, refused = "";
+const queue = [];
+let running = false, sending = false, refused = "";
 let lastSample = 0, startedAt = 0, awaySince = 0, missed = 0, lost = false;
 let offline = "";
 let drawing = null, drawn = null;  // the stroke on the screen, and Oarlink's count at it

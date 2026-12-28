@@ -319,7 +319,7 @@ function effortCard(s, i, rows, sharedTop = null) {
     marks.push([at - sd, at + sd, `peak moved about (\u00b1${Math.round(i.peak_spread_pct)}% of the drive)`]);
   }
   const markRow = (k) => ax.Y(0) - 16 - k * 34;
-  marks.forEach(([a, b], k) => {
+  marks.forEach(([a, b]) => {
     g.fillStyle = C.amber; g.globalAlpha = 0.16;
     g.fillRect(ax.X(Math.max(0, a)), ax.y0, ax.X(Math.min(140, b)) - ax.X(Math.max(0, a)), ax.y1 - ax.y0);
     g.globalAlpha = 1;

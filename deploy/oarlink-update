@@ -110,11 +110,12 @@ exec 9>"$ROOT/run/lock/oarlink-update.lock"
 flock -n 9 || { echo "oarlink-update: an update is already under way" >&2; exit 1; }
 LOG=$(mktemp)
 PINS=$(mktemp)
+LOCK=$(mktemp)
 if [ "$MODE" = web ]; then
-    [ -f "$DIR/request" ] || { rm -f "$LOG" "$PINS"; exit 0; }  # nothing asked for
-    trap 'rm -f "$LOG" "$PINS" "$DIR/request"' EXIT
+    [ -f "$DIR/request" ] || { rm -f "$LOG" "$PINS" "$LOCK"; exit 0; }  # nothing asked for
+    trap 'rm -f "$LOG" "$PINS" "$LOCK" "$DIR/request"' EXIT
 else
-    trap 'rm -f "$LOG" "$PINS"' EXIT
+    trap 'rm -f "$LOG" "$PINS" "$LOCK"' EXIT
 fi
 if [ -d "$PREVIOUS" ]; then
     echo "oarlink-update: an earlier update was cut off; putting back what ran before it" >&2
@@ -151,13 +152,22 @@ mv "$HOME_DIR/venv.copying" "$PREVIOUS"
 # The package versions this Oarlink was tested with (deploy/constraints.txt, in the wheel; an older
 # wheel has none). Only on the Python they were tested on: not all of them exist for another.
 if [ -n "$CONSTRAIN" ] && as_oarlink "$VENV/bin/python" -I -c 'import sys; sys.exit(sys.version_info[:2] != (3, 13))'; then
-    as_oarlink "$VENV/bin/python" -I -c '
+    from_wheel() {
+        as_oarlink "$VENV/bin/python" -I -c '
 import sys, zipfile
-sys.stdout.buffer.write(zipfile.ZipFile(sys.argv[1]).read("oarlink/deploy/constraints.txt"))' \
-        "$WHEEL" >"$PINS" 2>/dev/null || : >"$PINS"
+sys.stdout.buffer.write(zipfile.ZipFile(sys.argv[1]).read("oarlink/deploy/" + sys.argv[2]))' "$WHEEL" "$1" 2>/dev/null
+    }
+    from_wheel constraints.txt >"$PINS" || : >"$PINS"
+    from_wheel requirements.lock >"$LOCK" || : >"$LOCK"  # the same versions, with the hash of each file
 fi
-chmod 0644 "$PINS"
-if ! as_oarlink "$VENV/bin/pip" install --no-cache-dir --quiet -c "$PINS" "$WHEEL[$EXTRAS]" >"$LOG" 2>&1 ||
+chmod 0644 "$PINS" "$LOCK"
+locked() {  # only files that fit the hashes, from PyPI itself (not piwheels.org, which builds its own)
+    [ -s "$LOCK" ] || return 0
+    as_oarlink env PIP_CONFIG_FILE=/dev/null "$VENV/bin/pip" install --no-cache-dir --quiet --no-deps \
+        --require-hashes -r "$LOCK" >"$LOG" 2>&1
+}
+if ! locked ||
+    ! as_oarlink "$VENV/bin/pip" install --no-cache-dir --quiet -c "$PINS" "$WHEEL[$EXTRAS]" >"$LOG" 2>&1 ||
     ! as_oarlink "$VENV/bin/pip" install --no-cache-dir --quiet --no-deps --force-reinstall "$WHEEL" >>"$LOG" 2>&1; then
     WHY=$(tail -n 1 "$LOG" | tr -d '"\\' | cut -c1-200)
     cat "$LOG" >&2
