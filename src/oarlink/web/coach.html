@@ -43,6 +43,7 @@ and apart from Done. -->
   <span id="note" role="status" hidden></span>
   <button id="close" hidden>Close</button>
   <button id="fullHint" class="full-icon" hidden title="More room for the numbers: hides the browser's bars">Full screen</button>
+  <button type="button" id="personBtn" hidden></button>
   <button id="alertsBtn" hidden aria-haspopup="true" aria-expanded="false" aria-controls="alerts" title="What needs your attention">Alerts <b id="alertsN"></b></button>
   <span id="drillTag" hidden>Drills session</span>
   <button id="doneBtn" hidden title="Finish this session now (a second tap confirms): saved and uploaded at once">Done</button>
@@ -63,6 +64,12 @@ and apart from Done. -->
   <p id="drillHelp" class="hint" hidden>For technique drills. This session is saved without the coach's analysis.</p>
   <button id="discardBtn" class="danger" hidden title="Discard this session: not uploaded; it stays among the deleted sessions for 30 days">Discard this session</button>
 </div>
+
+<dialog id="whoDlg" aria-labelledby="whoTitle">
+  <div class="listhead"><h2 id="whoTitle">Who is rowing?</h2><button type="button" id="whoClose">Close</button></div>
+  <div class="people" id="whoDlgTiles"></div>
+  <div id="whoWhose" hidden><button type="button" id="whoMine"></button><button type="button" id="whoDone"></button></div>
+</dialog>
 
 <dialog id="sessDlg" aria-labelledby="listTitle">
   <div class="listhead"><h2 id="listTitle">Sessions</h2><button type="button" id="listClose">Close</button></div>
@@ -97,6 +104,9 @@ and apart from Done. -->
         <div class="label" id="msgText">Looking for Oarlink on this network</div>
         <button type="button" id="msgList" hidden>Recently deleted</button></div>
     </section>
+
+    <!-- Who rows, with more than one person on this rower (coach-people.js) -->
+    <section id="who"><h1>Who is rowing?</h1><div class="people" id="whoTiles"></div></section>
 
     <!-- One screen for all of a row (13 Dec 2026): the same four numbers in the same places whether
     you row Easy, an effort or a workout's step; the banner above says which, and the time tile counts
@@ -287,6 +297,7 @@ and apart from Done. -->
 <script src="/coach.js"></script>
 <script src="/coach-sessions.js"></script>
 <script src="/coach-list.js"></script>
+<script src="/coach-people.js"></script>
 <script src="/coach-progress.js"></script>
 <script src="/coach-pictures.js"></script>
 <script src="/coach-screen.js"></script>

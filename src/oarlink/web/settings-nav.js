@@ -13,6 +13,7 @@
     ["apps", "Apps and watches", ["apps", "radios"]],
     ["heart-rate", "Heart rate and room", ["heart-rate"]],
     ["coach", "Coach", ["coach", "sensors", "claude"]],
+    ["people", "People", ["people"]],
     ["uploads", "Sessions and services", ["uploads", "home-assistant", "peloton-part", "ai"]],
     ["pi-actions", "Oarlink and the Pi", ["pi-actions", "advanced", "details"]],
   ];

@@ -300,7 +300,7 @@ def test_send_again_from_the_session_page(tmp_path):
 
 
 def test_a_new_pin_logs_every_device_out(tmp_path, monkeypatch, capsys):
-    from oarlink import __main__ as main_mod
+    from oarlink import tools as main_mod
 
     path = tmp_path / "settings.toml"
     settings_mod.save(settings_mod.Settings(), path)
@@ -322,7 +322,7 @@ def test_every_page_behind_the_login_can_go_to_it():
 
 def test_a_pin_that_can_not_be_is_asked_again_in_the_terminal(tmp_path, monkeypatch):
     """25 Dec 2026: one PIN too short ended the whole installation."""
-    from oarlink import __main__ as main_mod
+    from oarlink import tools as main_mod
 
     path = tmp_path / "settings.toml"
     settings_mod.save(settings_mod.Settings(), path)

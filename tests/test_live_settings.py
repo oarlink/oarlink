@@ -9,6 +9,7 @@ from test_web import PIN, run
 from oarlink import settings as settings_mod
 from oarlink.live_settings import LIVE, LiveSettings, ReporterSlot, changed
 from oarlink.outputs.coach import CoachOutput
+from oarlink.people import Shelf
 from oarlink.uploads import Uploader
 
 
@@ -127,9 +128,9 @@ def test_uploads_turned_on_and_off(tmp_path):
     async def go():
         uploader = Uploader(tmp_path, [Goes("a", linked=False)])
         assert not uploader.sends()  # then Claude's report is written without waiting for an upload
-        LiveSettings(uploader=uploader, destinations=lambda s: [Goes("b")] if s.uploads.strava else [])(
-            settings_mod.Settings()
-        )
+        reports = ReporterSlot(lambda s: None)
+        shelf = Shelf(tmp_path, uploader, reports, lambda s: [Goes("b")] if s.uploads.strava else [])
+        LiveSettings(shelf=lambda: shelf)(settings_mod.Settings())
         assert uploader.sends() and [d.key for d in uploader.destinations] == ["b"]
         assert uploader._wake.is_set()  # what waits is sent now, not at the next round
 

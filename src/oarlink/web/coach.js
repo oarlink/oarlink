@@ -556,6 +556,7 @@ function renderRowing(st) {
   // In the banner only a cue or a note, not the banner's words again ("warming up", "RECOVERY")
   const repeats = ready || (coach && !effort && (recovery || (!CUES[coach.cue] && (!coach.waiting || coach.waiting === "warming up"))));
   hide($("rCue"), !cueOn);
+  $("rBanner").classList.toggle("nocue", !!repeats || !cueOn || !!(effort && !CUES[effort.cue]));
   $("rCue").style.visibility = repeats ? "hidden" : "";  // its place stays, or the curve grows and shrinks
   const seat = seatParts(coach, !ready, st.phone && st.phone.rhythm);
   hide($("rRhythm"), !seat.on);
@@ -966,6 +967,7 @@ function draw() {
   renderHistory(coach);
   renderWorkout(st);
   $("layout").classList.toggle("busy", !!(coach && coach.live));
+  if (st.people && st.people.ask && !st.rowing) { show("who"); return "who"; }
   if (!connected && !st.rowing) {
     if (st.stage === "resting") message("Rower resting", "Pull the handle to wake it", "warn");
     else message("Waiting for the rower", st.wake, "warn");
@@ -1016,6 +1018,7 @@ async function poll() {
     state = next; readAt = performance.now() / 1000;
     noteRowing(state);
     sessionButtons(state);
+    showPeople(state.people);
     showFullButton();
     showAlerts(state.problems, state.batteries, state.rowing);
     stateAt = performance.now() / 1000 - (state.age_s || 0);  // when Oarlink made it, on this device's clock

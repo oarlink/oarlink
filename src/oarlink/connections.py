@@ -30,13 +30,15 @@ class LinkError(Exception):
     """What went wrong, in words for the page."""
 
 
-def linked(directory: Path) -> dict[str, Any]:
-    """Which services are linked (keys present), for the settings page. No secrets."""
+def linked(directory: Path, own: Path | None = None) -> dict[str, Any]:
+    """Which services are linked (keys present), for the settings page. No secrets. `own`: the folder with
+    the links of who rows now (people.py)."""
+    own = own or directory
     from .claude_report import KEY_FILE
     from .uploads import read_secret
 
-    intervals = read_secret(directory / INTERVALS_FILE) or {}
-    strava = read_secret(directory / STRAVA_FILE) or {}
+    intervals = read_secret(own / INTERVALS_FILE) or {}
+    strava = read_secret(own / STRAVA_FILE) or {}
     claude = read_secret(directory / KEY_FILE) or {}
     mqtt = read_secret(directory / MQTT_FILE) or {}
     peloton = read_secret(directory / PELOTON_FILE) or {}

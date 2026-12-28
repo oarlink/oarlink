@@ -151,6 +151,7 @@
 
   <fieldset id="coach" data-section="Coach">
     <legend>Coach</legend>
+    <p class="whose" hidden></p>
     <label class="switch"><span class="txt">Interval coach<small class="help">Needs a rower that measures the force curve: SmartRow, Concept2 or a flywheel sensor</small></span><input type="checkbox" role="switch" id="coach-on"></label>
     <div data-show="coach-on">
       <label>Coach cues
@@ -220,8 +221,18 @@
     </div>
   </fieldset>
 
+  <fieldset id="people" data-section="People">
+    <legend>People</legend>
+    <p id="people-one">Does someone else row here too? Then the live page asks who rows, with a tile for each and one for guests. Everyone has their own sessions, progress, coach and links to intervals.icu and Strava.</p>
+    <p id="people-many" hidden>The live page asks who rows. A guest's sessions are kept apart and go nowhere.</p>
+    <ul id="people-list"></ul>
+    <div id="people-add"></div>
+    <p id="people-said" role="status"></p>
+  </fieldset>
+
   <fieldset id="uploads" data-section="Sessions and uploads">
     <legend>Sessions and uploads</legend>
+    <p class="whose" hidden></p>
     <!-- 21 Dec 2026 (David): first what you want, then what it takes; the linking only once the
          service is chosen, and the intervals.icu choice asked as the question it is -->
     <label class="switch"><span class="txt">Save sessions on the Pi</span><input type="checkbox" role="switch" id="save-sessions"></label>
@@ -470,5 +481,6 @@
 <script src="/settings-nav.js"></script>
 <script src="/settings-save.js"></script>
 <script src="/settings-access.js"></script>
+<script src="/settings-people.js"></script>
 </body>
 </html>

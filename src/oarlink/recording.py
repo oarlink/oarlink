@@ -217,8 +217,12 @@ class Recorder:
         coach_snapshot: CoachSnapshot | None = None,
         phone_rhythm: Callable[[float, float], dict[str, Any] | None] | None = None,
         clock: Callable[[], float] = time.monotonic,
+        place: Callable[[], Path] | None = None,  # the folder for a session that begins (people.py)
+        others: Callable[[], list[Path]] = list,  # the folders of everyone
     ) -> None:
         self.directory = directory
+        self.place = place
+        self.others = others
         self.source_name = source_name
         self.on_saved = on_saved
         self.wall_clock = wall_clock
@@ -268,6 +272,12 @@ class Recorder:
         with contextlib.suppress(OSError):
             self.directory.mkdir(parents=True, exist_ok=True)
         self._finish_interrupted()
+        mine = self.directory
+        for folder in self.others():  # the power went while someone else rowed
+            if folder != mine:
+                self.directory = folder
+                self._finish_interrupted()
+        self.directory = mine
 
     def _finish_interrupted(self) -> None:
         """Sessions Oarlink never closed (the power went, 19 Dec 2026): kept as last saved, marked
@@ -410,6 +420,8 @@ class Recorder:
         return session_id, sent
 
     def _open(self, before: Metrics, first_stroke_time: float) -> None:
+        if self.place is not None:
+            self.directory = self.place()
         self._base = before
         self._rows = []
         self._forces, self._force_cm = {}, {}

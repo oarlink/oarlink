@@ -713,3 +713,36 @@ def test_every_choice_fits_its_list(browser, waiting, size, locale):
         }""")
         assert cut == [], path
     context.close()
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_who_rows_is_chosen_with_a_tile(browser, tmp_path, size):
+    oarlink = Oarlink(tmp_path)
+    try:
+        context, page, errors = opened(browser, oarlink, size)
+        page.goto(oarlink.url)
+        page.locator("#msgTitle").wait_for()
+        page.wait_for_timeout(500)
+        assert not page.locator("#who").is_visible() and not page.locator("#personBtn").is_visible()  # alone
+        page.goto(f"{oarlink.url}/settings#people")
+        page.get_by_label("Your own name").fill("Ann")
+        page.get_by_label("Name of the other").fill("Bo")
+        page.get_by_role("button", name="Add", exact=True).click()
+        page.get_by_text("Added.").first.wait_for()
+        check(page, errors)
+        page.goto(oarlink.url)
+        page.get_by_role("heading", name="Who is rowing?").wait_for()
+        assert page.locator("#whoTiles .person").count() == 3
+        check(page, errors)
+        page.locator("#whoTiles .person", has_text="Bo").click()
+        page.locator("#message.on").wait_for()
+        page.goto(f"{oarlink.url}/#sessions")
+        page.get_by_text("No sessions yet").wait_for()  # his own, not Ann's
+        page.locator("#personBtn").click()
+        page.wait_for_timeout(200)
+        check(page, errors)
+        page.locator("#whoDlgTiles .person", has_text="Ann").click()
+        page.locator("#session.on").wait_for()
+        context.close()
+    finally:
+        oarlink.stop()

@@ -55,7 +55,7 @@ from dataclasses import asdict
 from datetime import datetime
 from importlib import resources
 from pathlib import Path
-from typing import IO, Any, cast
+from typing import IO, TYPE_CHECKING, Any, cast
 from urllib.parse import quote
 
 from aiohttp import web
@@ -64,8 +64,12 @@ from .. import live_settings
 from .. import settings as settings_mod
 from ..devices_view import plain_name, wake_hint
 from ..metrics import SessionState
+from ..people import PeopleError
 from ..waiting import within
 from .pin_guard import MAX_FAILURES, PinGuard
+
+if TYPE_CHECKING:
+    from ..session_views import SessionViews
 
 log = logging.getLogger(__name__)
 
@@ -191,7 +195,9 @@ SESSION_RUNNING = (
 )
 # Not changeable through the web page: the PIN (only --set-pin), and paths the service
 # writes to (a changed directory could make it write elsewhere).
-FIXED = {("web", "pin_hash"), ("sessions", "directory")}
+FIXED = {("web", "pin_hash"), ("sessions", "directory"), ("people", "current")}
+# Links of your own; the other services are the same for everyone who rows here
+PERSONAL_LINKS = ("intervals", "strava")
 # Paths that can be changed here, but only within Oarlink's own folder (28 Dec 2026: a login could make
 # it write over its own settings); None: a folder, else the endings a file may have
 WITHIN: dict[tuple[str, str], tuple[str, ...] | None] = {
@@ -204,6 +210,7 @@ COACH_JS = (
     "coach.js",
     "coach-sessions.js",
     "coach-list.js",
+    "coach-people.js",
     "coach-progress.js",
     "coach-pictures.js",
     "coach-screen.js",
@@ -375,6 +382,7 @@ class WebServer:
         signals: Callable[[], dict[str, int | None]] | None = None,  # role -> dBm when last connected
         send_again: Callable[[str], list[str]] | None = None,  # uploads.Uploader.again
         language_seen: Callable[[str], None] = lambda code: None,  # translate.PagesLanguage.seen
+        people: Any = None,  # people.People: more than one person on this rower
     ) -> None:
         from .. import radio
 
@@ -407,12 +415,10 @@ class WebServer:
         self._https: tuple[Any, int, Path] | None = None  # its certificates, port and their folder
         self.session_control = session_control
         self.coach = coach  # the coach's state for the page (outputs/coach.py page_state); None: coach off
-        self.sessions = None
+        self.people = people
+        self._sessions_dir = sessions_dir
+        self._views: dict[Path, SessionViews] = {}  # per sessions folder (people.py)
         self._mcp_server: Any = None  # made at the first MCP request (mcp_server.McpServer)
-        if sessions_dir is not None:
-            from ..session_views import SessionViews
-
-            self.sessions = SessionViews(sessions_dir)
         self.settings = settings
         self.settings_path = settings_path
         self.restart = restart
@@ -428,6 +434,25 @@ class WebServer:
         self.strava = StravaLinker(self.secrets_dir)
         self._runner: web.AppRunner | None = None
         self.app = self._build()
+
+    @property
+    def sessions(self) -> SessionViews | None:
+        """The saved sessions of who rows now; None: they are not saved."""
+        if self._sessions_dir is None:
+            return None
+        return self._views_of(self.people.folder() if self.people is not None else self._sessions_dir)
+
+    def _views_of(self, folder: Path) -> SessionViews:
+        from ..session_views import SessionViews
+
+        if folder not in self._views:
+            self._views[folder] = SessionViews(folder)
+        return self._views[folder]
+
+    @property
+    def links_dir(self) -> Path:
+        """Where the links to intervals.icu and Strava are of who rows now."""
+        return self.people.secrets() if self.people is not None else self.secrets_dir
 
     def _build(self) -> web.Application:
         app = web.Application(client_max_size=MAX_BODY, middlewares=[self._guard])
@@ -480,6 +505,7 @@ class WebServer:
         app.router.add_get("/settings-rules.js", self._file("settings-rules.js", "text/javascript"))
         app.router.add_get("/settings-save.js", self._file("settings-save.js", "text/javascript"))
         app.router.add_get("/settings-fields.js", self._file("settings-fields.js", "text/javascript"))
+        app.router.add_get("/settings-people.js", self._file("settings-people.js", "text/javascript"))
         app.router.add_get("/settings-access.js", self._file("settings-access.js", "text/javascript"))
         app.router.add_get("/settings.css", self._file("settings.css", "text/css"))
         app.router.add_get("/api/status", self._get_status)
@@ -500,6 +526,11 @@ class WebServer:
         app.router.add_post("/api/session", self._session_action)
         app.router.add_post("/api/session/delete", self._delete_session)
         app.router.add_get("/api/report", self._diagnosis)
+        app.router.add_get("/api/people", self._people_list)
+        app.router.add_post("/api/people/choose", self._choose_person)
+        app.router.add_post("/api/people/add", self._add_person)
+        app.router.add_post("/api/people/rename", self._rename_person)
+        app.router.add_post("/api/people/remove", self._remove_person)
         app.router.add_get("/api/sessions/deleted", self._deleted_sessions)
         app.router.add_post("/api/session/put-back", self._put_back)
         app.router.add_post("/api/session/erase", self._erase)
@@ -748,6 +779,8 @@ class WebServer:
         if problems:
             out["problems"] = problems
         out["batteries"] = self._battery_list()
+        if self.people is not None and self.people.several():
+            out["people"] = self._people_state()
         if self.handle is not None:
             phone = self.handle.status()
             out["phone"] = {
@@ -756,6 +789,73 @@ class WebServer:
                 "rhythm": self.handle.rhythm(),
             }
         return self._json(out)
+
+    # ------------------------------------------------------------------ who rows (people.py)
+
+    def _people_state(self) -> dict[str, Any]:
+        p = self.people
+        return {"current": p.current, "ask": p.ask(self._session_running()), "list": p.listed()}
+
+    async def _people_list(self, _request: web.Request) -> web.Response:
+        if self.people is None:
+            return self._json({"current": None, "ask": False, "list": []})
+        return self._json(self._people_state())
+
+    async def _choose_person(self, request: web.Request) -> web.Response:
+        """Who rows: from now on their coach's numbers, sessions and links. With a session going on of
+        someone else the page has asked what it is: theirs after all ("mine"), or "done"."""
+        if (refused := self._need_login(request)) is not None:
+            return refused
+        body = await self._body(request)
+        person, row = str(body.get("person", "")), body.get("row")
+        if self.people is None or not self.people.known(person):
+            return self._json({"error": "That person isn't there any more."}, 404)
+        async with self._saving:
+            if person != self.people.current:
+                if self._session_running() and row not in ("mine", "done"):
+                    return self._json({"error": SESSION_RUNNING, "session_running": True}, 409)
+                if self._session_running() and row == "done":
+                    self.session_control.act("finish")
+                try:
+                    new = await asyncio.to_thread(self.people.switch, person, self.settings)
+                    await self._use(new)
+                except (PeopleError, OSError, ValueError) as exc:
+                    return self._json({"error": f"could not save it on the Pi ({exc})"}, 500)
+                self.people.current = person  # (the live settings did so already)
+                self.strava.directory = self.links_dir
+            self.people.chosen()
+        return self._json({"ok": True, **self._people_state()})
+
+    async def _with_people(
+        self, request: web.Request, work: Callable[[Any, dict[str, Any]], Any]
+    ) -> web.Response:
+        if (refused := self._need_login(request)) is not None:
+            return refused
+        body = await self._body(request)
+        if self.people is None:
+            return self._json({"error": "Sessions are not saved on this Pi: turn that on first."}, 409)
+        try:
+            await asyncio.to_thread(work, self.people, body)
+        except PeopleError as exc:
+            return self._json({"error": str(exc)}, 400)
+        except OSError as exc:
+            return self._json({"error": f"could not save it on the Pi ({exc})"}, 500)
+        return self._json({"ok": True, **self._people_state()})
+
+    async def _add_person(self, request: web.Request) -> web.Response:
+        return await self._with_people(
+            request, lambda p, b: p.add(str(b.get("name", "")), str(b.get("own", "")))
+        )
+
+    async def _rename_person(self, request: web.Request) -> web.Response:
+        return await self._with_people(
+            request, lambda p, b: p.rename(str(b.get("person", "")), str(b.get("name", "")))
+        )
+
+    async def _remove_person(self, request: web.Request) -> web.Response:
+        return await self._with_people(request, lambda p, b: p.remove(str(b.get("person", ""))))
+
+    # ------------------------------------------------------------------ status
 
     def _problems(self, status: dict[str, Any], control: dict[str, Any] | None) -> list[str]:
         """What the pages show until it is solved (13 Dec 2026 review: unhappy flows)."""
@@ -1049,7 +1149,7 @@ class WebServer:
             {
                 "settings": data,
                 "claude_key_set": claude_key,
-                "links": linked(self.secrets_dir),
+                "links": linked(self.secrets_dir, self.links_dir),
                 "session_running": self._session_running(),
                 "needs_restart": self.needs_restart(),
                 **({"settings_problem": self.settings_problem} if self.settings_problem else {}),
@@ -1220,7 +1320,9 @@ class WebServer:
         except (json.JSONDecodeError, UnicodeDecodeError):
             return self._json(mcp_server._error(None, -32700, "not JSON"), 400)
         if self._mcp_server is None:
-            self._mcp_server = mcp_server.McpServer(self.sessions.directory, self.sessions)
+            assert self._sessions_dir is not None
+            own = self._views_of(self._sessions_dir)  # the first person's: an assistant is somebody's own
+            self._mcp_server = mcp_server.McpServer(own.directory, own)
         answer = await self._mcp_server.handle(message)
         if answer is None:
             return web.Response(status=202)
@@ -1459,6 +1561,8 @@ class WebServer:
             return self._json({"error": f"action must be one of {', '.join(ACTIONS)}"}, 400)
         # On the event loop, as the recorder's own updates (a few small file operations).
         result = self.session_control.act(action, bool(body.get("on", True)))
+        if self.people is not None and action != "drill":
+            self.people.session_over()
         return self._json({"ok": True, **result})
 
     async def _delete_session(self, request: web.Request) -> web.Response:
@@ -1609,7 +1713,7 @@ class WebServer:
     async def _links(self, _request: web.Request) -> web.Response:
         from ..connections import linked
 
-        return self._json(linked(self.secrets_dir))
+        return self._json(linked(self.secrets_dir, self.links_dir))
 
     async def _turn_on(self, section: str, key: str) -> None:
         """A link just made: switch its use on in the settings, and use it."""
@@ -1644,7 +1748,7 @@ class WebServer:
 
         return await self._link(
             request,
-            lambda b: link_intervals(self.secrets_dir, str(b.get("api_key", ""))),
+            lambda b: link_intervals(self.links_dir, str(b.get("api_key", ""))),
             "uploads",
             "intervals",
         )
@@ -1733,7 +1837,7 @@ class WebServer:
 
         service = str((await self._body(request)).get("service", ""))
         try:
-            forget(self.secrets_dir, service)
+            forget(self.links_dir if service in PERSONAL_LINKS else self.secrets_dir, service)
         except LinkError as exc:
             return self._json({"error": str(exc)}, 400)
         self._apply()  # no key: no report, no upload

@@ -349,7 +349,7 @@ def test_turning_the_reports_on_does_not_load_the_sdk(tmp_path, monkeypatch):
     import argparse
     import sys
 
-    from oarlink import __main__ as main_mod
+    from oarlink import services as main_mod
     from oarlink import settings as settings_mod
 
     for name in [m for m in sys.modules if m.split(".")[0] == "anthropic"]:

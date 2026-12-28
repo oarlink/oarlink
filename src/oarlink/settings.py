@@ -221,6 +221,13 @@ class McpSettings:
 
 
 @dataclass
+class PeopleSettings:
+    # Who rows now (people.py): the numbers in [coach], [claude] and [uploads] are theirs. Changed with
+    # the tiles on the live page, not by hand; "1" is the first person
+    current: str = "1"
+
+
+@dataclass
 class Settings:
     source: SourceSettings = field(default_factory=SourceSettings)
     flywheel: FlywheelSettings = field(default_factory=FlywheelSettings)
@@ -238,6 +245,7 @@ class Settings:
     claude: ClaudeSettings = field(default_factory=ClaudeSettings)
     peloton: PelotonSettings = field(default_factory=PelotonSettings)
     mcp: McpSettings = field(default_factory=McpSettings)
+    people: PeopleSettings = field(default_factory=PeopleSettings)
 
     def validate(self) -> None:
         if self.source.kind not in SOURCE_KINDS:

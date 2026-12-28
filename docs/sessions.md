@@ -25,6 +25,18 @@ sudo -u oarlink /opt/oarlink/venv/bin/python -m oarlink --tcx ID OUT
 
 For developing and testing, Oarlink can also keep the raw data of the sensors: see [Sensors](sensors.md#raw-data).
 
+## More than one person
+
+Does someone else row on this rower too? Add them under **Settings, People**. From then on the live page asks **Who is rowing?**, with a tile for each and one for guests. Everyone has their own sessions, progress, coach (FTP, heart-rate zones, weight, cues), Claude goal and links to intervals.icu and Strava, so the coach compares your stroke with your own strokes only.
+
+- The round button at the top shows who rows. Tap it to change that, also while rowing: a session you began under the wrong name can still go to the right one.
+- Sessions and Progress show those of who rows now.
+- A guest's sessions are kept apart and go nowhere.
+- The PIN is the same for everyone: this keeps your rows apart, not secret.
+- An AI assistant (MCP) and Peloton's classes belong to the first person.
+
+With one person nothing of this shows.
+
 ## intervals.icu
 
 Each session as an activity, with the coach's efforts as its intervals; or, when your rows reach intervals.icu from Strava, as a note in the calendar instead. Your FTP, W′ and heart-rate zones come from there too, and Claude's report uses your fitness, fatigue and form. Link it under **Settings, Sessions and uploads** with your API key (intervals.icu: Settings, Developer settings), or with `--setup-intervals`.

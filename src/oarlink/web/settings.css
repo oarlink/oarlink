@@ -295,3 +295,10 @@ textarea.command { display: block; width: 100%; max-width: 44rem; box-sizing: bo
 /* another PIN (settings-access.js) */
 .pin-form { display: grid; justify-items: start; gap: .3rem; max-width: 22rem; margin-top: .6rem; }
 .pin-form input { width: 100%; box-sizing: border-box; margin-bottom: .5rem; }
+
+/* who rows here (settings-people.js) */
+#people-list { list-style: none; margin: 0; padding: 0; max-width: 30rem; }
+#people-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; padding: .5rem 0; border-bottom: 1px solid #8884; }
+#people-list .two { display: flex; gap: .5rem; }
+#people-add { display: grid; justify-items: start; max-width: 22rem; }
+#people-add label.field, #people-list label.field { width: 100%; }

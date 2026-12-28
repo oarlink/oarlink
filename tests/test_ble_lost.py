@@ -101,7 +101,7 @@ def test_stopping_is_not_a_lost_radio():
 
 
 def test_the_runtime_restarts_once_the_dongle_is_back(monkeypatch):
-    from oarlink.__main__ import Runtime
+    from oarlink.runtime import Runtime
 
     lost = radio.Adapter("hci1", 1, "A8:29:DC:00:00:03", True)
     lists = [[], [radio.Adapter("hci2", 2, "A8:29:DC:00:00:03", True)]]
@@ -123,7 +123,7 @@ def test_the_runtime_restarts_once_the_dongle_is_back(monkeypatch):
 
 def test_a_dongle_gone_before_it_is_taken_picks_the_radios_anew(monkeypatch):
     """20 Dec 2026: a dongle pulled while Oarlink restarted left the rowing apps off."""
-    from oarlink.__main__ import Runtime
+    from oarlink.runtime import Runtime
 
     here = radio.Adapter("hci0", 0, "A8:29:DC:00:00:03", True)
     gone = radio.Adapter("hci1", 1, "A8:29:DC:00:00:04", True)
@@ -145,7 +145,7 @@ def test_a_dongle_gone_before_it_is_taken_picks_the_radios_anew(monkeypatch):
 def test_a_new_dongle_places_the_apps_anew_once_nobody_rows(monkeypatch):
     """21 Dec 2026 (UX review): something for the apps had no place; a dongle plugged in makes
     room, and Oarlink restarts to use it, but not in the middle of a row."""
-    from oarlink.__main__ import QUIET_FOR_NEW_DONGLE_S, Runtime
+    from oarlink.runtime import QUIET_FOR_NEW_DONGLE_S, Runtime
 
     old = radio.Adapter("hci1", 1, "A8:29:DC:00:00:03", True)
     new = radio.Adapter("hci2", 2, "A8:29:DC:00:00:09", True)
@@ -166,7 +166,7 @@ def test_a_new_dongle_places_the_apps_anew_once_nobody_rows(monkeypatch):
 
 def test_the_rower_and_seat_pod_in_use_are_remembered(tmp_path, monkeypatch):
     """My devices (21 Dec 2026): the runtime keeps what the sources connected to."""
-    from oarlink import __main__ as main
+    from oarlink import runtime as main
     from oarlink.known_devices import KnownDevices
 
     link = NS(connected=True, address="E1:2B:3C:4D:5E:6F", device_name="SmartRow 1234", address_type="random")

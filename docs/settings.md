@@ -23,11 +23,12 @@ The settings live in `/etc/oarlink/settings.toml`; Oarlink reads them at the sta
 | `web` | the page's port and the PIN, as a hash |
 | `handle` | the phone on the handle, its https port, phyphox |
 | `witmotion` | a WitMotion motion sensor, on or off; one specific sensor; needs the raw data on |
-| `sessions` | saving sessions, and where; keeping the sensors' raw data (off by default) |
+| `sessions` | saving sessions, and where; how long a pause may last before the session ends; keeping the sensors' raw data (off by default) |
 | `uploads` | intervals.icu (as an activity or a note) and Strava |
 | `coach` | on or off, FTP, W′, maximum heart rate and zones, body weight, cue sensitivity, the workouts folder, the seat sensor, a pod recorded beside a lidar, the technique level |
 | `mqtt` | broker, port, TLS, user, topic |
 | `claude` | on or off, model, effort, language (empty: the pages' language), your goal, sessions a week |
+| `people` | who rows now; the names and the others' settings are in `/var/lib/oarlink/people.json` |
 | `peloton` | Peloton's classes, and their skylines on the intervals.icu calendar |
 
 ## Command line

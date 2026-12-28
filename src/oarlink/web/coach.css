@@ -334,7 +334,13 @@ table.laps td.n { color: var(--dim); font-weight: 700; }
   #rowing.coached .grid4 { grid-template-columns: 1fr 1fr; }
   #rowing.coached .grid4 .value { font-size: clamp(34px, 13vw, 72px); }
   #rCurveTile { flex: 0 1 32vh; }
-  .banner { flex-wrap: wrap; gap: 0 .6em; }
+  /* two lines, always: what you row, and under it the cue or, without one, what stood beside it cut off
+     (28 Dec 2026: "row easy: ...") */
+  .banner:not([hidden]) { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px .8em; }
+  .banner .cue { grid-row: 2; grid-column: 1 / -1; margin: 0 -8px; text-align: left; }
+  .banner.nocue .cue { visibility: hidden; }
+  .banner.nocue .sub { grid-row: 2; grid-column: 1 / -1; align-self: center; white-space: normal; }
+  .banner #rLast { grid-row: 1; grid-column: 2; }
 }
 
 /* The session page: how the stroke changed (22 Dec 2026), two charts side by side where there is room */
@@ -560,3 +566,26 @@ button:disabled { opacity: .4; }
 #deletedRows li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; align-items: center; padding: 6px 0; }
 #deletedRows li > div:first-child { display: grid; }
 #deletedRows .two { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Who rows (coach-people.js) */
+.face { display: inline-grid; place-items: center; width: 1.9em; height: 1.9em; border-radius: 50%; color: #fff; font-weight: 700; line-height: 1; }
+#personBtn { flex: none; padding: 0; min-width: 44px; min-height: 44px; border-radius: 50%; display: grid; place-items: center; }
+#personBtn[hidden] { display: none; }
+#who { overflow-y: auto; justify-content: safe center; }
+#who .person { min-height: min(30vh, 14em); align-content: center; }
+#who h1 { margin: 0 0 .7em; text-align: center; font-size: clamp(24px, 5vmin, 48px); }
+.people { display: grid; gap: var(--pad); width: 100%; max-width: 62em; margin: 0 auto; grid-template-columns: repeat(auto-fit, minmax(min(9em, 45%), 1fr)); }
+.people[hidden] { display: none; }
+.person { display: grid; justify-items: center; gap: .5em; padding: 1.1em .6em; border-radius: 16px; font-size: clamp(18px, 3.2vmin, 32px); min-width: 0; }
+.person .face { font-size: 1.7em; }
+.person b { max-width: 100%; overflow-wrap: anywhere; }
+.person[aria-current] { border-color: var(--fg); }
+#whoDlg { box-sizing: border-box; width: min(44em, 96vw); max-width: none; max-height: 92vh; padding: 16px; overflow: auto;
+  background: var(--tile); color: var(--fg); border: 1px solid var(--faint); border-radius: 16px; font-size: max(16px, var(--label)); }
+#whoDlg::backdrop { background: rgba(0, 0, 0, .7); }
+#whoDlg h2 { margin: 0; font-size: 1.3em; }
+#whoDlg .person { background: var(--bg); }
+#whoDlg .people, #whoWhose { margin-top: 14px; }
+#whoWhose { display: grid; gap: 10px; }
+#whoWhose[hidden] { display: none; }
+#whoDlg button { min-height: 44px; }

@@ -124,7 +124,7 @@ def test_the_runtime_restarts_once_the_stick_is_back(monkeypatch):
     import asyncio
 
     from oarlink import antstick
-    from oarlink.__main__ import Runtime
+    from oarlink.runtime import Runtime
 
     seen = [False, True]
     monkeypatch.setattr(antstick, "stick_present", lambda: seen.pop(0) if len(seen) > 1 else seen[0])
@@ -152,9 +152,9 @@ def test_a_stick_that_bounces_is_not_back_until_it_stays(monkeypatch):
     the restart then found it gone. Only a stick seen on several checks in a row counts."""
     import asyncio
 
-    from oarlink import __main__ as main
     from oarlink import antstick
-    from oarlink.__main__ import Runtime
+    from oarlink import runtime as main
+    from oarlink.runtime import Runtime
 
     seen = [False, True, False, True, True, False] + [True] * main.ANT_BACK_CHECKS
     checks = []

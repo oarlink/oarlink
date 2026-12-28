@@ -74,12 +74,11 @@ class CoachOutput:
         self._history_key: tuple[float, int] | None = None
         reference = None
         if sessions_dir is not None:
-            directory = sessions_dir
 
             def reference() -> dict[str, Any] | None:
-                if self._history_ready:
+                if self._history_ready or self.sessions_dir is None:
                     return self._history
-                return coach_history.latest_fresh_easy(directory)
+                return coach_history.latest_fresh_easy(self.sessions_dir)
 
         self.coach = IntervalCoach(
             CoachSettings(sensitivity=sensitivity, technique_level=technique_level),
@@ -434,6 +433,20 @@ class CoachOutput:
 
             self._workouts_dir = workouts_dir
             self.workouts = Folder(workouts_dir) if workouts_dir else None
+
+    def use_person(self, sessions_dir: Path, intervals: Any) -> None:
+        """Someone else rows (people.py): their saved strokes and their intervals.icu; their numbers
+        come with use_settings. While a session is rowed, the strokes compared with stay till the next."""
+        self.sessions_dir = sessions_dir
+        self.intervals = intervals
+        self._found = {}
+        self._history_key, self._history = None, None
+        self._history_ready = False
+        if self._reading is not None:
+            self._reading.cancel()
+            self._reading = None
+        if not self.coach.strokes_total:
+            self.coach.reset()  # nothing rowed yet: it takes the other's Easy stroke at once
 
     def _use_zones(self, tops: list[int], names: list[str] | None, source: str) -> None:
         names = list(names or [])[: len(tops)]

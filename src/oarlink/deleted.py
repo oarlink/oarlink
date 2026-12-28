@@ -8,7 +8,6 @@ and KEEP_DAYS after they were put there they go by themselves.
 
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 import math
@@ -22,7 +21,6 @@ log = logging.getLogger(__name__)
 
 KEEP_DAYS = 30
 DAY_S = 86400.0
-LOOK_EVERY_S = 6 * 3600.0
 SUFFIXES = (".json", ".uploads.json", ".claude.json", *recording.RAW_SUFFIXES)
 
 
@@ -105,9 +103,3 @@ def tidy(directory: Path, now: float | None = None) -> int:
     if gone:
         log.info("%d session(s) deleted more than %d days ago are gone for good", gone, KEEP_DAYS)
     return gone
-
-
-async def tidy_loop(directory: Path) -> None:
-    while True:
-        await asyncio.sleep(LOOK_EVERY_S)  # not at the start: the clock may not be set yet
-        await asyncio.to_thread(tidy, directory)

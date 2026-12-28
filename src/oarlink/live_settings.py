@@ -40,6 +40,7 @@ LIVE = frozenset(
         "claude.goal",
         "claude.sessions_per_week",
         "mcp.enabled",  # read at each request
+        "people.current",
     }
 )
 
@@ -92,18 +93,18 @@ class LiveSettings:
     def __init__(
         self,
         coach: Any = None,  # outputs.coach.CoachOutput
-        uploader: Any = None,  # uploads.Uploader
-        destinations: Callable[[Settings], list[Any]] | None = None,
-        reporter: ReporterSlot | None = None,
+        shelf: Callable[[], Any] = lambda: None,  # people.Shelf of who rows: uploads and reports
         pause: Callable[[float], None] | None = None,  # told how long a pause may last (s)
+        person: Callable[[str], None] | None = None,  # told who rows
     ) -> None:
         self.coach = coach
-        self.uploader = uploader
-        self.destinations = destinations
-        self.reporter = reporter
+        self.shelf = shelf
         self.pause = pause
+        self.person = person
 
     def __call__(self, s: Settings) -> None:
+        if self.person is not None:
+            self.person(s.people.current)  # first: the rest is for them
         if self.pause is not None:
             self.pause(s.sessions.pause_min * 60.0)
         c = s.coach
@@ -118,7 +119,6 @@ class LiveSettings:
                 technique_level=c.technique_level,
                 workouts_dir=c.workouts,
             )
-        if self.reporter is not None:
-            self.reporter.use(s)
-        if self.uploader is not None and self.destinations is not None:
-            self.uploader.use(self.destinations(s))
+        shelf = self.shelf()
+        if shelf is not None:
+            shelf.use(s)
