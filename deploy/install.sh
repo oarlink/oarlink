@@ -31,6 +31,8 @@ OS_UNITS="oarlink-os-updates.service oarlink-os-updates.timer oarlink-os-updates
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'install.sh: %s\n' "$*" >&2; exit 1; }
+# SYSTEMD_OFFLINE: this system doesn't run now (an SD card image, .github/scripts/image.sh)
+switch_on() { if [ -n "${SYSTEMD_OFFLINE:-}" ]; then systemctl enable "$@"; else systemctl enable --now "$@"; fi; }
 
 [ "$(id -u)" -eq 0 ] || die "run with sudo"
 
@@ -160,11 +162,11 @@ udevadm trigger --subsystem-match=usb --attr-match=idVendor=0fcf || true
 udevadm trigger --subsystem-match=hidraw || true  # a Concept2 PM already plugged in
 systemctl daemon-reload
 # These wait for a request from Settings; they do nothing until then
-systemctl enable --now oarlink-update.path oarlink-os-updates-request.path
+switch_on oarlink-update.path oarlink-os-updates-request.path
 
 if [ "$ENABLE" -eq 1 ]; then
     systemctl enable oarlink.service
-    systemctl enable --now oarlink-wifi-watchdog.timer
+    switch_on oarlink-wifi-watchdog.timer
     systemctl restart oarlink.service
     say "Oarlink is running: http://$(hostname).local/  (logs: journalctl -u oarlink -f)"
     # No PIN asked here: with one, the web page skips its step-by-step setup (until 25 Dec 2026 it did)
