@@ -9,12 +9,15 @@
 const $ = (id) => document.getElementById(id);
 const BATCH = 40;  // samples a request at most: the server takes small requests only
 const KEEP = 60000;  // samples kept while the network is away: over 15 minutes
+const SWEEP_MS = 900;  // how long a new stroke takes to be drawn
+const STILL = window.matchMedia("(prefers-reduced-motion: reduce)");  // then it is there at once
 const QUIET_MS = 2000;  // no sample for this long: the phone stopped measuring
 let queue = [], running = false, sending = false, refused = "";
 let lastSample = 0, startedAt = 0, awaySince = 0, missed = 0, lost = false;
 let offline = "";
 let drawing = null, drawn = null;  // the stroke on the screen, and Oarlink's count at it
 let reach = [];  // how fast the last strokes went, out and back (m/s): the drawing's scale
+let sweepFrom = 0;  // when the stroke on the screen began to be drawn
 let wakeLock = null, askingLock = false, mayGoOff = false;
 
 if (!window.isSecureContext) {
@@ -135,6 +138,7 @@ function draw(d) {
       return at;
     }).join("");
   };
+  for (const part of ["handle", "seat"]) $(`before-${part}`).setAttribute("d", $(`now-${part}`).getAttribute("d") || "");
   for (const [id, c] of [["now-handle", d.handle], ["now-seat", d.seat], ["easy-handle", d.easy_handle], ["easy-seat", d.seat && d.easy_seat]]) {
     $(id).setAttribute("d", path(c));
   }
@@ -143,6 +147,18 @@ function draw(d) {
   $("legend-easy").hidden = !d.easy_handle;
   drawing = d;
   show();
+  const running = sweepFrom > 0;
+  sweepFrom = STILL.matches ? -SWEEP_MS : performance.now();
+  if (!running) sweep();
+}
+
+// Strokes look alike, so a new one that is simply there can go unseen: it is drawn from left to right,
+// and then stands still.
+function sweep() {
+  const part = Math.min(1, (performance.now() - sweepFrom) / SWEEP_MS), x = 620 * part;
+  $("drawn-box").setAttribute("width", 20 + x);
+  $("to-come-box").setAttribute("x", part < 1 ? x + 12 : 620);
+  if (part < 1) requestAnimationFrame(sweep); else sweepFrom = 0;
 }
 
 // Start fills the whole screen, where the browser can (an iPhone's can't): more room for the drawing, and
@@ -227,6 +243,7 @@ $("go").addEventListener("click", async () => {
   running = true;
   startedAt = performance.now(); lastSample = 0; missed = 0; lost = false;
   drawing = drawn = null; reach = [];
+  for (const part of ["handle", "seat"]) $(`now-${part}`).setAttribute("d", "");  // of the row before
   $("go").textContent = "Stop"; $("go").classList.add("on");
   show();
   if (wantsFull()) setFull(true);

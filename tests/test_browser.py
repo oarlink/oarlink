@@ -538,6 +538,22 @@ def test_the_phone_on_the_handle_draws_your_strokes(browser, waiting, size):
     oarlink.update(away=False, strokes=9, drawing={**STROKE, "seat": None})
     page.locator("#stroke").wait_for()
     assert not page.locator("#legend-seat").is_visible()
+    # a new stroke is drawn from left to right, and seen to be new
+    width = "Number(document.querySelector('#drawn-box').getAttribute('width'))"
+    until(page, f"{width} === 640")
+    page.evaluate(f"""() => {{ window.widths = [];
+      new MutationObserver(() => widths.push({width}))
+        .observe(document.querySelector("#drawn-box"), {{ attributes: true }}); }}""")
+    before = page.locator("#now-handle").get_attribute("d")
+    oarlink.update(strokes=10, drawing={**STROKE, "handle": [v * 0.9 for v in STROKE["handle"]]})
+    until(page, "widths.length > 3 && widths.at(-1) === 640")
+    assert page.evaluate("widths[0] < 200 && widths.every((w, i) => !i || w >= widths[i - 1])")
+    assert page.locator("#before-handle").get_attribute("d") == before
+    page.emulate_media(reduced_motion="reduce")
+    page.evaluate("() => { widths.length = 0; }")
+    oarlink.update(strokes=11, drawing=STROKE)
+    until(page, "widths.length > 0")
+    assert page.evaluate("widths") == [640]
     page.evaluate("window.still = true")
     shows("Gestopt met meten")
     page.locator("#go").click()

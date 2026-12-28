@@ -38,6 +38,7 @@
   .on #go { width: auto; min-width: 7em; margin: 0; padding: 10px 18px; font-size: 20px; background: #444; }
   .on #full { width: 48px; min-height: 48px; flex: none; margin: 0 0 0 auto; padding: 0; font-size: 24px; line-height: 1; background: #444; }
   .on #full + #go { margin-left: 0; }
+  #full svg { display: block; width: 24px; height: 24px; margin: auto; fill: none; stroke: #fff; stroke-width: 2.5; }
   main:not(.on) #full, #full[hidden] { display: none; }
   #legend, #stroke, #caption { display: none; }
   .drawn #legend { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 4px 0 0; font-size: 20px; font-weight: 600; }
@@ -87,13 +88,17 @@
     <span id="legend-seat"><svg aria-hidden="true" viewBox="0 0 40 6"><line class="seat" x2="40" y1="3" y2="3"/></svg><b>Seat</b></span>
     <span id="legend-easy" class="thin">thin: your Easy</span>
   </div>
-  <button id="full" hidden aria-label="Full screen" title="Full screen">&#x26F6;</button>
+  <button id="full" hidden aria-label="Full screen" title="Full screen"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
   <button id="go">Start</button>
 </div>
 <svg id="stroke" viewBox="0 0 600 200" preserveAspectRatio="none" role="img" aria-label="How fast the handle and the seat went in your last stroke">
   <line id="zero" x1="0" x2="600"/>
   <path id="easy-handle" class="easy handle"/><path id="easy-seat" class="easy seat"/>
-  <path id="now-handle" class="handle"/><path id="now-seat" class="seat"/>
+  <!-- a new stroke is drawn from left to right, over the one before it (handle.js) -->
+  <clipPath id="to-come"><rect id="to-come-box" x="620" y="-20" width="640" height="240"/></clipPath>
+  <clipPath id="drawn-now"><rect id="drawn-box" x="-20" y="-20" width="640" height="240"/></clipPath>
+  <g clip-path="url(#to-come)" opacity=".45"><path id="before-handle" class="handle"/><path id="before-seat" class="seat"/></g>
+  <g clip-path="url(#drawn-now)"><path id="now-handle" class="handle"/><path id="now-seat" class="seat"/></g>
 </svg>
 <p id="caption"></p>
 <div id="state" class="idle">

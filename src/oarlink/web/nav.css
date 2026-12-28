@@ -23,6 +23,10 @@ the page's, so it stays in the same place from page to page. */
   font: 600 17px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 [data-theme="dark"] #siteFull { color: #eee; border-color: #8a8a8a; }
 #siteFull[hidden] { display: none; }
+/* Its sign is drawn here: as a character (U+26F6) a Samsung shows a blue picture (David, 28 Dec 2026) */
+.full-icon::before { content: ""; display: inline-block; width: 1em; height: 1em; margin-right: .4em; vertical-align: -.12em; background: currentColor;
+  -webkit-mask: var(--full-sign) center / contain no-repeat; mask: var(--full-sign) center / contain no-repeat;
+  --full-sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5' fill='none' stroke='%23000' stroke-width='2.5'/%3E%3C/svg%3E"); }
 #siteFull:focus-visible { outline: 3px solid #1e88e5; outline-offset: -3px; }
 /* The bar's own row on Devices and Settings, where the live page has its header */
 .site-row { display: flex; flex-wrap: wrap; align-items: center; row-gap: 6px; min-height: 48px;

@@ -2,6 +2,7 @@
 # errors about settings that only the file has. One a line.
 (display-mode: standalone), (display-mode: fullscreen)
 (display-mode: standalone)
+(prefers-reduced-motion: reduce)
 (pointer: coarse)
 (prefers-color-scheme: dark)
 800 {0}px system-ui, sans-serif

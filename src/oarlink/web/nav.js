@@ -108,7 +108,8 @@ window.oarlinkNav = (() => {
   function beside() {
     const on = nav.screen.on();
     document.documentElement.classList.toggle("ipad-full", ipad && on);  // room for its close button (nav.css)
-    const text = on ? "Exit full screen" : "\u26F6 Full screen";
+    const text = on ? "Exit full screen" : "Full screen";
+    fullBtn.classList.toggle("full-icon", !on);
     if (fullBtn.dataset.text !== text) fullBtn.textContent = fullBtn.dataset.text = text;
     fullBtn.hidden = !nav.screen.offered() || onLive && link("live").hasAttribute("aria-current");
   }

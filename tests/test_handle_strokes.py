@@ -58,6 +58,28 @@ def test_no_strokes_in_a_phone_that_lies_still_or_is_carried():
     assert len(timed(carried)) <= 2
 
 
+@pytest.mark.parametrize("still_s", [0, 5])
+def test_strapping_the_phone_on_hides_no_strokes(still_s):
+    """Hard swings before the row counted as the usual speed of a drive, so slower strokes were passed
+    over for as long as the row lasted."""
+    row = rowing(20)
+    for seed in range(8):
+        rnd = random.Random(seed)
+        waves = [
+            [(rnd.uniform(0.3, 2.2), rnd.uniform(0, 6.3), rnd.gauss(0, 6)) for _ in range(5)]
+            for _ in range(3)
+        ]
+        swung = [
+            (i / 60, *(sum(a * math.sin(2 * math.pi * f * i / 60 + p) for f, p, a in w) for w in waves))
+            for i in range(1200)
+        ]
+        rest = [(20 + i / 60, 0.1, 0.1, 0.1) for i in range(60 * still_s)]
+        begin = 20 + still_s
+        found = timed(swung + rest + [(t - 100 + begin, *xyz) for t, *xyz in row])
+        good = [s for s in found if s.catch > begin and s.drive_s == pytest.approx(DRIVE, abs=0.15)]
+        assert len(good) >= 9, (seed, len(good))
+
+
 def test_a_pause_is_no_stroke():
     first = rowing(10)
     end = first[-1][0]

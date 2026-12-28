@@ -33,6 +33,8 @@ STEP_S = 0.02
 GAP_S = 0.5  # a longer gap in the samples starts again
 AXIS_S = 20.0  # how long the direction is learnt over
 AXIS_FROM_S = 3.0
+STILL_S, STILL_MAX = 1.5, 0.35  # at rest: no sample this far (m/s2) from the first, for so long
+FOUND_MIN = 3  # so many strokes timed: the direction is right
 LEAK_S = 0.8  # the rough speed, only to find each drive's fastest moment
 SMOOTH_N = 5  # samples averaged (0.1 s): what comes out belongs to the middle one
 PERIOD_MIN_S, PERIOD_MAX_S = 1.1, 6.0  # 55 a minute to 10; longer is a pause
@@ -109,6 +111,7 @@ class HandleStrokes:
         self._next_t: float | None = None
         self._raw: deque[tuple[float, float, float]] = deque(maxlen=SMOOTH_N)
         self._kept: deque[tuple[float, float, float, float]] = deque(maxlen=int(PERIOD_MAX_S * 1.5 / STEP_S))
+        self._still: tuple[float, tuple[float, float, float]] | None = None  # at rest since, and how
         self._cov = [0.0] * 6
         self._mean = [0.0] * 3
         self._n = 0
@@ -118,7 +121,9 @@ class HandleStrokes:
         self._speed = 0.0
         self._top: tuple[float, float] | None = None  # the drive under way: its fastest so far, when
         self._armed = True
+        self._found = 0  # strokes timed
         self._usual: deque[float] = deque(maxlen=5)
+        self._drive_t = math.inf  # when the last drive was, or the start
         self._before: float | None = None  # the drive before: its fastest moment
         self._catch: float | None = None  # its catch, once known
         self._begun: list[tuple[float, float]] = []  # ... and its (time, speed) from there on
@@ -149,6 +154,7 @@ class HandleStrokes:
     def _step(self, t: float, a: tuple[float, float, float]) -> HandleStroke | None:
         self._raw.append(a)
         n = len(self._raw)
+        self._rest(t, a)
         x, y, z = (sum(r[i] for r in self._raw) / n for i in range(3))
         t -= (n - 1) / 2 * STEP_S
         self._kept.append((t, x, y, z))
@@ -158,6 +164,19 @@ class HandleStrokes:
         along = self._along(x, y, z)
         self._speed += along * STEP_S - self._speed * STEP_S / LEAK_S
         return self._drive(t, self._way * self._speed)
+
+    def _rest(self, t: float, a: tuple[float, float, float]) -> None:
+        """Hard swings before the row (the phone strapped on, the handle taken) are forgotten once it lies
+        still: in replays of real rows with such swings put before them, they hid the strokes after them.
+        Not in a pause between strokes: what they taught still holds."""
+        if self._found >= FOUND_MIN:
+            return
+        if self._still is None or math.dist(a, self._still[1]) > STILL_MAX:
+            self._still = (t, a)
+        elif t - self._still[0] >= STILL_S and self._n * STEP_S > STILL_S:
+            self._cov, self._mean, self._n = [0.0] * 6, [0.0] * 3, 0
+            self._usual.clear()
+            self._speed, self._top = 0.0, None
 
     def _learn(self, x: float, y: float, z: float) -> None:
         self._n += 1
@@ -188,6 +207,10 @@ class HandleStrokes:
 
     def _drive(self, t: float, speed: float) -> HandleStroke | None:
         """Follows the rough speed; at a drive's fastest moment the stroke before is worked out."""
+        self._drive_t = min(self._drive_t, t)
+        if t - self._drive_t > PERIOD_MAX_S:  # nothing went as fast as "usual": it was no rowing
+            self._usual.clear()
+            self._drive_t = t
         aim = max(FAST_MIN, AIM_AT * statistics.median(self._usual)) if self._usual else FAST_MIN
         if not self._armed:
             self._armed = speed < 0
@@ -204,6 +227,7 @@ class HandleStrokes:
         top, at = self._top
         self._top, self._armed = None, False
         self._usual.append(top)
+        self._drive_t = at
         before, self._before = self._before, at
         if before is None or not PERIOD_MIN_S <= at - before <= PERIOD_MAX_S:
             self._catch = None
@@ -267,5 +291,6 @@ class HandleStrokes:
         share = stroke.drive_s / (stroke.next_catch - stroke.catch)
         if not SHARE_LO <= share <= SHARE_HI:
             return None
+        self._found += 1
         self.curve = resampled([*begun, *went], stroke.catch, stroke.next_catch)
         return stroke
