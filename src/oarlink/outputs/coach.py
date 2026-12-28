@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from .. import coach_history
-from ..coach import CUES, NEW_SESSION_S, CoachSettings, IntervalCoach, StrokeCurve, on_samples
+from ..coach import CUES, CoachSettings, IntervalCoach, StrokeCurve, on_samples
 from ..metrics import Metrics
 from ..settings import zone_tops, zones_from_max
 
@@ -188,7 +188,7 @@ class CoachOutput:
         c = self.coach
         c.set_force_relative(m.capabilities.force_relative)
         if self._pending_ftp is not None and (
-            not c.strokes_total or c.last_time is None or m.time - c.last_time > NEW_SESSION_S
+            not c.strokes_total or c.last_time is None or m.time - c.last_time > c.new_session_s
         ):
             self._use_ftp(*self._pending_ftp)  # this stroke starts a new session: now it can change
         self.strokes_seen += 1

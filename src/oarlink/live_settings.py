@@ -29,6 +29,7 @@ LIVE = frozenset(
         "coach.sensitivity",
         "coach.technique_level",
         "coach.workouts",
+        "sessions.pause_min",
         "uploads.intervals",
         "uploads.intervals_mode",
         "uploads.strava",
@@ -94,13 +95,17 @@ class LiveSettings:
         uploader: Any = None,  # uploads.Uploader
         destinations: Callable[[Settings], list[Any]] | None = None,
         reporter: ReporterSlot | None = None,
+        pause: Callable[[float], None] | None = None,  # told how long a pause may last (s)
     ) -> None:
         self.coach = coach
         self.uploader = uploader
         self.destinations = destinations
         self.reporter = reporter
+        self.pause = pause
 
     def __call__(self, s: Settings) -> None:
+        if self.pause is not None:
+            self.pause(s.sessions.pause_min * 60.0)
         c = s.coach
         if self.coach is not None:
             self.coach.use_settings(

@@ -534,3 +534,29 @@ body.away header #note { margin-left: auto; }
 #ssUploads[hidden] { display: none; }
 #ssUploads p { margin: 0; flex: 1 1 16rem; overflow-wrap: anywhere; }
 #ssUploads button { min-height: 48px; }
+
+/* Choosing a session (coach-list.js) */
+#sessPick { flex: 1 1 8em; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#sessPick::after { content: "\25BE" / ""; float: right; margin-left: .6em; color: var(--dim); }
+.sessbar button { min-height: 44px; }
+.sessbar .step { min-width: 44px; padding: 0; font-size: 1.4em; line-height: 1; }
+button:disabled { opacity: .4; }
+#sessDlg { box-sizing: border-box; width: min(40em, 96vw); max-width: none; max-height: min(92vh, 60em); padding: 16px; overflow: auto;
+  background: var(--tile); color: var(--fg); border: 1px solid var(--faint); border-radius: 16px; font-size: max(16px, var(--label)); }
+#sessDlg::backdrop { background: rgba(0, 0, 0, .7); }
+#sessDlg h2 { margin: 0; font-size: 1.3em; }
+#sessDlg button { min-height: 44px; }
+.listhead { display: flex; justify-content: space-between; align-items: center; position: sticky; top: -16px; z-index: 1; margin: -16px -16px 0; padding: 12px 16px; background: var(--tile); }
+#listKinds { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
+#listKinds button[aria-pressed="true"] { border-color: var(--fg); font-weight: 700; text-decoration: underline; text-underline-offset: .25em; }
+#sessDlg summary { display: flex; justify-content: space-between; gap: 12px; align-items: center; min-height: 44px; cursor: pointer; border-top: 1px solid var(--faint); }
+#sessDlg summary::before { content: "\25B8" / ""; flex: none; }
+#sessDlg details[open] > summary::before { content: "\25BE" / ""; }
+#sessDlg summary b { flex: 1; }
+#sessDlg ul { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
+#sessDlg li > button { width: 100%; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; text-align: left; background: var(--bg); }
+#sessDlg li > button[aria-current] { border-color: var(--fg); }
+#sessDlg .sub { color: var(--dim); font-size: .9em; }
+#deletedRows li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; align-items: center; padding: 6px 0; }
+#deletedRows li > div:first-child { display: grid; }
+#deletedRows .two { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -203,6 +203,7 @@ WITHIN: dict[tuple[str, str], tuple[str, ...] | None] = {
 COACH_JS = (
     "coach.js",
     "coach-sessions.js",
+    "coach-list.js",
     "coach-progress.js",
     "coach-pictures.js",
     "coach-screen.js",
@@ -498,6 +499,10 @@ class WebServer:
         app.router.add_post("/api/update/install", self._update_install)
         app.router.add_post("/api/session", self._session_action)
         app.router.add_post("/api/session/delete", self._delete_session)
+        app.router.add_get("/api/report", self._diagnosis)
+        app.router.add_get("/api/sessions/deleted", self._deleted_sessions)
+        app.router.add_post("/api/session/put-back", self._put_back)
+        app.router.add_post("/api/session/erase", self._erase)
         app.router.add_post("/api/session/report", self._report_again)
         app.router.add_get("/api/sessions/contents", self._backup_contents)
         app.router.add_get("/api/sessions/backup", self._backup)
@@ -1005,6 +1010,25 @@ class WebServer:
         data["batteries"] = self._battery_list()
         return self._json(data)
 
+    async def _diagnosis(self, _request: web.Request) -> web.Response:
+        """One text file to send along with a question (diagnosis.py)."""
+        from .. import diagnosis
+
+        control = self.session_control.status() if self.session_control is not None else None
+        status = self.status()
+        problems = self._problems(status, control)
+        state = Path(self.settings.sessions.directory).parent
+
+        def work() -> str:
+            return diagnosis.report(self.settings, status, problems, self.list_radios(), state)
+
+        name = f"oarlink-report-{datetime.now():%Y-%m-%d}.txt"
+        return web.Response(
+            text=await asyncio.to_thread(work),
+            content_type="text/plain",
+            headers={"Content-Disposition": f'attachment; filename="{name}"'},
+        )
+
     def _battery_list(self) -> list[dict[str, Any]]:
         if self.batteries is None:
             return []
@@ -1461,6 +1485,38 @@ class WebServer:
             return self._json({"error": f"The Pi could not move it ({why})."}, 500)
         log.info("Session %s deleted (web page): moved to %s", session_id, directory / recording.DISCARDED)
         return self._json({"ok": True})
+
+    async def _deleted_sessions(self, _request: web.Request) -> web.Response:
+        """What was discarded or deleted and can still be put back (deleted.py)."""
+        from .. import deleted
+
+        if self.sessions is None:
+            return self._json([])
+        return self._json(await asyncio.to_thread(deleted.listed, self.sessions.directory))
+
+    async def _with_deleted(self, request: web.Request, work: Callable[[Path, str], bool]) -> web.Response:
+        if (refused := self._need_login(request)) is not None:
+            return refused
+        session_id = str((await self._body(request)).get("session", ""))
+        if self.sessions is None:
+            return self._json({"error": "This session isn't there any more."}, 404)
+        try:
+            done = await asyncio.to_thread(work, self.sessions.directory, session_id)
+        except (OSError, ValueError) as exc:
+            return self._json({"error": f"The Pi could not do it ({exc})."}, 500)
+        if not done:
+            return self._json({"error": "This session isn't there any more."}, 404)
+        return self._json({"ok": True})
+
+    async def _put_back(self, request: web.Request) -> web.Response:
+        from .. import deleted
+
+        return await self._with_deleted(request, deleted.put_back)
+
+    async def _erase(self, request: web.Request) -> web.Response:
+        from .. import deleted
+
+        return await self._with_deleted(request, deleted.erase)
 
     async def _backup_contents(self, _request: web.Request) -> web.Response:
         """What a download of all sessions holds (session_backup.py)."""

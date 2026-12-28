@@ -168,4 +168,4 @@ sudo systemctl restart oarlink
 | Xebex | known by name, after [xesync](https://github.com/INTARYNX/xesync) | whether the distance matches the monitor's beyond 255 m |
 | A rower with a flywheel sensor | tested with Open Rowing Monitor's recordings of 13 rowers | a report, and a recording of the pulses (`[flywheel] capture`) |
 
-[Open a hardware report](https://github.com/oarlink/oarlink/issues/new?template=hardware-report.yml) with the log from `journalctl -u oarlink`.
+[Open a hardware report](https://github.com/oarlink/oarlink/issues/new?template=hardware-report.yml) with the file from **Settings, Oarlink and the Pi, Download a report**.

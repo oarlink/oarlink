@@ -59,18 +59,18 @@ async function loadSessions() {
     sessionList = await r.json();
   } catch (e) { return; }
   window.oarlinkNav.fresh(!!freshSession());  // point at its summary until it has been opened
-  $("sessPick").innerHTML = sessionList.map((x) =>
-    `<option value="${x.id}">${fmtWhen(x.started_at)} · ${fmtTime(x.rowing_s)} · ${fmtKm(x.distance_m)}` +
-    `${x.drill ? " · drills" : x.intervals ? ` · ${x.intervals} interval${x.intervals > 1 ? "s" : ""}` : ""}${x.complete ? "" : " · in progress"}</option>`
-  ).join("");
-  if (openSession) $("sessPick").value = openSession.id;
+  drawPick();
 }
 
 async function openSessionView(id) {
   if (!sessionList.length) await loadSessions();
   const asked = id;
   id = id || (sessionList[0] && sessionList[0].id);
-  if (!id) return nothingYet("sessions", "No sessions yet", "Your rows show here, from 30 strokes on");
+  if (!id) {
+    openSession = null;
+    nothingYet("sessions", "No sessions yet", "Your rows show here, from 30 strokes on");
+    return offerDeleted();
+  }
   const r = await fetch(`/session/${id}.json`, { cache: "no-store" }).catch(() => null);
   if (!r || !r.ok) {
     return nothingYet("sessions", r ? "This session isn't there" : "Can't reach the Pi", r ? "Pick Sessions for your newest row" : "Try again in a moment");
@@ -83,7 +83,7 @@ async function openSessionView(id) {
   away("sessions");
   address(asked ? `#sessions/${id}` : "#sessions");
   show("session");
-  $("sessPick").value = id;
+  drawPick();
   renderSession(openSession);
   loadSessions();
 }
@@ -156,7 +156,7 @@ $("ssDelete").addEventListener("click", async () => {
   if (!s) return;
   const sent = sentTo(s).replace(" \u00b7 sent to ", "");
   const question = `Delete the session of ${fmtWhen(s.started_at)}, ${fmtKm(s.distance_m)}? ` +
-    "It leaves Sessions and Progress. Its files go to the discarded folder on the Pi." +
+    "It leaves Sessions and Progress. For 30 days you can put it back: it stays at the end of the list of sessions." +
     (sent ? ` What was sent to ${sent} stays there: delete it there too.` : "");
   if (!confirm(question)) return;
   const btn = $("ssDelete");
@@ -482,11 +482,11 @@ function renderSession(s) {
     const why = s.claude_problem ? ` The last try failed: ${String(s.claude_problem).replace(/[&<>"]/g, "")}.` : "";
     $("ssClaude").innerHTML = `<p class="sub">Claude is writing this session's report…${why}</p>`;
     if (!s._asked) {
-      const id = $("sessPick").value;
+      const id = s.id;
       setTimeout(async () => {
         try {
           const again = await (await fetch(`/session/${id}.json`, { cache: "no-store" })).json();
-          if (reviewing && $("sessPick").value === id) {
+          if (reviewing && openSession && openSession.id === id) {
             openSession = { ...again, _asked: true };
             renderSession(openSession);
           }
@@ -539,4 +539,3 @@ document.querySelector('.site a[data-view="live"]').addEventListener("click", (e
   closeSessionView();
 });
 $("rLast").addEventListener("click", () => openSessionView());
-$("sessPick").addEventListener("change", (e) => openSessionView(e.target.value));

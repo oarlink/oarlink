@@ -6,7 +6,8 @@
 
 - **Alerts** on the live page: a button with a count in the header, when something needs you. Only "sessions are not being saved" also shows as a red bar.
 - **Devices** (tap the status at the top left): what Oarlink is connected to, the signal, the batteries, and the places left for apps.
-- The log: `journalctl -u oarlink -f` on the Pi.
+- **Settings, Oarlink and the Pi, Download a report**: one text file with what Oarlink runs on, its status, its settings and its log. Your PIN, keys and body numbers are not in it, and addresses are cut short.
+- The log as it goes: `journalctl -u oarlink -f` on the Pi.
 
 ## What Oarlink does when something fails
 
@@ -43,4 +44,4 @@ On the Pi: `sudo -u oarlink /opt/oarlink/venv/bin/python -m oarlink --set-pin`, 
 **Oarlink picked up someone else's strap or rower.**
 Under **Devices, My devices**, tap **Forget** on it, or **Only this one** on yours.
 
-Still stuck? [Open an issue](https://github.com/oarlink/oarlink/issues/new/choose) with what you see and the log from `journalctl -u oarlink`.
+Still stuck? [Open an issue](https://github.com/oarlink/oarlink/issues/new/choose) with what you see and the file from **Download a report**. Read it through first: an issue is public.

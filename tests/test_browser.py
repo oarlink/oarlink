@@ -22,7 +22,7 @@ import pytest
 from test_coach_page import rowed_session
 
 from oarlink import settings
-from oarlink.web import COOKIE, _token_hash
+from oarlink.web import COOKIE, _token_hash, hash_pin, verify_pin
 
 REQUIRED = os.environ.get("OARLINK_BROWSER_TESTS") == "1"
 try:
@@ -292,6 +292,58 @@ def test_the_bar_goes_from_view_to_view(browser, waiting):
         assert address in page.url
     assert errors == []
     context.close()
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_a_session_is_chosen_deleted_and_put_back(browser, tmp_path, size):
+    oarlink = Oarlink(tmp_path)
+    try:
+        context, page, errors = opened(browser, oarlink, size)
+        page.on("dialog", lambda d: d.accept())
+        page.goto(f"{oarlink.url}/#sessions")
+        page.locator("#ssDelete").click()
+        page.get_by_text("No sessions yet").wait_for()
+        page.locator("#msgList").click()
+        page.wait_for_timeout(300)
+        check(page, errors)
+        page.get_by_role("button", name="Put back").click()
+        page.get_by_text("The session is back.").wait_for()
+        assert not page.locator("#listDeleted").is_visible()
+        page.locator("#listMonths li button").first.click()
+        page.locator("#session.on").wait_for()
+        page.locator("#sessPick").click()
+        page.locator("#listMonths [aria-current]").wait_for()
+        page.get_by_role("button", name="Drills").click()
+        page.get_by_text("No such sessions.").wait_for()
+        page.keyboard.press("Escape")
+        assert not page.locator("#sessDlg").is_visible() and errors == []
+        context.close()
+    finally:
+        oarlink.stop()
+
+
+def test_another_pin_from_settings(browser, tmp_path):
+    oarlink = Oarlink(tmp_path, change=lambda s: setattr(s.web, "pin_hash", hash_pin("135790")))
+    try:
+        context, page, errors = opened(browser, oarlink, "phone")
+        page.goto(f"{oarlink.url}/settings#pi-actions")
+        page.get_by_text("Change the PIN", exact=True).first.click()
+        page.locator("#pin-now").fill("111111")
+        page.locator("#pin-new").fill("246810")
+        page.locator("#pin-again").fill("246811")
+        page.locator("#pin-save").click()
+        page.get_by_text("The two new PINs differ.").wait_for()
+        page.locator("#pin-again").fill("246810")
+        page.locator("#pin-save").click()
+        page.get_by_text("Your current PIN is not right.").wait_for()
+        check(page, errors)
+        page.locator("#pin-now").fill("135790")
+        page.locator("#pin-save").click()
+        page.get_by_text("The PIN is changed.").first.wait_for()
+        context.close()
+    finally:
+        oarlink.stop()
+    assert verify_pin("246810", settings.load(tmp_path / "settings.toml").web.pin_hash)
 
 
 def test_all_sessions_are_downloaded_and_put_back(browser, waiting, tmp_path):

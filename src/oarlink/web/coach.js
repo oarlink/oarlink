@@ -643,6 +643,7 @@ function renderHistory(coach) {
 
 function message(title, text, dot) {
   show("message");
+  hide($("msgList"), true);
   put($("msgTitle"), title);
   put($("msgText"), text);
   putClass($("dot"), `dot ${dot}`);

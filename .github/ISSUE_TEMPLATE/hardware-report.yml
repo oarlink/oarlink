@@ -36,6 +36,6 @@ body:
   - type: textarea
     id: log
     attributes:
-      label: Log
-      description: "`journalctl -u oarlink --since '15 min ago'`, while you rowed. Leave out keys, tokens and your PIN."
+      label: Report or log
+      description: "The file from Settings, Oarlink and the Pi, Download a report (or `journalctl -u oarlink --since '15 min ago'`). Read it through first: this page is public."
       render: text

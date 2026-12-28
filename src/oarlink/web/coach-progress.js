@@ -173,7 +173,7 @@ async function writeAgain(button, sessionId) {
     if (r.status === 401) return toLogin();
     if (!r.ok) throw new Error(data.error || r.statusText);
     const now = await (await fetch(`/session/${sessionId}.json`, { cache: "no-store" })).json();
-    if (reviewing && $("sessPick").value === sessionId) {
+    if (reviewing && openSession && openSession.id === sessionId) {
       openSession = now;
       renderSession(openSession);
       $("ssClaudeTile").querySelector("[role=heading]").focus();

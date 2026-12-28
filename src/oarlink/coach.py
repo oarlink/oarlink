@@ -150,8 +150,8 @@ EASY_RATIO = 0.80  # strokes this far below steady (easy paddling) are ignored t
 GAP_S = 10.0  # no stroke for this long ends an effort
 END_CONFIRM = 3  # an effort ends after this many strokes in a row below its end (one dip doesn't end it)
 END_GAP_MIN_W, END_GAP_PCT = 8.0, 6.0  # with an FTP: an effort ends at least this far below where it starts
-# No stroke for this long starts over: as long as Oarlink's recording waits before it closes a session
-# (recording.END_AFTER_S). SmartRowBridge had 300 s; with 120 s for the recording a pause of 2 to 5
+# No stroke for this long starts over, unless told otherwise (IntervalCoach.new_session_s): as long as
+# Oarlink's recording waits before it closes a session (sessions.pause_min). SmartRowBridge had 300 s; with 120 s for the recording a pause of 2 to 5
 # minutes put two saved sessions' efforts in the second one's summary (code review, 14 Dec 2026).
 NEW_SESSION_S = 120.0
 LEAD_GAP_S, LEAD_STROKES = 30.0, 10  # a few pulls, then a pause this long: the row starts after it
@@ -1042,6 +1042,7 @@ class IntervalCoach:
         """reference: a callable returning the last session's fresh Easy stroke (sessions.
         latest_fresh_easy), called whenever a new session starts; None: always learn it today."""
         self.settings = settings
+        self.new_session_s = NEW_SESSION_S
         self.ftp = (
             ftp  # rowing FTP, W (the coach settings, or from intervals.icu); None: efforts by steady alone
         )
@@ -1320,7 +1321,7 @@ class IntervalCoach:
         if self.last_time is not None:
             gap = s.time - self.last_time
             if (
-                gap > NEW_SESSION_S
+                gap > self.new_session_s
                 or s.stroke_count < self.last_count
                 or (gap > LEAD_GAP_S and self.strokes_total < LEAD_STROKES)
             ):

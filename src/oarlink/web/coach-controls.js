@@ -98,7 +98,7 @@ async function sessionAction(action, on = true) {
     if (r.status === 401) return toLogin();
     if (!r.ok) return note(answer.error || `Failed (${r.status})`, true);
     if (action === "drill") note("");  // the switch and the word in the header tell
-    else if (action === "discard") note(answer.session ? "Session discarded (in the discarded folder)" +
+    else if (action === "discard") note(answer.session ? "Session discarded" +
       (answer.uploaded && answer.uploaded.length ? `; already uploaded to ${answer.uploaded.join(" and ")}: delete it there` : "")
       : "No session to discard");
     else if (answer.session && answer.saved === false) note(`Not saved: ${answer.error || "the Pi could not write it"}. Oarlink keeps trying`, true);
@@ -114,7 +114,7 @@ async function sessionAction(action, on = true) {
 
 $("drillBtn").addEventListener("click", () => sessionAction("drill", !(state && state.session && state.session.drill)));
 $("discardBtn").addEventListener("click", () => {
-  if (confirm("Discard this session? It is not uploaded; its files go to the discarded folder on the Pi.")) {
+  if (confirm("Discard this session? It is not uploaded. For 30 days you can put it back, under Sessions.")) {
     sessionAction("discard");
   }
 });

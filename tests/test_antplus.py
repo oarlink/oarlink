@@ -90,3 +90,12 @@ def test_fe_state_follows_the_session():
     assert seen == [2, 3, 3, 3, 4, 3, 4]
     assert antplus.page16(metrics(), antplus.FE_READY)[7] == 0x24
     assert antplus.page22(metrics(), antplus.FE_FINISHED)[7] == 0x41
+
+
+def test_a_longer_pause_allowed_keeps_the_rower_in_use():
+    fe = antplus.FeState()
+    fe.finished_after_s = 600.0
+    fe.update(metrics(time=1.0, state=SessionState.ROWING))
+    fe.update(metrics(time=10.0, state=SessionState.PAUSED))
+    assert fe.update(metrics(time=400.0, state=SessionState.PAUSED)) == antplus.FE_IN_USE
+    assert fe.update(metrics(time=610.0, state=SessionState.PAUSED)) == antplus.FE_FINISHED

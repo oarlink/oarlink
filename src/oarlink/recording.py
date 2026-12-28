@@ -2,7 +2,7 @@
 """Saves each rowing session, one JSON file per session, for FIT files and uploads.
 
 After SmartRowBridge's sessions.py (GPL-3.0), simplified: no coach, so a session is the
-rowing between two pauses of END_AFTER_S, and its rows are what the session manager's
+rowing between two pauses of end_after_s, and its rows are what the session manager's
 Metrics show at each stroke, whatever the source. What its review found is handled here:
 
 - the session id has seconds, and a second session in the same second gets a suffix
@@ -12,8 +12,8 @@ Metrics show at each stroke, whatever the source. What its review found is handl
 
 A session opens at the first stroke, is rewritten every REFRESH_S while rowing (a power cut
 loses at most that much; each write is on the card before it replaces the last), and is
-closed END_AFTER_S after the last stroke, at a reset (an app's, or a source that starts from
-0), or when Oarlink stops. One with fewer than MIN_STROKES strokes is a few pulls on the
+closed end_after_s after the last stroke (sessions.pause_min), at a reset (an app's, or a source
+that starts from 0), or when Oarlink stops. One with fewer than MIN_STROKES strokes is a few pulls on the
 handle, not a session: it is not kept.
 
 When a write fails (the SD card full or read-only), the session is not dropped: a complete one
@@ -61,7 +61,7 @@ DISCARDED = "discarded"  # discarded sessions' files, beside the sessions
 TEMPERATURE_EVERY_S = 30.0  # the room's temperature kept this often (it changes slowly)
 VERSION = 3  # 2: the length_cm column, and the coach's summary under "coach"; 3: stroke_times
 MIN_STROKES = 30
-END_AFTER_S = 120.0
+END_AFTER_S = 120.0  # unless told otherwise: the settings say sessions.pause_min
 REFRESH_S = 60.0  # 13 Dec 2026 review: was 300, so a power cut could lose 5 minutes
 RETRY_S = 30.0  # a session that could not be written is tried again this often
 COLUMNS = ["t", "distance_m", "strokes", "spm", "power_w", "pace_s", "heart_rate", "length_cm"]
@@ -174,7 +174,8 @@ def list_ids(directory: Path) -> list[str]:
 
 def move_aside(directory: Path, session_id: str) -> list[tuple[str, OSError]]:
     """Move a session's files to the DISCARDED folder: it is then no session of the pages, the
-    coach, the uploads or the index any more, and can be moved back by hand. The session itself goes
+    coach, the uploads or the index any more, and can be put back for a while (deleted.py, which goes by
+    the time given to the files here). The session itself goes
     first: where that fails nothing is moved. Returns what could not be moved, and why."""
     bin_dir = directory / DISCARDED
     failed = []
@@ -185,6 +186,7 @@ def move_aside(directory: Path, session_id: str) -> list[tuple[str, OSError]]:
         try:
             bin_dir.mkdir(exist_ok=True)
             src.replace(bin_dir / src.name)
+            os.utime(bin_dir / src.name)
         except OSError as exc:
             failed.append((src.name, exc))
             if suffix == ".json":

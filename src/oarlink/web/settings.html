@@ -227,6 +227,9 @@
     <label class="switch"><span class="txt">Save sessions on the Pi</span><input type="checkbox" role="switch" id="save-sessions"></label>
     <p class="hint">For Progress, the coach's comparisons with earlier rows, Claude's report and the uploads below. Off: nothing is kept after a row.</p>
     <div data-show="save-sessions">
+      <label class="field"><span class="name">A pause ends the session after</span>
+        <select id="pause-min"><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="20">20 minutes</option></select>
+        <small class="help">Rest between intervals stays within one session this way. <b>Done</b> ends it at once.</small></label>
       <div class="service">
         <label class="switch"><span class="txt">Send each session to intervals.icu</span><input type="checkbox" role="switch" id="intervals"></label>
         <div data-show="intervals" class="service-body">
@@ -450,6 +453,9 @@
   <h3>Setting up</h3>
   <p class="muted">The questions of the first time again, one by one, with the answers you have now.</p>
   <a class="btn" href="/setup">Set up step by step</a>
+  <h3>Something wrong?</h3>
+  <p class="muted">A text file with what Oarlink runs on, its status, settings and log, to send along with your question. Your PIN, keys and body numbers are not in it, and addresses are cut short.</p>
+  <p><a class="btn" href="/api/report" download>Download a report</a> <a href="https://github.com/oarlink/oarlink/issues/new/choose" target="_blank" rel="noopener noreferrer">Ask on GitHub</a></p>
   <h3>Restart and shut down</h3>
   <button type="button" id="restart">Restart Oarlink</button>
   <p class="muted">Shut down the Pi before you take its power off.</p>

@@ -1,6 +1,7 @@
 """The pages' languages: every text translated, every translation whole, and which one a device gets."""
 
 import gzip
+import itertools
 import json
 import re
 import shutil
@@ -10,7 +11,7 @@ from pathlib import Path
 import lang_keys
 import pytest
 
-from oarlink import curves, translate
+from oarlink import curves, session_views, translate
 from oarlink.web import page_language
 
 CODES = lang_keys.codes()
@@ -222,3 +223,39 @@ def test_every_tablet_can_read_the_scripts():
     lookbehind, and the pages stayed empty there."""
     for path in sorted((lang_keys.SRC / "web").rglob("*.js")):
         assert not re.search(r"\(\?<[=!]", path.read_text(encoding="utf-8")), path.name
+
+
+def progress_texts():
+    """Every shape of the sentences on Progress (28 Dec 2026: one of them stood there in English)."""
+    ways = ({"up": 1.2, "down": 0.8, "flat": 1.0}[w] for w in itertools.cycle(("up", "down", "flat")))
+    numbers = {
+        "steady_power_w": 100, "watts_per_beat": 1.0, "finish_long": -8, "interval_power_w": 160,
+        "easy_length_cm": 115, "easy_back_pct": 45, "easy_peak_pct": 40, "hr_recovery": 25,
+        "rhythm_ratio": 1.6, "rhythm_parked_s": 0.2, "rhythm_drive_s": 1.1, "steadiness": 60,
+    }  # fmt: skip
+    found = {session_views.progress_findings([], 12)[0]}
+    for way, weeks, n in itertools.product(range(3), (None, 12), (1, 2, 8)):
+        for _ in range(way):
+            next(ways)
+        last = {key: value * next(ways) for key, value in numbers.items()}
+        points = []
+        for i in range(n):
+            part = i / max(1, n - 1)
+            bests = {
+                "time_s": {"500": 130.0 - i, "2000": 640.0 - i},
+                "power_w": {"60": 200 + i, "1200": 150 + i},
+            }
+            point = {k: v + (last[k] - v) * part for k, v in numbers.items()}
+            points.append({**point, "id": str(i), "started_at": 1_800_000_000 + i * 86400, "distance_m": 5000,
+                           "rowing_s": 1800, "finish_long_n": 3, "bests": bests})  # fmt: skip
+        found.update(session_views.progress_findings(points, weeks, 1_800_000_000 + n * 86400))
+    return sorted(found)
+
+
+@pytest.mark.parametrize("code", CODES)
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_no_english_is_left_on_progress(code):
+    texts = progress_texts()
+    assert len(texts) > 30
+    out, left = on_the_page(texts, code)
+    assert left == [], "\n".join(out)

@@ -38,7 +38,8 @@ EQUIPMENT_ROWER = 0x16
 PAGE16_CAPABILITIES = 0x04  # distance travelled enabled; the FE state goes in bits 4-6
 PAGE22_FLAGS = 0x01  # as PiRowFlo sends it (0x31 while rowing), tested with Garmin watches
 FE_READY, FE_IN_USE, FE_FINISHED = 2, 3, 4  # FE profile 6.1 (1 is ASLEEP, which a Pi never is)
-# A pause this long ends the session, as Oarlink's recording closes it (recording.END_AFTER_S)
+# A pause this long ends the session, unless told otherwise: as long as Oarlink's recording waits
+# (sessions.pause_min)
 FE_FINISHED_AFTER_S = 120.0
 MANUFACTURER_WATERROWER = 118
 MODEL_NUMBER = 2875
@@ -75,11 +76,12 @@ HR_SOURCE_HRM = 0x01  # page 16 byte 7 bits 0-1, FE-C profile: 1 = heart rate mo
 
 class FeState:
     """The FE state for each message: READY until the first stroke, IN USE while rowing and
-    pausing, FINISHED after a reset or a pause of FE_FINISHED_AFTER_S, until the next stroke."""
+    pausing, FINISHED after a reset or a pause of finished_after_s, until the next stroke."""
 
     def __init__(self) -> None:
         self.rowed = False
         self.paused_since: float | None = None
+        self.finished_after_s = FE_FINISHED_AFTER_S
 
     def update(self, m: Metrics) -> int:
         if m.state is SessionState.ROWING:
@@ -91,7 +93,7 @@ class FeState:
             return FE_FINISHED
         if self.paused_since is None:
             self.paused_since = m.time
-        return FE_FINISHED if m.time - self.paused_since >= FE_FINISHED_AFTER_S else FE_IN_USE
+        return FE_FINISHED if m.time - self.paused_since >= self.finished_after_s else FE_IN_USE
 
 
 class RunningTotals:

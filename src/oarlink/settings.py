@@ -143,6 +143,9 @@ class SessionSettings:
     # The sensors' raw data beside each session (raw_capture.py), for developing and testing Oarlink:
     # nothing in Oarlink reads it (22 Dec 2026, David: not in an ordinary installation)
     raw_data: bool = False
+    # A pause longer than this ends the session. 2 until 28 Dec 2026: a rest of three minutes between
+    # intervals then made two sessions, uploaded apart. Done ends it at once
+    pause_min: int = 10
 
 
 INTERVALS_MODES = ("activity", "note")
@@ -270,6 +273,8 @@ class Settings:
             raise ValueError("heart_rate.ant_strap_number must be 0-65535")
         if self.uploads.intervals_mode not in INTERVALS_MODES:
             raise ValueError(f"uploads.intervals_mode must be one of {', '.join(INTERVALS_MODES)}")
+        if not 2 <= self.sessions.pause_min <= 60:
+            raise ValueError("sessions.pause_min must be 2-60")
         if not 1 <= self.web.port <= 65535:
             raise ValueError("web.port must be 1-65535")
         if not 1 <= self.handle.https_port <= 65535 or self.handle.https_port == self.web.port:

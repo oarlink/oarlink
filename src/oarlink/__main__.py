@@ -38,7 +38,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from . import __version__, radio, raw_capture, status
+from . import __version__, diagnosis, radio, raw_capture, status
 from . import settings as settings_mod
 from .app import App
 from .live_settings import LiveSettings, ReporterSlot
@@ -52,6 +52,7 @@ from .outputs.hr_ble import HeartRatePersona
 from .outputs.pm5_ble import DEFAULT_ADDRESS as PM5_ADDRESS
 from .outputs.pm5_ble import Pm5Persona
 from .outputs.pulley_copy import DEFAULT_ADDRESS as COPY_ADDRESS
+from .protocols.antplus import FeState
 from .protocols.ftms import Command
 from .pulley import PulleyBridge
 from .session import SessionManager
@@ -1101,6 +1102,21 @@ class Runtime:
                 coach_snapshot=coach.snapshot if coach is not None else None,
             )
             outputs.append(recorder)
+            from .deleted import tidy_loop
+
+            background.append(lambda: tidy_loop(Path(s.sessions.directory)))
+
+        def use_pause(seconds: float) -> None:
+            """How long a pause may last before the session is over: the same for whoever ends one."""
+            if recorder is not None:
+                recorder.end_after_s = seconds
+            if coach is not None:
+                coach.coach.new_session_s = seconds
+            for output in outputs:
+                if isinstance(state := getattr(output, "fe_state", None), FeState):
+                    state.finished_after_s = seconds
+
+        use_pause(s.sessions.pause_min * 60.0)
 
         keep_raw = recorder is not None and s.sessions.raw_data
         raw_capture.use(keep_raw)
@@ -1194,6 +1210,7 @@ class Runtime:
                 uploader,
                 lambda new: destinations(args, new),
                 reporter if uploader is not None else None,
+                use_pause,
             )
 
             def page_status() -> dict[str, Any]:
@@ -1285,8 +1302,15 @@ async def run(args: argparse.Namespace) -> int:
     for sig in (signal.SIGINT, signal.SIGTERM):
         with contextlib.suppress(NotImplementedError):
             loop.add_signal_handler(sig, lambda: main_task.cancel() if main_task else None)
-    with contextlib.suppress(asyncio.CancelledError):
-        await runtime.run()
+    try:
+        with contextlib.suppress(asyncio.CancelledError):
+            await runtime.run()
+    except BaseException:
+        log.exception("Oarlink stopped with an error")  # here, so that it is in the lines kept
+        raise
+    finally:
+        if s.sessions.save:
+            diagnosis.KEPT.save(Path(s.sessions.directory).parent)
     return RESTART_EXIT_CODE if runtime.restart_requested else 0
 
 
@@ -1296,8 +1320,9 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(code)
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO,
-        format="%(asctime)s %(name)s %(levelname)s %(message)s",
+        format=diagnosis.FORMAT,
     )
+    logging.getLogger().addHandler(diagnosis.KEPT)
     logging.getLogger("bleak").setLevel(logging.INFO)
     logging.getLogger("bumble").setLevel(logging.WARNING)
     logging.getLogger("openant").setLevel(logging.WARNING)
@@ -1314,7 +1339,6 @@ def main(argv: list[str] | None = None) -> None:
     except BaseException:
         # 13 Dec 2026: a crash left the process up (a worker thread stuck in a blocking call), so
         # systemd never restarted it. Exit for sure, so the service comes back.
-        log.exception("Oarlink stopped with an error")
         code = 1
     logging.shutdown()
     sys.stdout.flush()

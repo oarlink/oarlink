@@ -30,10 +30,12 @@ log = logging.getLogger(__name__)
 
 
 class _RowerFE(AntPlusDevice):  # type: ignore[misc]  # untyped base
-    def __init__(self, node: Any, device_number: int, latest: Any) -> None:
+    def __init__(
+        self, node: Any, device_number: int, latest: Any, fe_state: antplus.FeState | None = None
+    ) -> None:
         self._latest = latest
         self.transmissions = 0
-        self.fe_state = antplus.FeState()
+        self.fe_state = fe_state or antplus.FeState()
         self.totals = antplus.RunningTotals()
         super().__init__(
             node,
@@ -105,13 +107,16 @@ class AntOutput:
         self.heart_rate = heart_rate
         self.clock = clock
         self._latest: Metrics | None = None
+        self.fe_state = antplus.FeState()  # with how long a pause may last (sessions.pause_min)
         self.fe: _RowerFE | None = None
         self.hrm: _HeartRateMonitor | None = None  # made the first time there is heart rate to send
         self.hrm_on = False  # its channel open (on the air)
         self._hr_seen: float | None = None  # when there was last heart rate for the HRM channel
 
     async def start(self) -> None:
-        self.fe = self.stick.add(_RowerFE(self.stick.node, self.device_number, lambda: self._latest))
+        self.fe = self.stick.add(
+            _RowerFE(self.stick.node, self.device_number, lambda: self._latest, self.fe_state)
+        )
         log.info(
             "ANT+ FE-C rower %d%s",
             self.device_number,

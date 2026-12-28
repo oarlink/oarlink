@@ -117,3 +117,5 @@ wk note-only
 {0}px system-ui, sans-serif
 {0}{1}px system-ui, "DejaVu Sans", sans-serif
 {0}{1}px system-ui, sans-serif
+attachment; filename="{0}"
+oarlink-report-{0}.txt

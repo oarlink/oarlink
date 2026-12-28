@@ -539,3 +539,18 @@ def test_a_full_card_while_rowing_is_told(tmp_path, monkeypatch):
         assert rec.save_error is None and rec._written
 
     asyncio.run(go())
+
+
+def test_a_rest_within_the_pause_allowed_stays_one_session(tmp_path):
+    """28 Dec 2026: three minutes of rest between intervals made two sessions."""
+    clock, saved = Clock(), []
+    rec = Recorder(tmp_path, on_saved=saved.append, wall_clock=clock)
+    rec.end_after_s = 600.0
+    rec.update(m(0.0, 0, 0.0))
+    t = row(rec, clock, 40)
+    clock.t += 300
+    rec.update(m(t + 300, 40, 400.0, SessionState.PAUSED))
+    t = row(rec, clock, 20, t + 300, 40, 400.0)
+    assert saved == [] and rec.so_far()[1] == 600.0
+    rec.update(m(t + 601, 60, 600.0, SessionState.PAUSED))
+    assert len(saved) == 1 and recording.read(tmp_path, saved[0])["totals"]["strokes"] == 60

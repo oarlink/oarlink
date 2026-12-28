@@ -32,6 +32,7 @@ PYTHON = [
     "coach.py",
     "connections.py",
     "curves.py",
+    "deleted.py",
     "devices_view.py",
     "early_late.py",
     "handle.py",

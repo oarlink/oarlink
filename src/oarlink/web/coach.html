@@ -61,8 +61,22 @@ and apart from Done. -->
   <button id="themeBtn" title="Dark, light, or as the device is set (on this device)">Theme: dark</button>
   <button id="drillBtn" class="sw" role="switch" aria-checked="false" aria-describedby="drillHelp" hidden>Drills session</button>
   <p id="drillHelp" class="hint" hidden>For technique drills. This session is saved without the coach's analysis.</p>
-  <button id="discardBtn" class="danger" hidden title="Discard this session: not uploaded; its files go to the discarded folder on the Pi">Discard this session</button>
+  <button id="discardBtn" class="danger" hidden title="Discard this session: not uploaded; it stays among the deleted sessions for 30 days">Discard this session</button>
 </div>
+
+<dialog id="sessDlg" aria-labelledby="listTitle">
+  <div class="listhead"><h2 id="listTitle">Sessions</h2><button type="button" id="listClose">Close</button></div>
+  <div id="listKinds" role="group" aria-label="Which sessions">
+    <button type="button" data-kind="all" aria-pressed="true">All</button>
+    <button type="button" data-kind="intervals" aria-pressed="false">With intervals</button>
+    <button type="button" data-kind="drills" aria-pressed="false">Drills</button>
+  </div>
+  <p id="listSaid" class="hint" role="status"></p>
+  <div id="listMonths"></div>
+  <details id="listDeleted" hidden><summary><b>Recently deleted</b><span class="sub" id="deletedN"></span></summary>
+    <p class="hint">A session you delete or discard stays here for 30 days.</p>
+    <ul id="deletedRows"></ul></details>
+</dialog>
 
 <dialog id="handleDlg">
   <h2>Phone on the handle</h2>
@@ -80,7 +94,8 @@ and apart from Done. -->
     <div class="wk" id="wk" hidden></div>
     <section id="message" class="on">
       <div class="message"><img class="msg-logo" src="/logo-mark.svg" alt="Oarlink"><div class="value" id="msgTitle" role="heading" aria-level="1">Connecting…</div>
-        <div class="label" id="msgText">Looking for Oarlink on this network</div></div>
+        <div class="label" id="msgText">Looking for Oarlink on this network</div>
+        <button type="button" id="msgList" hidden>Recently deleted</button></div>
     </section>
 
     <!-- One screen for all of a row (13 Dec 2026): the same four numbers in the same places whether
@@ -119,7 +134,9 @@ and apart from Done. -->
     <!-- The blocks' titles are headings for a screen reader too (WCAG 1.3.1): it jumps from one to the next. -->
     <section id="session">
       <div class="sessbar">
-        <select id="sessPick" aria-label="Session"></select>
+        <button type="button" id="sessOlder" class="step" aria-label="The session before this one" title="The session before this one">‹</button>
+        <button type="button" id="sessPick" aria-haspopup="dialog" title="Choose another session">All sessions</button>
+        <button type="button" id="sessNewer" class="step" aria-label="The session after this one" title="The session after this one">›</button>
         <button id="toPictures">Pictures</button>
       </div>
       <div><div class="sesstitle" role="heading" aria-level="1" id="ssTitle"></div><div class="sesssub" id="ssSub"></div></div>
@@ -269,6 +286,7 @@ and apart from Done. -->
 <script src="/nav.js"></script>
 <script src="/coach.js"></script>
 <script src="/coach-sessions.js"></script>
+<script src="/coach-list.js"></script>
 <script src="/coach-progress.js"></script>
 <script src="/coach-pictures.js"></script>
 <script src="/coach-screen.js"></script>

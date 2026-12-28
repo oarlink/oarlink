@@ -494,6 +494,8 @@ def _signed_pct(value: float) -> str:
 
 
 def progress_findings(points: list[dict[str, Any]], weeks: int | None, now: float | None = None) -> list[str]:
+    """Each sentence is written out whole, not put together: a translation goes by the whole sentence
+    (28 Dec 2026: five of them stood in English on the Dutch page; tests/test_lang.py tries them all)."""
     if not points:
         return ["No saved sessions in this period yet."]
     out = []
@@ -550,24 +552,25 @@ def progress_findings(points: list[dict[str, Any]], weeks: int | None, now: floa
             out.append(f"Finish in longer efforts slipped from {_signed_pct(a)} to {_signed_pct(b)}.")
         else:
             out.append(
-                f"Finish in longer efforts is steady at about {_signed_pct(b)}"
-                + ("." if b >= -5 else ": still the thing to work on.")
+                f"Finish in longer efforts is steady at about {_signed_pct(b)}."
+                if b >= -5
+                else f"Finish in longer efforts is steady at about {_signed_pct(b)}: "
+                "still the thing to work on."
             )
     t = _trend(points, "interval_power_w")
     if t and t[0] and abs(t[1] - t[0]) / t[0] >= 0.03:
         out.append(f"Interval power went from about {t[0]:.0f} W to {t[1]:.0f} W.")
     length, back = _trend(points, "easy_length_cm"), _trend(points, "easy_back_pct")
     if length and back:
-        parts = []
-        if abs(length[1] - length[0]) >= 2:
-            parts.append(f"strokes {length[0]:.0f} to {length[1]:.0f} cm")
-        if abs(back[1] - back[0]) >= 1:
-            parts.append(f"force in the back half of the drive {back[0]:.1f}% to {back[1]:.1f}%")
-        out.append(
-            "Your Easy stroke: " + " and ".join(parts) + "."
-            if parts
-            else f"Your Easy stroke held its length (about {length[1]:.0f} cm) and shape."
-        )
+        longer, later = abs(length[1] - length[0]) >= 2, abs(back[1] - back[0]) >= 1
+        if longer:
+            out.append(f"Your Easy stroke went from {length[0]:.0f} to {length[1]:.0f} cm.")
+        if later:
+            out.append(
+                f"The force in the back half of your Easy drive went from {back[0]:.1f}% to {back[1]:.1f}%."
+            )
+        if not longer and not later:
+            out.append(f"Your Easy stroke held its length (about {length[1]:.0f} cm) and shape.")
     peak = _trend(points, "easy_peak_pct")
     if peak:  # where the Easy stroke's force peaks: earlier = the legs drive sooner
         out.append(
@@ -580,38 +583,35 @@ def progress_findings(points: list[dict[str, Any]], weeks: int | None, now: floa
     if rec:  # heart rate's fall in the minute after an effort: faster = fitter
         out.append(
             f"In the minute after efforts, heart rate fell about {rec[0]:.0f} bpm early in the period and "
-            f"{rec[1]:.0f} bpm lately"
-            + (
-                ": faster recovery."
-                if rec[1] - rec[0] >= 3
-                else ": slower recovery."
-                if rec[0] - rec[1] >= 3
-                else "."
-            )
+            f"{rec[1]:.0f} bpm lately."
         )
+        if abs(rec[1] - rec[0]) >= 3:
+            out.append("That is a faster recovery." if rec[1] > rec[0] else "That is a slower recovery.")
     ratio, parked, drive = (_trend(points, k) for k in ("rhythm_ratio", "rhythm_parked_s", "rhythm_drive_s"))
     if ratio and drive and parked:  # rows timed with the seat sensor
         r0, r1 = f"1:{ratio[0]:.1f}", f"1:{ratio[1]:.1f}"
         out.append(
-            "Rhythm in Easy rowing (seat sensor): "
-            + (f"{r0} to {r1}" if r0 != r1 else f"held at {r1}")
-            + f"; drive {drive[0]:.2f} to {drive[1]:.2f} s; parked after the finish "
-            f"{parked[0]:.2f} to {parked[1]:.2f} s."
+            f"Rhythm in Easy rowing (seat sensor) went from {r0} to {r1}."
+            if r0 != r1
+            else f"Rhythm in Easy rowing (seat sensor) held at {r1}."
+        )
+        out.append(
+            f"The drive went from {drive[0]:.2f} to {drive[1]:.2f} s, and the seat's wait after the finish "
+            f"from {parked[0]:.2f} to {parked[1]:.2f} s."
         )
     st = _trend(points, "steadiness")
     if st:
         a, b = st
-        verb = "rose" if b - a >= 1 else "fell" if a - b >= 1 else "held"
         out.append(
-            "Steadiness in Easy rowing "
-            + (f"{verb} from {a:.0f} to {b:.0f}" if verb != "held" else f"held at about {b:.0f}")
-            + " (100 = every stroke's curve the same as the one before)."
+            f"Steadiness in Easy rowing held at about {b:.0f} of 100 "
+            "(every stroke the same as the one before)."
+            if abs(b - a) < 1
+            else f"Steadiness in Easy rowing went from {a:.0f} to {b:.0f} of 100 "
+            "(every stroke the same as the one before)."
         )
     news = new_bests(points)
     if news:
-        out.append(
-            "New best" + ("s" if len(news) > 1 else "") + " in your last row: " + ", ".join(news) + "."
-        )
+        out.append(f"New bests in your last row: {', '.join(news)}.")
     return out
 
 
@@ -753,7 +753,7 @@ def new_bests(points: list[dict[str, Any]]) -> list[str]:
     for key, v in (last["bests"].get("power_w") or {}).items():
         cur = before["power_w"].get(key)
         if cur is not None and v > cur["value"]:
-            out.append(f"{int(key) // 60}-minute power {v} W")
+            out.append(f"{v} W over {int(key) // 60} min")
     return out
 
 
