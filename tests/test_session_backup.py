@@ -121,12 +121,12 @@ def test_a_download_nobody_takes_is_let_go(tmp_path, monkeypatch):
     must not take the half it has for the whole."""
     import aiohttp
 
-    from oarlink import web as web_mod
+    from oarlink.web import files
 
     sessions = tmp_path / "sessions"
     session_id = with_session(sessions)
     (sessions / f"{session_id}.seat.csv").write_bytes(os.urandom(24_000_000))  # more than the buffers hold
-    monkeypatch.setattr(web_mod._Outgoing, "PATIENCE_S", 0.5)
+    monkeypatch.setattr(files.Outgoing, "PATIENCE_S", 0.5)
     write_zip, ended = session_backup.write_zip, threading.Event()
 
     def watched(*args):

@@ -15,7 +15,8 @@ from weblogin import log_in
 from oarlink import recording
 from oarlink import settings as settings_mod
 from oarlink import web as web_mod
-from oarlink.web import COOKIE, HEALTH, LOGIN_S, OPEN, RESTORE, WebServer, _from_this_pi, pin_guard
+from oarlink.web import COOKIE, HEALTH, LOGIN_S, OPEN, RESTORE, WebServer, access, pin_guard
+from oarlink.web.security import from_this_pi
 
 WEB = Path(web_mod.__file__).parent
 
@@ -125,7 +126,7 @@ def test_many_wrong_pins_at_once_get_no_more_than_five_checks(tmp_path, monkeypa
         time.sleep(0.01)
         return False
 
-    monkeypatch.setattr(web_mod, "verify_pin", verify)
+    monkeypatch.setattr(access, "verify_pin", verify)
 
     async def scenario(client, h):
         answers = await asyncio.gather(
@@ -190,8 +191,8 @@ def test_health_is_for_the_pi_itself(tmp_path):
         assert set(r) == {"ok", "version", "state", "session_running"}
 
     visit(make(tmp_path), scenario)
-    assert _from_this_pi("127.0.0.1") and _from_this_pi("::1")
-    assert not _from_this_pi("192.168.1.20") and not _from_this_pi(None)
+    assert from_this_pi("127.0.0.1") and from_this_pi("::1")
+    assert not from_this_pi("192.168.1.20") and not from_this_pi(None)
 
 
 class Rowing:

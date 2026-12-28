@@ -5,7 +5,7 @@ Until then Oarlink read every setting once, at the start, so filling in a body w
 everything. Only what is built at the start needs that: the rower, the sensors, the radios and what
 the apps connect to. The coach's numbers, the uploads, Claude's report and the AI assistants' access
 are changed while Oarlink runs. The web page saves each change as it is made; what still waits for a
-restart is in `needs_restart` (web/__init__.py), and the page offers one.
+restart is in `needs_restart` (web/base.py), and the page offers one.
 """
 
 from __future__ import annotations

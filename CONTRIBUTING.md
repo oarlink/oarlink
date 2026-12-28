@@ -76,7 +76,7 @@ src/oarlink/
                                intervals.icu and Strava, Claude's report, Peloton classes
   known_devices.py, devices_view.py
                                My devices, and the Devices page
-  web/                         the web pages, and their translations (web/lang)
+  web/                         the web pages, their translations (web/lang), and the server: a file per subject
 deploy/                        the installer, service, udev and polkit rules, upkeep scripts
 tests/                         unit and replay tests
 ```

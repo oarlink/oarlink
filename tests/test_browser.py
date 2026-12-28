@@ -22,7 +22,7 @@ import pytest
 from test_coach_page import rowed_session
 
 from oarlink import settings
-from oarlink.web import COOKIE, _token_hash, hash_pin, verify_pin
+from oarlink.web import COOKIE, hash_pin, token_hash, verify_pin
 
 REQUIRED = os.environ.get("OARLINK_BROWSER_TESTS") == "1"
 try:
@@ -78,7 +78,7 @@ class Oarlink:
         change(s)
         path = folder / "settings.toml"
         settings.save(s, path)
-        logins = {_token_hash(TOKEN): time.time() + 3600}
+        logins = {token_hash(TOKEN): time.time() + 3600}
         (folder / "web-logins.json").write_text(json.dumps(logins))
         self.url = f"http://127.0.0.1:{port}"
         self.log = (folder / "log.txt").open("wb")
