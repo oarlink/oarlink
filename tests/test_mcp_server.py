@@ -7,6 +7,7 @@ from test_coach_page import rowed_session
 from test_web import PIN, run
 
 from oarlink import mcp_server
+from oarlink.people import People
 
 
 def test_only_the_home_network_and_only_the_key(tmp_path):
@@ -162,3 +163,40 @@ def test_the_page_shows_the_dates_and_removes_the_key(tmp_path):
         ).status == 401
 
     run(scenario, tmp_path, sessions_dir=sessions, tweak=lambda s: setattr(s.mcp, "enabled", True))
+
+
+def test_everyone_has_a_key_for_their_own_sessions(tmp_path):
+    """Until 28 Dec 2026 there was one key, for the first person's sessions only."""
+    people = People(tmp_path / "state" / "sessions", tmp_path)
+    two = people.add("Bo", own="Ann")
+    for person in ("1", two):
+        people.folder(person).mkdir(parents=True)
+        people.secrets(person).mkdir(parents=True, exist_ok=True)
+    rowed_session(people.folder(two))
+    ask = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "search_sessions"}}
+
+    async def scenario(client, origin):
+        h = {"Origin": origin}
+
+        async def rows(key):
+            r = await client.post("/mcp", json=ask, headers={"Authorization": f"Bearer {key}"})
+            if r.status != 200:
+                return r.status
+            return len((await r.json())["result"]["structuredContent"]["sessions"])
+
+        async def key_of(person):
+            assert (await client.post("/api/people/choose", json={"person": person}, headers=h)).status == 200
+            return (await (await client.post("/api/mcp/key", json={}, headers=h)).json())["key"]
+
+        assert (await client.post("/api/login", json={"pin": PIN}, headers=h)).status == 200
+        bo, ann = await key_of(two), await key_of("1")
+        assert (await rows(bo), await rows(ann)) == (1, 0)  # whoever rows
+        assert (await client.post("/api/mcp/remove", json={}, headers=h)).status == 200  # Ann's
+        assert (await rows(bo), await rows(ann)) == (1, 401)
+        assert (await client.post("/api/people/remove", json={"person": two}, headers=h)).status == 200
+        assert await rows(bo) == 401  # who is removed takes their assistant along
+
+    run(
+        scenario, tmp_path, sessions_dir=people.base, people=people,
+        tweak=lambda s: setattr(s.mcp, "enabled", True),
+    )  # fmt: skip

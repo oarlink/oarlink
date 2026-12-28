@@ -83,7 +83,9 @@
     for (const el of document.querySelectorAll(".whose")) {
       el.hidden = !several || !now;
       if (several && now) {
-        el.textContent = window.oarlinkLang.keep(tr("These are the settings of {0}, who rows now. For someone else: choose them on Live first.")
+        el.textContent = window.oarlinkLang.keep(tr(el.dataset.key
+          ? "This key is for the sessions of {0}, who rows now. For someone else's: choose them on Live first."
+          : "These are the settings of {0}, who rows now. For someone else: choose them on Live first.")
           .replace("{0}", now.guest ? tr("Guest") : now.name));
       }
     }

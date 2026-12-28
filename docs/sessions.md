@@ -33,7 +33,7 @@ Does someone else row on this rower too? Add them under **Settings, People**. Fr
 - Sessions and Progress show those of who rows now.
 - A guest's sessions are kept apart and go nowhere.
 - The PIN is the same for everyone: this keeps your rows apart, not secret.
-- An AI assistant (MCP) and Peloton's classes belong to the first person.
+- An AI assistant (MCP) reads the sessions of whose key it has: choose yourself on Live, then make your key in Settings. Peloton's classes belong to the first person.
 
 With one person nothing of this shows.
 

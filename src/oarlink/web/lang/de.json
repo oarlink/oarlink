@@ -1679,6 +1679,7 @@
   "This device": "Dieses Gerät",
   "This device can't speak the cues: check its text-to-speech settings": "Dieses Gerät kann die Hinweise nicht sprechen: prüfe seine Einstellungen für die Sprachausgabe",
   "This is not a zip file, or it is damaged.": "Das ist keine Zip-Datei, oder sie ist beschädigt.",
+  "This key is for the sessions of {0}, who rows now. For someone else's: choose them on Live first.": "Dieser Schlüssel gilt für die Einheiten von {0}, der Person, die jetzt rudert. Für die von jemand anderem: wähle diese Person zuerst auf der Live-Seite.",
   "This page needs the secure address to read the phone's motion: <0/>. The phone asks once whether to trust Oarlink's own certificate.": "Diese Seite braucht die sichere Adresse, um die Bewegung des Telefons zu lesen: <0/>. Das Telefon fragt einmal, ob es Oarlinks eigenem Zertifikat vertrauen soll.",
   "This phone gives no motion here. Try another browser, such as Chrome or Safari.": "Dieses Telefon liefert hier keine Bewegung. Versuche einen anderen Browser, etwa Chrome oder Safari.",
   "this Pi doesn't have the part that installs them": "diesem Pi fehlt der Teil, der sie installiert",

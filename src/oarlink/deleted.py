@@ -36,11 +36,12 @@ def _files(directory: Path) -> dict[str, list[Path]]:
 
 
 def _since(paths: list[Path]) -> float:
-    """When they were put there: move_aside gives them that time."""
+    """When they were put there: move_aside gives them that time. Linux notes it too (ctime), which counts
+    for what an Oarlink up to 0.2.1 put there: those files still have the time of the row."""
     times = []
     for p in paths:
         try:
-            times.append(p.stat().st_mtime)
+            times.append(max(p.stat().st_mtime, p.stat().st_ctime))
         except FileNotFoundError:
             continue
     return max(times, default=0.0)

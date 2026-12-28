@@ -47,6 +47,7 @@ def run(scenario, tmp_path, **kw):
     known = kw.pop("known", None)
     sessions_dir = kw.pop("sessions_dir", None)
     apply_live = kw.pop("apply_live", None)
+    people = kw.pop("people", None)
     if "tweak" in kw:
         kw.pop("tweak")(s)
     server = WebServer(
@@ -57,6 +58,7 @@ def run(scenario, tmp_path, **kw):
         },
         settings=s,
         settings_path=path,
+        people=people,
         restart=restart,
         run_command=run_command,
         updater=updater,

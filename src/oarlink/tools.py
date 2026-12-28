@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from . import settings as settings_mod
+from .people import GUEST, People
 from .services import destinations, pages_language_of, peloton_paths, settings_dir
 
 PIN_TRIES = 5
@@ -148,6 +149,27 @@ def setup_claude(args: argparse.Namespace) -> int:
     return 0
 
 
+def _people(args: argparse.Namespace, s: settings_mod.Settings) -> People:
+    return People(Path(s.sessions.directory), settings_dir(args), s.people.current)
+
+
+def _links_of_who_rows(args: argparse.Namespace) -> Path:
+    """The folder for a link to intervals.icu or Strava: of who rows now, as on the web page; said when
+    there is a choice."""
+    people = _people(args, settings_mod.load(args.config))
+    if people.several():
+        who = "the guest" if people.current == GUEST else people.name(people.current)
+        print(f"This is for {who}, who rows now. For someone else: choose them on Live first.\n")
+    folder = people.secrets()
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    return folder
+
+
+def _said_if_off(args: argparse.Namespace, service: str) -> None:
+    if not getattr(settings_mod.load(args.config).uploads, service):
+        print("Sending is still switched off: turn it on in Settings, Sessions and services.")
+
+
 async def _setup_intervals(args: argparse.Namespace) -> int:
     import time
 
@@ -155,11 +177,12 @@ async def _setup_intervals(args: argparse.Namespace) -> int:
 
     from .uploads import IntervalsIcu, save_secret
 
+    folder = _links_of_who_rows(args)
     print("intervals.icu: Settings, Developer settings, API key.")
     key = getpass.getpass("API key: ").strip()
     if not key:
         return 1
-    path = settings_dir(args) / "intervals.json"
+    path = folder / "intervals.json"
     secret = {"api_key": key, "since": time.time()}
     trial = path.with_name("intervals-new.json")  # a key that works stays until the new one does too
     save_secret(trial, secret)
@@ -173,6 +196,7 @@ async def _setup_intervals(args: argparse.Namespace) -> int:
         trial.unlink(missing_ok=True)
     save_secret(path, secret)
     print(f"Saved in {path}. Sessions rowed from now on go to intervals.icu as {name}.")
+    _said_if_off(args, "intervals")
     return 0
 
 
@@ -183,6 +207,7 @@ async def _setup_strava(args: argparse.Namespace) -> int:
 
     from . import uploads
 
+    folder = _links_of_who_rows(args)
     print("Strava: you need your own API application, from https://www.strava.com/settings/api")
     print("(Authorization Callback Domain: localhost). Its Client ID and Client Secret, please.")
     client_id = input("Client ID: ").strip()
@@ -203,7 +228,7 @@ async def _setup_strava(args: argparse.Namespace) -> int:
         except Exception as exc:
             print(f"Strava did not accept the code ({exc}).", file=sys.stderr)
             return 1
-        path = settings_dir(args) / "strava.json"
+        path = folder / "strava.json"
         uploads.save_secret(
             path,
             {
@@ -220,6 +245,7 @@ async def _setup_strava(args: argparse.Namespace) -> int:
         except Exception:  # saved all the same: only the name is missing
             who = ""
     print(f"Saved in {path}. Sessions rowed from now on go to Strava{who}.")
+    _said_if_off(args, "strava")
     print(
         "Switch off other uploads of the same sessions (the SmartRow app's own Strava link),"
         " or they arrive twice."
@@ -227,25 +253,26 @@ async def _setup_strava(args: argparse.Namespace) -> int:
     return 0
 
 
-def _is_there(directory: Path, session_id: str) -> bool:
+def _whose(people: People, session_id: str) -> str | None:
+    """Who rowed that session, looked for with who rows now first; None, and said, when nobody did."""
     from . import recording
 
-    try:
-        found = recording.session_path(directory, session_id).is_file()
-    except ValueError:
-        found = False
-    if not found:
-        print(f"There is no session {session_id} in {directory}.", file=sys.stderr)
-    return found
+    if recording.ID_PATTERN.fullmatch(session_id):
+        for person in dict.fromkeys([people.current, *people.ids()]):
+            if recording.session_path(people.folder(person), session_id).is_file():
+                return person
+    where = "of anybody here" if people.several() else f"in {people.folder()}"
+    print(f"There is no session {session_id} {where}.", file=sys.stderr)
+    return None
 
 
-async def _upload(args: argparse.Namespace, s: settings_mod.Settings) -> int:
+async def _upload(args: argparse.Namespace, s: settings_mod.Settings, folder: Path, links: Path) -> int:
     import aiohttp
 
     from .uploads import Uploader
 
     code = pages_language_of(s).code
-    uploader = Uploader(Path(s.sessions.directory), destinations(args, s), language=lambda: code)
+    uploader = Uploader(folder, destinations(args, s, links), language=lambda: code)
     ready = [d for d in uploader.destinations if d.configured()]
     if not ready:
         print("No destination is set up (--setup-intervals, --setup-strava).", file=sys.stderr)
@@ -275,16 +302,18 @@ def run(args: argparse.Namespace) -> int | None:
     if not (args.upload or args.fit or args.tcx):
         return None
     s = settings_mod.load(args.config)
+    people = _people(args, s)
+    session_id = args.upload or (args.fit or args.tcx)[0]
+    if (person := _whose(people, session_id)) is None:
+        return 1
     if args.fit or args.tcx:
         from . import fit, recording, tcxfile
 
-        session_id, out = args.fit or args.tcx
-        if not _is_there(Path(s.sessions.directory), session_id):
-            return 1
-        record = recording.read(Path(s.sessions.directory), session_id)
+        out = (args.fit or args.tcx)[1]
+        record = recording.read(people.folder(person), session_id)
         Path(out).write_bytes(fit.build(record) if args.fit else tcxfile.build(record))
         print(f"Wrote {out}")
         return 0
-    if not _is_there(Path(s.sessions.directory), args.upload):
-        return 1
-    return asyncio.run(_upload(args, s))
+    # to their own accounts, and only where they have it switched on
+    mine = people.settings_of(person, s)
+    return asyncio.run(_upload(args, mine, people.folder(person), people.secrets(person)))

@@ -444,7 +444,7 @@ class WebServer:
         self.people = people
         self._sessions_dir = sessions_dir
         self._views: dict[Path, SessionViews] = {}  # per sessions folder (people.py)
-        self._mcp_server: Any = None  # made at the first MCP request (mcp_server.McpServer)
+        self._mcp_servers: dict[Path, Any] = {}  # per sessions folder, made when first asked (mcp_server)
         self.settings = settings
         self.settings_path = settings_path
         self.restart = restart
@@ -1339,25 +1339,39 @@ class WebServer:
         if not mcp_server.from_home(request.remote):
             log.warning("Refused an MCP request from %s (not the home network)", request.remote)
             return self._json({"error": "only from the home network"}, 403)
-        if not mcp_server.key_ok(self.secrets_dir, request.headers.get("Authorization", "")):
+        header = request.headers.get("Authorization", "")
+        if (whose := await asyncio.to_thread(self._whose_key, header)) is None:
             return web.json_response({"error": "the key from Settings, AI assistants, please"}, status=401,
                                      headers={"WWW-Authenticate": 'Bearer realm="oarlink"'})  # fmt: skip
+        links, folder = whose
         try:
-            await asyncio.to_thread(mcp_server.note_use, self.secrets_dir)
+            await asyncio.to_thread(mcp_server.note_use, links)
         except OSError as exc:  # the answer matters more than the date
             log.warning("Could not note the MCP key's use: %s", exc)
         try:
             message = await request.json()
         except (json.JSONDecodeError, UnicodeDecodeError):
             return self._json(mcp_server._error(None, -32700, "not JSON"), 400)
-        if self._mcp_server is None:
-            assert self._sessions_dir is not None
-            own = self._views_of(self._sessions_dir)  # the first person's: an assistant is somebody's own
-            self._mcp_server = mcp_server.McpServer(own.directory, own)
-        answer = await self._mcp_server.handle(message)
+        if folder not in self._mcp_servers:
+            self._mcp_servers[folder] = mcp_server.McpServer(folder, self._views_of(folder))
+        answer = await self._mcp_servers[folder].handle(message)
         if answer is None:
             return web.Response(status=202)
         return self._json(answer)
+
+    def _whose_key(self, header: str) -> tuple[Path, Path] | None:
+        """Everyone has a key of their own, for their own sessions, whoever rows: the folders with the
+        links and the sessions of whose key this is."""
+        from .. import mcp_server
+
+        p = self.people
+        assert self._sessions_dir is not None
+        everyone = (
+            [(self.secrets_dir, self._sessions_dir)]
+            if p is None
+            else [(p.secrets(i), p.folder(i)) for i in p.ids()]
+        )
+        return next((x for x in everyone if mcp_server.key_ok(x[0], header)), None)
 
     async def _mcp_get(self, request: web.Request) -> web.Response:
         return web.Response(status=405, headers={"Allow": "POST"})  # no event stream: answers come as JSON
@@ -1368,29 +1382,29 @@ class WebServer:
         refused = self._need_login(request)
         if refused:
             return refused
-        return self._json({"enabled": self.settings.mcp.enabled, **mcp_server.key_info(self.secrets_dir)})
+        return self._json({"enabled": self.settings.mcp.enabled, **mcp_server.key_info(self.links_dir)})
 
     async def _mcp_remove(self, request: web.Request) -> web.Response:
-        """The key removed: every assistant is refused until a new one is made."""
+        """The key of who rows now removed: their assistants are refused until a new one is made."""
         from .. import mcp_server
 
         refused = self._need_login(request)
         if refused:
             return refused
         await self._body(request)
-        await asyncio.to_thread(mcp_server.remove_key, self.secrets_dir)
+        await asyncio.to_thread(mcp_server.remove_key, self.links_dir)
         log.info("The key for AI assistants was removed")
         return self._json({"ok": True})
 
     async def _mcp_key(self, request: web.Request) -> web.Response:
-        """A new key, shown once; the old one stops working."""
+        """A new key for who rows now, shown once; their old one stops working."""
         from .. import mcp_server
 
         refused = self._need_login(request)
         if refused:
             return refused
         await self._body(request)
-        key = await asyncio.to_thread(mcp_server.new_key, self.secrets_dir)
+        key = await asyncio.to_thread(mcp_server.new_key, self.links_dir)
         log.info("A new key for AI assistants was made; the old one no longer works")
         return self._json({"key": key})
 

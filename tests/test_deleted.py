@@ -53,9 +53,13 @@ def test_for_good_and_only_what_is_in_the_folder(two):
 
 
 def test_after_a_month_they_go_by_themselves(two):
-    folder, saved, dropped = two
+    folder, saved, _ = two
+    # as 0.2.1 left it, which gave the files no time: rowed long ago, deleted just now
     old = time.time() - (deleted.KEEP_DAYS + 1) * deleted.DAY_S
     for path in (folder / recording.DISCARDED).glob(f"{saved}.*"):
         os.utime(path, (old, old))
-    assert deleted.tidy(folder) == 1
-    assert [x["id"] for x in deleted.listed(folder)] == [dropped]
+    assert deleted.tidy(folder) == 0
+    assert all(x["days_left"] == deleted.KEEP_DAYS for x in deleted.listed(folder))
+    assert deleted.tidy(folder, time.time() + (deleted.KEEP_DAYS - 1) * deleted.DAY_S) == 0
+    assert deleted.tidy(folder, time.time() + (deleted.KEEP_DAYS + 1) * deleted.DAY_S) == 2
+    assert deleted.listed(folder) == []

@@ -13,6 +13,7 @@ from test_uploads import save_session
 from oarlink import __main__ as main_mod
 from oarlink import settings, tools, uploads, web
 from oarlink.peloton import auth, plans
+from oarlink.people import People
 
 SESSION = "2026-12-28T100000"
 
@@ -347,6 +348,50 @@ def test_a_session_is_sent_where_it_is_set_up(config, monkeypatch, capsys):
     assert run(config, "--upload", SESSION) == 0
     assert sent == [(SESSION, b".FIT")]
     assert f"session {SESSION} sent" in capsys.readouterr().out
+
+
+def test_a_session_of_someone_else_goes_to_their_own_account(config, tmp_path, monkeypatch, capsys):
+    """Until 28 Dec 2026 these looked only in the first person's folder."""
+    s = settings.load(config)
+    people = People(Path(s.sessions.directory), config.parent)
+    two = people.add("Bo", own="Ann")
+    folder = people.folder(two)
+    folder.mkdir(parents=True)
+    save_session(folder, SESSION)
+    assert run(config, "--fit", SESSION, str(tmp_path / "a.fit")) == 0
+
+    uploads.save_secret(config.parent / "intervals.json", {"api_key": "Ann's", "since": 1.0})
+    assert run(config, "--upload", SESSION) == 1  # not to the first person's
+    assert "No destination" in capsys.readouterr().err
+
+    s = people.switch(two, s)
+    s.uploads.intervals = True
+    settings.save(s, config)
+    sent = []
+
+    async def send(self, _http, record, _data):
+        sent.append((record["id"], self.path))
+        return {"id": "i1"}
+
+    monkeypatch.setattr(uploads.IntervalsIcu, "send", send)
+    uploads.save_secret(people.secrets(two) / "intervals.json", {"api_key": "Bo's", "since": 1.0})
+    assert run(config, "--upload", SESSION) == 0
+    assert sent == [(SESSION, people.secrets(two) / "intervals.json")]
+    assert run(config, "--upload", "2020-01-01T000000") == 1
+    assert "of anybody here" in capsys.readouterr().err
+
+
+def test_a_link_is_for_who_rows_now(config, typed, monkeypatch, capsys):
+    s = settings.load(config)
+    people = People(Path(s.sessions.directory), config.parent)
+    two = people.add("Bo", own="Ann")
+    settings.save(people.switch(two, s), config)
+    intervals_says(monkeypatch, "Bo R.")
+    typed(["key"])
+    assert run(config, "--setup-intervals") == 0
+    assert (people.secrets(two) / "intervals.json").exists() and saved(config, "intervals.json") is None
+    out = capsys.readouterr().out
+    assert "for Bo, who rows now" in out and "still switched off" in out  # off for someone new
 
 
 # ---------------------------------------------------------------------- the start itself
