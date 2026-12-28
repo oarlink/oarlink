@@ -27,6 +27,8 @@ def test_an_older_file_and_a_missing_one_are_named(tmp_path, caplog):
     install(tmp_path)
     assert outdated(tmp_path, DEPLOY) == [] and not caplog.text
     unit = tmp_path / FILES["oarlink.service"]
+    unit.write_text("# another remark\n\n" + unit.read_text(encoding="utf-8"), encoding="utf-8")
+    assert outdated(tmp_path, DEPLOY) == []  # what it does is the same
     unit.write_text(unit.read_text(encoding="utf-8").replace("NotifyAccess=main\n", ""), encoding="utf-8")
     (tmp_path / FILES["oarlink-update"]).unlink()
     assert outdated(tmp_path, DEPLOY) == [

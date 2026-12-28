@@ -47,6 +47,11 @@ PROBLEM = (
 )
 
 
+def _works(data: bytes) -> list[bytes]:
+    """The lines that do something: another remark in a file is no reason to run a command with sudo."""
+    return [x.rstrip() for x in data.splitlines() if x.strip() and not x.lstrip().startswith(b"#")]
+
+
 def outdated(root: Path = Path("/"), shipped: Path | None = None) -> list[str]:
     """The installed files that differ from this version's, or are missing. Empty where Oarlink is
     not installed as a service (a developer's computer)."""
@@ -66,7 +71,7 @@ def outdated(root: Path = Path("/"), shipped: Path | None = None) -> list[str]:
             installed = b""
         except OSError:
             continue
-        if installed.replace(b"\r\n", b"\n") != mine.replace(b"\r\n", b"\n"):
+        if _works(installed) != _works(mine):
             out.append("/" + place)
     if out:
         log.warning("System files from another version of Oarlink: %s", ", ".join(out))
