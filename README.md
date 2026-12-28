@@ -26,7 +26,7 @@ Most rowing machines talk to one app at a time, and each app wants its own conne
 - **A coach that watches your stroke.** It finds your harder efforts by itself, cues you during them, and sums up each session. With a seat sensor or a phone on the handle it also times the parts of the stroke.
 - **Every session kept.** Saved on the Pi as FIT and TCX, uploaded to intervals.icu and Strava, with progress over weeks on the web page. Download them all as one file, and put them back on another Pi.
 - **For everyone at home.** Does more than one person row? Tap your tile before you row: everyone has their own sessions, progress, coach and links.
-- **Set up in the browser.** Open the Pi's page on your tablet: a short setup, then a live screen to row with. No app to install. In English or Dutch, as your browser is set; [another language](https://github.com/oarlink/oarlink/blob/main/CONTRIBUTING.md#languages) is one file to translate.
+- **Set up in the browser.** Open the Pi's page on your tablet: a short setup, then a live screen to row with. No app to install. In English, Dutch or German, as your browser is set; [another language](https://github.com/oarlink/oarlink/blob/main/CONTRIBUTING.md#languages) is one file to translate.
 - **Yours.** Everything stays on the Pi unless you link a service. Open source, GPL-3.0.
 
 <p align="center">

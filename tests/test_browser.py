@@ -180,7 +180,7 @@ def test_a_page(browser, waiting, place, size):
 
 
 # A name, a date already in the language, and the device's own words: what may stand there untranslated
-NAMES = re.compile(r"^(replay:|\w{2} \d+ \w+$|\d+ \w+$|SmartRow|smartrow|Nederlands$)")
+NAMES = re.compile(r"^(replay:|\w{2} \d+ \w+\.?$|\d+ \w+\.?$|SmartRow|smartrow|Nederlands$|Deutsch$)")
 
 
 @pytest.mark.parametrize("code", lang_keys.codes())

@@ -44,7 +44,7 @@ The pages are written in English. In another language, `web/lang.js` puts the tr
 
 - **A new or changed text on a page** needs its line in each file in `web/lang/`. `python tests/lang_keys.py --fill` puts what is missing there with an empty translation, and the tests fail until it is filled in. Can't write the language? Say so in the pull request.
 - **A new language** is one file, and nothing else in the code:
-  1. `python tests/lang_keys.py --new de Deutsch de-DE` makes `web/lang/de.json` with every text the pages can show, still empty. Check `decimal` and `thousands`, and give the language's own words under `terms`: Claude writes its report with them.
+  1. `python tests/lang_keys.py --new fr Français fr-FR` makes `web/lang/fr.json` with every text the pages can show, still empty. Check `decimal` and `thousands`, and give the language's own words under `terms`: Claude writes its report with them.
   2. Translate the values. An empty one shows the English, so you can look at the pages along the way: the language is in the list at once.
   3. `python -m pytest tests/test_lang.py tests/test_browser.py` checks it as it does the others: nothing missing, each hole and tag in place, no English left in what the coach says, and every page on a phone, a tablet and a computer.
   4. Name it in the README and in `docs/settings.md`.
