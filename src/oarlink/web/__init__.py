@@ -457,7 +457,7 @@ class WebServer:
         self.pins = PinGuard(clock)
         from ..connections import StravaLinker
 
-        self.strava = StravaLinker(self.secrets_dir)
+        self.strava = StravaLinker(self.links_dir)  # of who rows; _choose_person keeps it so
         self._runner: web.AppRunner | None = None
         self.app = self._build()
 

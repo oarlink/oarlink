@@ -66,7 +66,9 @@ ANT_CHECK_S = 1.0  # how often a lost ANT+ stick is looked for
 IDLE_RESTART_S = 300.0  # a restart Oarlink decides on itself waits until nobody rowed for this long
 ANT_BACK_CHECKS = 5  # seen this many times in a row before it counts as back
 
-TIDY_EVERY_S = 6 * 3600.0  # sessions deleted long ago are erased
+# Sessions deleted long ago are erased: first when the start is over, as a Pi that is switched off after
+# each row never runs for hours. (A Pi's clock that isn't set yet is behind, so nothing goes too soon.)
+TIDY_FIRST_S, TIDY_EVERY_S = 600.0, 6 * 3600.0
 
 
 def _rssi(owner: Any) -> int | None:
@@ -410,6 +412,7 @@ class Runtime:
         """Each part in its turn: what comes later uses what came before."""
         lay = self._choose_radios()
         self.people = People(self.sessions_dir, settings_dir(self.args), self.settings.people.current)
+        self.settings = self.people.at_start(self.settings)
         self._make_bridges(lay)  # before the rower, which is read through one
         self._make_session()
         self._make_ble_outputs(lay)
@@ -782,9 +785,10 @@ class Runtime:
         self.background.append(self._tidy_people)
 
     async def _tidy_people(self) -> None:
+        await asyncio.sleep(TIDY_FIRST_S)
         while True:
-            await asyncio.sleep(TIDY_EVERY_S)  # not at the start: the clock may not be set yet
             await asyncio.to_thread(self.people.tidy)
+            await asyncio.sleep(TIDY_EVERY_S)
 
     def _place_session(self) -> Path:
         """A session begins: the folder of who rows, for it and for all that is written beside it."""

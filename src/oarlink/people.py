@@ -95,7 +95,8 @@ class People:
     def _read(self) -> list[dict[str, Any]]:
         try:
             found = json.loads(self._path.read_text(encoding="utf-8"))["people"]
-            people = [p for p in found if isinstance(p["id"], str) and isinstance(p["name"], str)]
+            people = [p for p in found if str(p["id"]).isdecimal() and isinstance(p["name"], str)]
+            people = [{**p, "id": str(p["id"])} for p in people]
         except (OSError, ValueError, KeyError, TypeError):
             people = []
         if not any(p["id"] == FIRST for p in people):
@@ -154,7 +155,7 @@ class People:
         with self._lock:
             first = self._get(FIRST)
             assert first is not None
-            if len(self._people) >= 1 and sum("removed" not in p for p in self._people) >= MOST:
+            if sum("removed" not in p for p in self._people) >= MOST:
                 raise PeopleError(f"There is room for {MOST} people.")
             mine = first["name"] or self._good(own, FIRST)
             if mine.casefold() == " ".join(name.split()).casefold():
@@ -180,7 +181,9 @@ class People:
             found = self._get(person)
             if found is None or person == FIRST:
                 raise PeopleError("The first person can't be removed, only renamed.")
-            if person == self.current:
+            # Also with a guest rowing and nobody else left: without tiles there is no way back from the guest
+            alone = sum("removed" not in p for p in self._people) == 2
+            if person == self.current or (alone and self.current != FIRST):
                 raise PeopleError("Choose someone else as who rows first.")
             found["removed"] = self.wall()
             self._write()
@@ -229,6 +232,20 @@ class People:
             for section, key in PERSONAL:
                 data[section][key] = _fresh()[f"{section}.{key}"]
             return from_dict(data)
+
+    def at_start(self, now: Settings) -> Settings:
+        """The settings name someone who isn't there (the list was lost, or put back from a copy): the
+        first person rows, with their own numbers where those were put away, else with the settings'."""
+        if self.known(now.people.current):
+            return now
+        log.warning(
+            "The settings name person %s, who is not there: the first person rows", now.people.current
+        )
+        if (self._get(FIRST) or {}).get("kept"):
+            return self.settings_of(FIRST, now)
+        data = asdict(now)
+        data["people"]["current"] = FIRST
+        return from_dict(data)
 
     def switch(self, person: str, now: Settings) -> Settings:
         """The settings for when this person rows; those of now are put away first."""

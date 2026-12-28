@@ -133,10 +133,14 @@ def report(
     def data(value: Any) -> str:
         return json.dumps(value, indent=1, ensure_ascii=False, default=str)
 
+    if "people" in status:  # who rows here: their names say who you are
+        people = status["people"]
+        rows = [{**p, "name": "(set)" if p.get("name") else ""} for p in people.get("list", [])]
+        status = {**status, "people": {**people, "list": rows}}
     before = _read(str(state / BEFORE_FILE))
     parts = [
-        f"Oarlink's report of {time.strftime('%Y-%m-%d %H:%M')}. Your PIN, keys, goal and body numbers are "
-        "not in it, and addresses are cut short. Read it through before you share it.\n",
+        f"Oarlink's report of {time.strftime('%Y-%m-%d %H:%M')}. Your PIN, keys, names, goal and body "
+        "numbers are not in it, and addresses are cut short. Read it through before you share it.\n",
         part("Runs on", "\n".join(f"{k}: {v}" for k, v in system().items())),
         part("Alerts", "\n".join(problems)),
         part("Bluetooth radios", "\n".join(str(r) for r in radios)),

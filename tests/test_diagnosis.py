@@ -56,7 +56,13 @@ def test_a_report(tmp_path, monkeypatch):
     s.web.pin_hash = "scrypt$secret"
     s.coach.weight_kg = 81.5
     s.claude.goal = "sub 8"
-    text = diagnosis.report(s, {"source": {"name": "SmartRow"}}, ["No place left"], ["hci1"], tmp_path)
+    who = {
+        "current": "2",
+        "list": [{"id": "1", "name": "Annabel"}, {"id": "guest", "name": "", "guest": True}],
+    }
+    status = {"source": {"name": "SmartRow"}, "people": who}
+    text = diagnosis.report(s, status, ["No place left"], ["hci1"], tmp_path)
+    assert "Annabel" not in text and '"current": "2"' in text and who["list"][0]["name"] == "Annabel"
     assert "line 4" in text and "line 1" not in text and "the run of now" in text
     assert "No place left" in text and '"name": "SmartRow"' in text and "Python: 3." in text
     assert not any(x in text for x in ("scrypt", "81.5", "sub 8"))

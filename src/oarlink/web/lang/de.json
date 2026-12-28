@@ -908,6 +908,7 @@
   "Needs the QZ Companion app on its tablet, or the tablet's IP address, under Oarlink and the Pi, Advanced in Settings.": "Braucht die App QZ Companion auf seinem Tablet, oder die IP-Adresse des Tablets, unter Oarlink und der Pi, Erweitert in den Einstellungen.",
   "never": "nie",
   "New best": "Neuer Bestwert",
+  "New best in your last row: {0}.": "Neuer Bestwert in deiner letzten Einheit: {0}.",
   "New bests in your last row: {0}.": "Neue Bestwerte in deiner letzten Einheit: {0}.",
   "New PIN, 6 to 12 digits": "Neue PIN, 6 bis 12 Ziffern",
   "Newest": "Neueste",

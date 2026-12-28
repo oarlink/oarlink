@@ -611,7 +611,11 @@ def progress_findings(points: list[dict[str, Any]], weeks: int | None, now: floa
         )
     news = new_bests(points)
     if news:
-        out.append(f"New bests in your last row: {', '.join(news)}.")
+        out.append(
+            f"New best in your last row: {news[0]}."
+            if len(news) == 1
+            else f"New bests in your last row: {', '.join(news)}."
+        )
     return out
 
 

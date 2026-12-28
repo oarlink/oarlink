@@ -95,6 +95,51 @@ def test_removed_and_back_and_gone(home):
     assert p.add("Bo") == "2"
 
 
+def test_the_last_other_person_stays_while_a_guest_rows(home):
+    """Until 28 Dec 2026 that left Oarlink on the guest, with the tiles gone: no way back to your own."""
+    p = of(home)
+    two = p.add("Bo", own="Ann")
+    p.current = GUEST
+    with pytest.raises(PeopleError, match="Choose someone else"):
+        p.remove(two)
+    assert p.several() and p.known(GUEST)
+    p.current = FIRST
+    p.remove(two)
+    assert not p.several()
+
+
+def test_settings_that_name_someone_who_is_not_there(home):
+    """The list was lost and the settings say person 2: the first person rows, and a new person does not
+    get the numbers that stood in the settings."""
+    s = settings_mod.Settings()
+    s.people.current, s.coach.ftp_w = "2", 180
+    p = of(home, current=s.people.current)
+    s = p.at_start(s)
+    assert (p.current, s.people.current, s.coach.ftp_w) == (FIRST, FIRST, 180)
+    assert p.at_start(s) is s
+    new = p.add("Bo", own="Ann")
+    assert p.switch(new, s).coach.ftp_w == 0
+    # with the first person's own numbers put away: those
+    s.people.current = "9"
+    assert p.at_start(s).coach.ftp_w == 180 and p.at_start(s).people.current == FIRST
+
+
+def test_an_id_made_by_hand_is_left_out(home):
+    people = [{"id": "1", "name": "Ann"}, {"id": "bo", "name": "Bo"}, {"id": 3, "name": "Cy"}]
+    (home / "state" / "people.json").write_text(json.dumps({"people": people}))
+    p = of(home)
+    assert p.ids() == ["1", "3", GUEST] and p.add("Di") == "4"
+
+
+def test_strava_is_linked_for_who_rows_also_after_a_restart(home):
+    """Until 28 Dec 2026 it went to the first person's folder then: their sessions to another's Strava."""
+    p = of(home)
+    two = p.add("Bo", own="Ann")
+    p.current = two  # as the settings said at the start
+    server = make(home, people=p, sessions_dir=p.base)
+    assert server.strava.directory == p.secrets(two) != server.secrets_dir
+
+
 def test_a_damaged_list_leaves_the_first_person(home):
     (home / "state" / "people.json").write_text("{")
     p = of(home, current="7")
