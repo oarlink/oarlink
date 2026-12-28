@@ -41,7 +41,7 @@ from .services import (
     mqtt_output,
     pages_language_of,
     peloton_paths,
-    secrets_dir,
+    settings_dir,
 )
 from .session import SessionManager
 from .sources import Source, UnavailableSource
@@ -409,7 +409,7 @@ class Runtime:
     async def _run(self) -> None:
         """Each part in its turn: what comes later uses what came before."""
         lay = self._choose_radios()
-        self.people = People(self.sessions_dir, secrets_dir(self.args), self.settings.people.current)
+        self.people = People(self.sessions_dir, settings_dir(self.args), self.settings.people.current)
         self._make_session()
         self._make_ble_outputs(lay)
         self._make_known_devices()
@@ -874,7 +874,7 @@ class Runtime:
         from .uploads import IntervalsIcu
 
         calendar = (
-            IntervalsIcu(secrets_dir(self.args) / "intervals.json")
+            IntervalsIcu(settings_dir(self.args) / "intervals.json")
             if self.settings.peloton.calendar
             else None
         )

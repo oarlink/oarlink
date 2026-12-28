@@ -11,7 +11,7 @@ from pathlib import Path
 import lang_keys
 import pytest
 
-from oarlink import curves, session_views, translate
+from oarlink import curves, devices_view, radio, radio_layout, session_views, settings, translate
 from oarlink.web import page_language
 
 CODES = lang_keys.codes()
@@ -258,4 +258,67 @@ def test_no_english_is_left_on_progress(code):
     texts = progress_texts()
     assert len(texts) > 30
     out, left = on_the_page(texts, code)
+    assert left == [], "\n".join(out)
+
+
+def device_texts():
+    """Every shape of the tiles on Devices, as the page joins them (28 Dec 2026: "Via de built-in radio")."""
+    found = set()
+    dongle = radio.Adapter(1, "hci1", "A8:29:DC:00:00:01", True)
+    own = radio.Adapter(0, "hci0", "B8:27:EB:00:00:01", False)
+    adapters = [[], [dongle, own], [own]]
+    names = ("Seat pod", "Temperature sensor", "Motion sensor", "ANT+ strap 50392", "Polar H10 07C4D837")
+    battery = {"percent": 19, "level": "low", "time": 1000.0}
+    batteries = [[], [{**battery, "name": n} for n in names]]
+    batteries.append([{**b, "stale": True, "time": 0.0} for b in batteries[1]])
+    sources = (None, "ant_strap", "ble_strap", "pm5_app", "rower")
+    kinds, seats = settings.SOURCE_KINDS, ("auto", "pod", "/dev/ttyUSB0")
+    for n in range(4 * len(kinds)):
+        s = settings.Settings()
+        s.source.kind, s.source.rower_address = kinds[n % len(kinds)], "E1:2B:3C:4D:5E:6F"
+        s.coach.seat_sensor, s.witmotion.enabled = seats[n % 3], True
+        s.heart_rate.ant_strap, s.heart_rate.ble_strap = n % 4 < 2, n % 4 in (1, 2)
+        s.outputs.heart_rate_sensor = s.outputs.ftms_bike = s.outputs.cps = True
+        beat, dbm, on = sources[n % 5], (-60, -73, -92)[n // 3 % 3], n % 2 == 0
+        status = {
+            "time": 1010.0,
+            "source": {"connected": on, "name": "SmartRow (chosen automatically)"},
+            "metrics": {
+                "heart_rate_bpm": 140 if beat else None,
+                "heart_rate_source": beat,
+                "stroke_rate_spm": 24.2,
+                "temperature_c": 16.2 if on else None,
+            },
+            "outputs": {
+                "ble": {
+                    "devices": [
+                        {"name": "Oarlink", "label": "FTMS rower", "apps": n % 3},
+                        {"label": "copy of the pulley", "state": "no place"},
+                    ]
+                },
+                "ANT+": {"failed": "no answer"} if n % 3 == 0 else {},
+            },
+        }
+        rows = radio_layout.capacity(s, adapters[n % 3])
+        signals = {"rower": dbm, "strap": dbm, "seat_pod": dbm}
+        view = devices_view.build(status, s, batteries[n % 3], rows, [], signals)
+        for t in view["devices"]:
+            found.update((t["role"], t["name"], t["state"], " · ".join(t["facts"])))
+            found.update([t["fix"]["label"]] if t["fix"] else [])
+        for a in view["apps"]:
+            found.update((a["what"], a["state"]))
+        for r in rows:
+            found.update([r["label"], *(r.get("missing") or [])])
+            for part in (r.get("apps"), r.get("reads")):
+                found.update(part["items"] if part else [])
+    return sorted(found - {""})
+
+
+@pytest.mark.parametrize("code", CODES)
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_no_english_is_left_on_devices(code):
+    texts = device_texts()
+    assert len(texts) > 80
+    out, left = on_the_page(texts, code)
+    left = [x for x in left if not x.startswith("Polar H10")]  # a name
     assert left == [], "\n".join(out)

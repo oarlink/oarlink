@@ -16,10 +16,10 @@ from .settings import Settings
 
 CURVE_KINDS = ("smartrow", "pm5", "pm_usb", "flywheel")  # rowers that give a force curve
 HEART_RATE_FROM = {
-    "ant_strap": "ANT+ strap",
-    "ble_strap": "Bluetooth strap",
-    "pm5_app": "via ErgData",
-    "rower": "the rower",
+    "ant_strap": "From the ANT+ strap",
+    "ble_strap": "From the Bluetooth strap",
+    "pm5_app": "Through ErgData",
+    "rower": "From the rower",
 }
 OTHER_BATTERIES = ("Seat pod", "Temperature sensor", "Motion sensor")
 MOTION_SEEN_S = 660.0  # the motion sensor is asked every 5 minutes
@@ -35,6 +35,23 @@ KIND_NAMES = {
     "flywheel": "Flywheel sensor",
     "waterrower_a1": "WaterRower A1",
     "fdf": "First Degree Fitness",
+    "ble_rower": "Rower",  # one of the brands below, found by itself
+    "domyos": "Domyos",
+    "echelon": "Echelon",
+    "fitshow": "FitShow",
+    "iconsole": "iConsole",
+    "kettler": "Kettler Coach S",
+    "fitplus": "Merach",
+    "nordictrack": "NordicTrack",
+    "pafers": "Pafers",
+    "proform": "ProForm",
+    "proform_750r": "ProForm 750R",
+    "proform_sport_rl": "ProForm Sport RL",
+    "proform_pfrw48120": "ProForm Sport RL",
+    "skandika": "Skandika Venn",
+    "sportsplus": "SportPlus",
+    "cardiofit": "SportPlus",
+    "sportstech": "Sportstech",
 }
 
 # What gets a rower to show up, on every page that waits for one: Live, Devices and the first setup
@@ -53,10 +70,14 @@ def wake_hint(kind: str) -> str:
     return WAKE.get(kind, WAKE_ANY)
 
 
-def signal_word(dbm: int) -> str:
-    """How a signal reads: good from -70 dBm, fair to -85, weak below (the pod worked at -92 on
-    21 Dec 2026, with a gap now and then)."""
-    return "good" if dbm >= -70 else "fair" if dbm >= -85 else "weak"
+def signal_text(dbm: int) -> str:
+    """How a signal reads, each a sentence of its own to translate: good from -70 dBm, fair to -85, weak
+    below (the pod worked at -92 on 21 Dec 2026, with a gap now and then)."""
+    if dbm >= -70:
+        return f"Good signal ({dbm} dBm)"
+    if dbm >= -85:
+        return f"Fair signal ({dbm} dBm)"
+    return f"Weak signal ({dbm} dBm)"
 
 
 def _battery(batteries: list[dict[str, Any]], name: str) -> dict[str, Any] | None:
@@ -66,7 +87,8 @@ def _battery(batteries: list[dict[str, Any]], name: str) -> dict[str, Any] | Non
 def _battery_fact(b: dict[str, Any] | None) -> str | None:
     if b is None or b.get("percent") is None:
         return None
-    return f"Battery {b['percent']} %" + (" (not seen lately)" if b.get("stale") else "")
+    said = f"Battery {b['percent']} %"
+    return f"{said} (not seen lately)" if b.get("stale") else said
 
 
 def _tile(
@@ -94,7 +116,7 @@ def rower_tile(status: dict[str, Any], s: Settings, radio_label: str | None) -> 
     connected = bool(source.get("connected"))
     kind = s.source.kind
     found = plain_name(str(source.get("name") or "")) if connected else ""
-    name = found or KIND_NAMES.get(kind, kind.capitalize())
+    name = found or KIND_NAMES[kind]
     # chosen automatically: the rower found says it, not the setting
     curve = bool(m.get("force_curve_n")) or kind in CURVE_KINDS or found.lower() in CURVE_KINDS
     facts = [
@@ -102,13 +124,12 @@ def rower_tile(status: dict[str, Any], s: Settings, radio_label: str | None) -> 
         ("Force curve: yes, the coach can work" if curve else "No force curve: the coach stays quiet")
         if connected or curve
         else None,
-        f"{round(m['stroke_rate_spm'])} strokes/min" if connected and m.get("stroke_rate_spm") else None,
+        f"{round(m['stroke_rate_spm'])} strokes a minute" if connected and m.get("stroke_rate_spm") else None,
     ]
     if connected:
         state, level = "Connected", "ok"
     else:
-        hint = wake_hint(kind)
-        state, level = f"Looking for it… {hint[0].lower()}{hint[1:]}", "warn"
+        state, level = f"Looking for it… {wake_hint(kind)}", "warn"
     return _tile("Rower", name, state, level, facts, ("Other rower", "/settings#rower"))
 
 
@@ -125,7 +146,7 @@ def heart_rate_tile(status: dict[str, Any], s: Settings, batteries: list[dict[st
         return _tile(
             "Heart rate",
             f"{bpm} bpm",
-            f"From the {HEART_RATE_FROM.get(str(source), str(source or 'strap'))}",
+            HEART_RATE_FROM.get(str(source), "From a strap"),
             "ok",
             facts,
             ("Change", "/settings#heart-rate"),
@@ -294,7 +315,7 @@ def build(
     def radio_of(item: str) -> str | None:
         for r in radio_rows:
             if item in ((r.get("reads") or {}).get("items") or []):
-                return f"Over the {r['label'][0].lower()}{r['label'][1:]}"
+                return f"Via: {r['label']}"
         return None
 
     rower_radio = radio_of("Rower") or radio_of("Rower, if it is a Bluetooth one")
@@ -310,14 +331,11 @@ def build(
         room_tile(status, s, batteries),
     ]
     # the signal each Bluetooth device had when Oarlink last connected to it (open point 13)
-    for tile, role, label in (
-        (tiles[0], "rower", "Signal"),
-        (tiles[1], "strap", "Bluetooth strap"),
-        (tiles[2], "seat_pod", "Signal"),
-    ):
+    for tile, role in ((tiles[0], "rower"), (tiles[1], "strap"), (tiles[2], "seat_pod")):
         dbm = signals.get(role)
         if tile is not None and isinstance(dbm, int):
-            tile["facts"].append(f"{label} {dbm} dBm, {signal_word(dbm)}")
+            said = signal_text(dbm)
+            tile["facts"].append(f"Bluetooth strap: {said}" if role == "strap" else said)
             tile["signal_dbm"] = dbm
     return {
         "devices": [t for t in tiles if t is not None],

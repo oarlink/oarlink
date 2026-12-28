@@ -225,7 +225,7 @@ def test_the_rules(pi):
 
 def test_the_units_are_off_until_asked():
     install = (SCRIPT.parent / "install.sh").read_text(encoding="utf-8")
-    enabled = " ".join(re.findall(r"systemctl enable[^\n]*", install))
+    enabled = " ".join(re.findall(r"(?:systemctl enable|switch_on)[^\n]*", install))
     assert "oarlink-os-updates-request.path" in enabled and "oarlink-os-updates.timer" not in enabled
     unit = (SCRIPT.parent / "oarlink-os-updates.service").read_text(encoding="utf-8")
     assert "KillMode=process" in unit  # stopping it must not cut off dpkg

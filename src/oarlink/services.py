@@ -17,7 +17,7 @@ from .translate import LANGUAGE_FILE, PagesLanguage
 log = logging.getLogger(__name__)
 
 
-def secrets_dir(args: argparse.Namespace) -> Path:
+def settings_dir(args: argparse.Namespace) -> Path:
     return Path(args.config).parent
 
 
@@ -26,7 +26,7 @@ def peloton_paths(args: argparse.Namespace, s: settings_mod.Settings) -> Any:
 
     state = Path(s.sessions.directory).parent  # /var/lib/oarlink
     return Paths(
-        auth=secrets_dir(args) / "peloton-auth.json",
+        auth=settings_dir(args) / "peloton-auth.json",
         cache=state / "peloton-cache",
         index=state / "peloton" / "classes.json",
         sessions=Path(s.sessions.directory),
@@ -54,13 +54,13 @@ def claude_reporter(
 
     reporter = ClaudeReporter(
         folder or Path(s.sessions.directory),
-        secrets_dir(args) / KEY_FILE,
+        settings_dir(args) / KEY_FILE,
         model=s.claude.model,
         effort=s.claude.effort,
         language=s.claude.language,
         goal=s.claude.goal,
         sessions_per_week=s.claude.sessions_per_week,
-        intervals=IntervalsIcu((links or secrets_dir(args)) / "intervals.json"),
+        intervals=IntervalsIcu((links or settings_dir(args)) / "intervals.json"),
         pages=pages,
     )
     if not reporter.configured():
@@ -74,13 +74,13 @@ def mqtt_output(args: argparse.Namespace, s: settings_mod.Settings) -> Any:
     from .outputs.mqtt import MqttOutput
     from .uploads import read_secret
 
-    secret = read_secret(secrets_dir(args) / "mqtt.json") or {}
+    secret = read_secret(settings_dir(args) / "mqtt.json") or {}
     m = s.mqtt
     return MqttOutput(m.broker.strip(), m.port, m.topic, m.username, str(secret.get("password", "")), m.tls)
 
 
 def destinations(args: argparse.Namespace, s: settings_mod.Settings, links: Path | None = None) -> list[Any]:
-    links = links or secrets_dir(args)
+    links = links or settings_dir(args)
     from .uploads import IntervalsIcu, Strava
 
     out: list[Any] = []

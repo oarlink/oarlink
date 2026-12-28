@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from . import settings as settings_mod
-from .services import destinations, pages_language_of, peloton_paths, secrets_dir
+from .services import destinations, pages_language_of, peloton_paths, settings_dir
 
 PIN_TRIES = 5
 
@@ -44,7 +44,7 @@ def setup_mqtt(args: argparse.Namespace) -> int:
     from .uploads import save_secret
 
     password = getpass.getpass("MQTT password (empty: none): ")
-    path = secrets_dir(args) / "mqtt.json"
+    path = settings_dir(args) / "mqtt.json"
     save_secret(path, {"password": password})
     print(f"Saved in {path} (readable by the service only)")
     return 0
@@ -106,7 +106,7 @@ async def _peloton_calendar(args: argparse.Namespace, p: Any) -> int:
     from .peloton.calendar import add_skylines
     from .uploads import IntervalsIcu
 
-    intervals = IntervalsIcu(secrets_dir(args) / "intervals.json")
+    intervals = IntervalsIcu(settings_dir(args) / "intervals.json")
     if not intervals.configured():
         print("intervals.icu is not set up (--setup-intervals).", file=sys.stderr)
         return 1
@@ -140,7 +140,7 @@ def setup_claude(args: argparse.Namespace) -> int:
     except anthropic.APIError as exc:
         print(f"Could not check the key ({exc}); nothing saved.", file=sys.stderr)
         return 1
-    path = secrets_dir(args) / KEY_FILE
+    path = settings_dir(args) / KEY_FILE
     save_secret(path, {"api_key": key})
     print(f"Saved in {path} (readable by the service only).")
     if not s.claude.enabled:
@@ -159,7 +159,7 @@ async def _setup_intervals(args: argparse.Namespace) -> int:
     key = getpass.getpass("API key: ").strip()
     if not key:
         return 1
-    path = secrets_dir(args) / "intervals.json"
+    path = settings_dir(args) / "intervals.json"
     save_secret(path, {"api_key": key, "since": time.time()})
     async with aiohttp.ClientSession() as http:
         try:
@@ -199,7 +199,7 @@ async def _setup_strava(args: argparse.Namespace) -> int:
         except Exception as exc:
             print(f"Strava did not accept the code ({exc}).", file=sys.stderr)
             return 1
-        path = secrets_dir(args) / "strava.json"
+        path = settings_dir(args) / "strava.json"
         uploads.save_secret(
             path,
             {

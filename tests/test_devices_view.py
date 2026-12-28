@@ -53,7 +53,7 @@ def test_a_tile_per_role_and_the_apps():
     v = devices_view.build(status(), s, batteries, ROWS, [])
     rower, hr = v["devices"][0], v["devices"][1]
     assert (rower["name"], rower["state"], rower["level"]) == ("SmartRow", "Connected", "ok")
-    assert "Over the built-in radio" in rower["facts"] and "24 strokes/min" in rower["facts"]
+    assert "Via: Built-in radio" in rower["facts"] and "24 strokes a minute" in rower["facts"]
     assert (hr["name"], hr["state"]) == (
         "138 bpm",
         "From the ANT+ strap",
@@ -157,9 +157,9 @@ def test_the_signal_at_connection_shows_per_device():
     tiles = devices_view.build(status(), s, [pod], ROWS, [], {"rower": -62, "strap": None, "seat_pod": -88})[
         "devices"
     ]
-    assert "Signal -62 dBm, good" in tiles[0]["facts"] and tiles[0]["signal_dbm"] == -62
+    assert "Good signal (-62 dBm)" in tiles[0]["facts"] and tiles[0]["signal_dbm"] == -62
     assert not any("dBm" in f for f in tiles[1]["facts"])
-    assert "Signal -88 dBm, weak" in tiles[2]["facts"]
+    assert "Weak signal (-88 dBm)" in tiles[2]["facts"]
 
 
 def test_the_rowers_name_without_how_it_was_chosen():
