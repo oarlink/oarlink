@@ -2,6 +2,85 @@
 
 Weekly list of new upstream commits and what they mean for Oarlink. Nothing here is taken over automatically; the maintainer moves the commits in UPSTREAM.md after review.
 
+## 2026-12-28
+
+Summary: new commits in PiRowFlo (7, 3 of them merges), SmartRowBridge (28), Open Rowing Monitor's development branch (1), xesync (12), skandika-venn-app (2) and qdomyos-zwift (284 on the branch, 13 without merges in the paths of interest); none in the other projects. [Inference] Nothing has to be taken over: what matters in PiRowFlo and SmartRowBridge is already in Oarlink (often it came from Oarlink), and the one rower fix in qdomyos-zwift is in a driver Oarlink doesn't use. Two points to look at: the 100 m split times in the SmartRow `a` record, and how the totals of the FTMS copy carry on when the pulley starts over. The list of new projects is four days old (see below). No library has a newer release than the pinned one.
+
+### PiRowFlo (inonoob/pirowflo, master)
+
+Range checked: `fee5d01..9444a85` (7 commits: 4 without merges).
+
+- `db535d1` (PR #149, by Davidver1): a reset during a session no longer adds metres on a watch; the distance, time and strokes carry on after a reset. Oarlink file: `src/oarlink/protocols/antplus.py` (`RunningTotals`). Not needed: [Fact] Oarlink has this already.
+- `088811b` Race, pull and recovery, small screen, maintenance times, a `stroke_ends` list in `s4/wrtobleant.py` (the S4's own start of pull and recovery, also for movements it doesn't count). Oarlink file: `src/oarlink/protocols/s4.py`. Not needed for now. [Inference] The drive and recovery times of an S4 stroke could come from this; compare when the S4 gets a force curve (see Rowbox, 24 Dec).
+- `e3b34de` Trainer (tips from the force curve), marathon distances; rowers found by name when they leave FTMS out of the advertisement (`ftms/rowernames.py`), a start command for a rower that is silent for 5 s, and the SmartRow handle (`SmartRowFTMS`) read as an FTMS rower. Oarlink file: `src/oarlink/sources/ftms_ble.py`. Not needed: [Fact] the name list is that of Oarlink and qdomyos-zwift (its own comment says so), and `FTMS_ROWER_NAMES` has the same names; Oarlink's start command (Request control, Start or Resume, after 5 s) is the same. [Fact] PiRowFlo's list has no names Oarlink lacks, except "SMARTROWFTMS" at the start; [Not verified] whether `is_smartrow` in `auto.py` leaves the handle (`SmartRowFTMS 01`) alone, as the 24 Dec report asked.
+- `231718e` README pictures. Not needed.
+
+### SmartRowBridge (madooroy/SmartRowBridge, main)
+
+Range checked: `4cd6b20..b539ad2` (28 commits). [Fact] PRs #4 and #5 are by Davidver1, and `adfdde7` says its banner is made after Oarlink's live page. Most of the rest is the bridge's own Pi, web and update tooling, which Oarlink doesn't have.
+
+Checked against `src/oarlink`; [Fact] already in Oarlink: the phases for a pulley without the drive flag (`FINISH_BEFORE_X_S`, `look_from`, `MISSED`, `DRIVE_AT_MOST_S`), the seat's top speed in the drive (`peak_v`, `peak_t`), the faster `_speed` with `bisect`, the seat sensor's stall handling, the pacing line on a fade (`OVER_PACING_PCT`, `_eased_by_plan`), the Kleshnev points (`force_points`), the 30 s pause after a stray pull (`LEAD_GAP_S`), and the drift of heart rate against power only over a long steady stretch.
+
+- `b970a6d` The `a` record has a variant with `,hh` at [11:14] at every 100 m: the elapsed time to 1/100 s when that 100 m was reached (`a0020000058,17` = 200 m at 0:58.17). Oarlink file: `src/oarlink/protocols/smartrow.py` (the `a` branch reads [6:11] only). Proposal: investigate. [Fact] Oarlink's parser takes minutes and seconds from [6:11] and ignores the rest. [Not verified] Whether this changes what Oarlink does with such a record (the distance is a 100 m mark then), and whether 100 m splits are of use (the SmartRow app's own).
+- `390baa2`, `ad12495` The FTMS copy for a fitness app: a Reset zeroes what the app is sent, totals carry on field by field when the pulley starts over (no doubling), a Reset ends when the app leaves, each virtual device shows only its own services. Oarlink files: `src/oarlink/outputs/ftms_ble.py`, `pulley_copy.py`, `gatt_views.py`. Proposal: investigate. [Not verified] Whether Oarlink's FTMS output carries distance, strokes and time on when the pulley restarts, as it does for ANT+; its reset handling is described in `outputs/ftms_ble.py` (the first app's reset counts).
+- `390baa2`, `ad12495`, `83d69f0` The pulley is scanned in windows of 10 s so that the heart rate strap can scan, kept while the SmartRow app is attached, and let go after an hour idle. Oarlink file: `src/oarlink/outputs/pulley_copy.py`, `radio.py`. Proposal: investigate, only if the strap and pulley share a scan in Oarlink.
+- `65958c6`, `5629e9d`, `e82bb37`, `adfdde7` Coach findings and screens (late pushes, stalls, uneven efforts counted in the note title; an FTP from intervals.icu that arrives mid-row waits for the next session; the effort's average power and pace). Oarlink file: `src/oarlink/coach.py`, `activity.py`. Not needed: [Fact] the findings exist in Oarlink; [Not verified] the rule that a new FTP arriving mid-row waits for the next session (`set_ftp`): Oarlink has no `_pending_ftp`. Proposal: investigate if Oarlink reads an FTP from intervals.icu while rowing.
+- `415a95e`, `d4633a4`, `7084679`, `6681c05`, `d96e09a` Drive sequence from the seat and the pulley (`sequence.py`), pose measures from video, form targets. Not needed: [Fact] `sequence.py` is not in NOTICE.md's list; Oarlink's `technique.py` is its own.
+- `44e1f42`, `2db135f`, `b1364aa`, `3dfac0c` Session ids unique within a minute, Discard kept 7 days, web buttons for Done, Drills and Discard. Not needed: bridge-specific.
+- No change in the Peloton tools (`tools/peloton_*.py`).
+
+### Open Rowing Monitor (main)
+
+Range checked: `502d077..main`. No new commits.
+
+### Open Rowing Monitor, development (0.9.8-In-Development)
+
+Range checked: `c670e08..fbdabbb` (1 commit). `fbdabbb` Throttling and cooling in the performance guide (#276), documentation only. Not needed. [Fact] Oarlink's pull requests #268, #269 and #270 were not taken in: no commit of the branch's log names them. [Not verified] Their state on GitHub.
+
+### qdomyos-zwift (cagnulein/qdomyos-zwift, master)
+
+Range checked in the paths of UPSTREAM.md: `794e065..fbe326d` (the branch has 284 new commits; 13 without merges touch those paths).
+
+- `fbe326d` SkiErg: the distance read 1674 km after 3.28 km, as a byte of the packet is a signed char on iOS, macOS and Windows. Oarlink file: none (`concept2skierg` is not ported; Oarlink reads a PM5 over its standard service, in Python). Not needed.
+- `b520017d3` fake rower numbers, `8c0762048` Watt/Kg after a stop, `f372e86d4` a question about an FTMS machine QZ doesn't know (and a rowing FAQ), `31ad7620d` three KingSmith FTMS treadmills, `08fea9006`, `feb82afa9`, `fc767e6dc`, `bfda8c9bc`, `a3384a78b`, `9b11832f5`, `df4c99e46`, `e3a34ee62`: tiles, treadmills, DirCon, Windows and toasts. Not needed.
+- [Fact] The DKN H2O AR TC174 is still opt-in (`default_dkn_h2o_ar_tc174 = false` in `src/qzsettings.h`, the setting is still in `bluetooth.cpp`). Nothing to add.
+- [Fact] No change in the rower names of `bluetooth.cpp` and `deviceregistry.cpp`, and none in the other rower drivers or in `tst/Devices/` for rowers.
+
+### Rowing Data Standard, WaterRower A1 logger, splits, fdf-console-monitor, fdf-console-recorder, Rudero, rad-rower, FortiusANT, PyRow, Py3Row, SmartRow-Monitor, pm5-force-logger, Rowbox, skillrow
+
+No new commits.
+
+### xesync (INTARYNX/xesync, main)
+
+Range checked: `3a7c61e..68b259f` (12 commits). [Fact] Only the home page, the sceneries and the build number (19, for a 3.0 test release); nothing in the Bluetooth code and nothing about the Xebex's distance or names. Not needed.
+
+### skandika-venn-app (pickle-dev-fr/skandika-venn-app, main)
+
+Range checked: `eebb072..293319e` (2 commits). [Fact] Only the text of the update note in `page.html`; `Protocole.kt` is unchanged. Not needed.
+
+### New projects
+
+[Fact] `new-projects` was fetched, but its title is 2026-12-24, four days old: the workflow did not make a newer list on Monday (the 24 Dec run said GitHub did not answer for its four code searches, so those four are not covered either). I used what is there: 51 repositories that neither UPSTREAM.md nor this file named. Six were cloned (depth 1, nothing run) and read.
+
+To follow: none.
+
+Worth knowing, not followed:
+
+- [EdibleTuber/smart_rower_server](https://github.com/EdibleTuber/smart_rower_server) (MIT): an **Ergatta** rower, which talks to a cloud API, not to Bluetooth. [Fact, from that project] It stands in for `api.ergatta.com` with a mitmproxy addon (login, profile, workouts, results into SQLite); the endpoints are in `docs/API_ENDPOINTS.md`. [Fact] Oarlink doesn't name Ergatta. [Inference] Nothing for `src/oarlink/rowers`, as there is no local protocol; [Not verified] whether an Ergatta rower also advertises FTMS or anything else on Bluetooth. Proposal: not needed, unless someone with an Ergatta wants it.
+- [MaximumTrainer/MaximumTrainer_Redux](https://github.com/MaximumTrainer/MaximumTrainer_Redux) (GPL-3.0): a cycling trainer with a "Rowing mode (Beta)" for an FTMS rower or a PM5 (`src/btle/ftms_rower_data.h`, `btle_hub.cpp`). [Fact] A standard Rower Data decoder. Proposal: not needed.
+- [stanirol/KinoStan](https://github.com/stanirol/KinoStan) (no licence): an iPhone app for a Domyos rower and bike over FTMS (`FTMSRowerParser.swift`). [Fact] Standard FTMS; Oarlink has `rowers/domyos.py`. Proposal: not needed.
+- [FusisCaesar/Open-Row-Coach](https://github.com/FusisCaesar/Open-Row-Coach) (no licence): an on-water rowing monitor on an ESP32-P4 (accelerometer and GPS). Not an indoor rower or a protocol. Proposal: not needed.
+- [Hale-MTU/OpenWatch](https://github.com/Hale-MTU/OpenWatch) (AGPL-3.0): an Android app for watches (Huawei, among others) with a workout type for rowing. [Fact] Mentioned for watches only. [Not verified] Whether it knows anything about what a watch accepts from a rower. Proposal: not needed.
+- [demaisonmathieu/mad-personal-trainer](https://github.com/demaisonmathieu/mad-personal-trainer) (no licence): a strength and Strava coach; rowing only in exercise lists. Not needed.
+
+Seen, not followed (judged by the description or README only): alidroid123/simTrack_MockGPS, kennethnilssen/ha-concept2-workouts, RubenVlieger/garmin-rowing-nijmegen, shenghaoc/rowplay, William-De71/gladys-concept2-logbook, charliejgallo/ESP32S3_AmoledOS, zipferlacke/wmap, neednotapply/KARR-Key, charliejgallo/P4OS, piemmm/tairix, chrsep/ergstats, cmcs/coachmydata, fbois5555-commits/Projet_Smilewatch, mathieuruellan/concept2-influxdb-exporter, ShimmerResearch/log-and-stream-common, sooriya-moorthy-0107/Ponnangai-POS, achimwinter/ruder-trainer, andreaskuttruff-git/ErgoWattControl, ArdhimasIzzanRafif/pantau, Bert22AI/Ruderboys, bettinabach-a11y/fitcoach, ChaoticOrb/ha-c2-stats, CodeFux94/EnduroOne, damlex/damlex, dtn47nv4jr-hash/vo2max, eliaskinzigeri-blip/prepa-basket-ios, HungryJackey/rowing-water-map, Ironship/insync-rower, Kaz229/repfuel-android, KiHauke/Trainingsbuch, lenasmiler/gipfelform, LesAubepines/M1etrone_Rameur, LesAubepines/metronome-rameur, liberatedbread/liberatedbread-mobile, Lyxumia/visible-ai, MAXimator70/daumbridge, MAXimator70/maxbike-download, MAXimator70/maxup-download, mvantig/ORK-julegame, palestra50/Palestra50app2, Reghen-Git/Rameur, SimonFischer1/navtool, SimonFischer1/try, skircheis-dot/Trainingsplan, woliver13/ha-concept2-logbook, Xiting0815/Physiotraining-.
+
+### Libraries
+
+- [Fact] Bumble: PyPI newest is 0.0.236, the pinned version. The git tags v0.0.237 and v0.0.238 (11 Dec 2026) exist but are not on PyPI, and neither contains PR #1058 or #1061 (merged 17 and 22 Dec). Nothing to drop.
+- [Fact] openant: PyPI newest is 1.3.4, the pinned version; master has 10 commits after v1.3.4 (latest `2838953`, 15 Dec), among them `f5fb6cf` (a closed channel is unassigned after EVENT_CHANNEL_CLOSED). No release. [Not verified] Whether that fixes what the temporary workaround covers.
+- [Fact] `deploy/constraints.txt` against PyPI, newer: annotated-types 0.8.0 (0.9.0), anthropic 2.23.0 (2.25.0), httpcore2 2.18.1 (2.18.2), httpx2 2.18.1 (2.18.2), libusb-package 1.0.26.4 (1.0.30.1), pyee 16.1.1 (16.1.2).
+
 ## 2026-12-24
 
 Before release 0.2.0: the projects of UPSTREAM.md again, and for the first time a search for new ones.
