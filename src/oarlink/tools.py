@@ -160,14 +160,18 @@ async def _setup_intervals(args: argparse.Namespace) -> int:
     if not key:
         return 1
     path = settings_dir(args) / "intervals.json"
-    save_secret(path, {"api_key": key, "since": time.time()})
-    async with aiohttp.ClientSession() as http:
-        try:
-            name = await IntervalsIcu(path).athlete_name(http)
-        except Exception as exc:
-            path.unlink()
-            print(f"intervals.icu did not accept the key ({exc}); nothing saved.", file=sys.stderr)
-            return 1
+    secret = {"api_key": key, "since": time.time()}
+    trial = path.with_name("intervals-new.json")  # a key that works stays until the new one does too
+    save_secret(trial, secret)
+    try:
+        async with aiohttp.ClientSession() as http:
+            name = await IntervalsIcu(trial).athlete_name(http)
+    except Exception as exc:
+        print(f"intervals.icu did not accept the key ({exc}); nothing saved.", file=sys.stderr)
+        return 1
+    finally:
+        trial.unlink(missing_ok=True)
+    save_secret(path, secret)
     print(f"Saved in {path}. Sessions rowed from now on go to intervals.icu as {name}.")
     return 0
 
@@ -211,13 +215,28 @@ async def _setup_strava(args: argparse.Namespace) -> int:
                 "since": time.time(),
             },
         )
-        name = await uploads.Strava(path).athlete_name(http)
-    print(f"Saved in {path}. Sessions rowed from now on go to Strava as {name}.")
+        try:
+            who = f" as {await uploads.Strava(path).athlete_name(http)}"
+        except Exception:  # saved all the same: only the name is missing
+            who = ""
+    print(f"Saved in {path}. Sessions rowed from now on go to Strava{who}.")
     print(
         "Switch off other uploads of the same sessions (the SmartRow app's own Strava link),"
         " or they arrive twice."
     )
     return 0
+
+
+def _is_there(directory: Path, session_id: str) -> bool:
+    from . import recording
+
+    try:
+        found = recording.session_path(directory, session_id).is_file()
+    except ValueError:
+        found = False
+    if not found:
+        print(f"There is no session {session_id} in {directory}.", file=sys.stderr)
+    return found
 
 
 async def _upload(args: argparse.Namespace, s: settings_mod.Settings) -> int:
@@ -260,8 +279,12 @@ def run(args: argparse.Namespace) -> int | None:
         from . import fit, recording, tcxfile
 
         session_id, out = args.fit or args.tcx
+        if not _is_there(Path(s.sessions.directory), session_id):
+            return 1
         record = recording.read(Path(s.sessions.directory), session_id)
         Path(out).write_bytes(fit.build(record) if args.fit else tcxfile.build(record))
         print(f"Wrote {out}")
         return 0
+    if not _is_there(Path(s.sessions.directory), args.upload):
+        return 1
     return asyncio.run(_upload(args, s))

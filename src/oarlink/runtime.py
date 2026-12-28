@@ -410,6 +410,7 @@ class Runtime:
         """Each part in its turn: what comes later uses what came before."""
         lay = self._choose_radios()
         self.people = People(self.sessions_dir, settings_dir(self.args), self.settings.people.current)
+        self._make_bridges(lay)  # before the rower, which is read through one
         self._make_session()
         self._make_ble_outputs(lay)
         self._make_known_devices()
@@ -564,17 +565,19 @@ class Runtime:
             made["hr_sensor"] = HeartRatePersona(o.name)
         return made
 
-    def _make_ble_outputs(self, lay: radio_layout.Layout) -> None:
-        s, plan = self.settings, self.plan
-        o = s.outputs
+    def _make_bridges(self, lay: radio_layout.Layout) -> None:
+        s, o = self.settings, self.settings.outputs
         placed = {k for _, keys in lay.groups for k in keys}
         smartrow = (self.args.source or s.source.kind) in ("auto", "smartrow")
         if self.use_ble and o.smartrow_copy and smartrow and "smartrow_copy" in placed:
             self.bridge = PulleyBridge()
         if self.use_ble and o.seat_pod_copy and s.coach.seat_sensor == "pod" and "pod_copy" in placed:
             self.pod_bridge = PulleyBridge()
+
+    def _make_ble_outputs(self, lay: radio_layout.Layout) -> None:
         if not self.use_ble:
             return
+        plan, o = self.plan, self.settings.outputs
         made = self._personas()
         # radio_layout places them on the dongles with room; the copies are offered below on
         # the radio radio_layout put them on. A radio without sets offers only the first: the one the
