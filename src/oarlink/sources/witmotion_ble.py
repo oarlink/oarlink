@@ -4,8 +4,8 @@
 On the handle (20 Dec 2026) it showed the end of every drive as one sharp peak: 50 of 51 strokes
 matched with the SmartRow's. The same recording through handle_strokes.py, with gravity taken out by
 the sensor's own angles, gave 43 of the 45 strokes of its unbroken part (28 Dec 2026).
-For now Oarlink only keeps what it sends, every notification as it came, in <id>.witmotion.csv (raw_capture.py), on the same clock as the pulley's and the pod's;
-nothing is worked out from it live.
+For now Oarlink only keeps what it sends, every notification as it came, in <id>.witmotion.csv
+(raw_capture.py), on the same clock as the pulley's and the pod's; nothing is worked out from it live.
 
 The protocol is WitMotion's own (their BLE 5.0 description and Python SDK): service ffe5, notify
 ffe4, write ffe9; packets 0x55 0x61 + 18 bytes (acceleration, rotation rate, angles). The rate is
