@@ -24,7 +24,7 @@ FILE = "radios.json"
 JUST_STARTED_S = 120.0  # the Pi has been on for less than this: radios and the network may still come
 WAIT_S = 20.0
 NETWORK_S = 60.0
-STEADY_S = 4.0  # nothing known of a last run: until no radio was added for this long
+STEADY_S = 4.0  # nothing known of a last run: until no radio was added for this long (there may be none)
 
 
 def up_s(path: Path = Path("/proc/uptime")) -> float:
@@ -72,7 +72,7 @@ async def radios(
         while loop.time() - begin < wait_s:
             if known and known <= here:
                 break
-            if not known and here and loop.time() - steady >= STEADY_S:
+            if not known and loop.time() - steady >= STEADY_S:
                 break
             await asyncio.sleep(look_s)
             now = _macs()

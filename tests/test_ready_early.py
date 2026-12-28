@@ -155,6 +155,12 @@ def test_the_first_time_it_waits_until_no_more_come(tmp_path, radios, monkeypatc
     assert missing == set() and took >= 0.3 and noted(tmp_path) == sorted([A, B, C])
 
 
+def test_a_computer_without_bluetooth_is_not_held_up(tmp_path, radios, monkeypatch):
+    monkeypatch.setattr(power_on, "STEADY_S", 0.1)
+    missing, took = wait(tmp_path, here=radios)
+    assert missing == set() and took < 5
+
+
 def test_a_card_that_can_not_be_written_and_a_damaged_note_stop_nothing(tmp_path, radios):
     radios.append(A)
     (tmp_path / power_on.FILE).write_text("{half")
