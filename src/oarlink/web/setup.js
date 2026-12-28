@@ -7,6 +7,7 @@ const $ = (id) => document.getElementById(id);
 const say = (text, bad = false) => { $("message").textContent = text || ""; $("message").className = bad ? "warn" : ""; };
 
 async function api(path, body) {
+  /** @type {RequestInit} */
   const options = body === undefined ? { cache: "no-store" } : {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   };

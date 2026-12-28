@@ -54,8 +54,9 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: "24"
-      - run: npm install --no-save --ignore-scripts eslint@10.17.0
+      - run: npm install --no-save --ignore-scripts eslint@10.17.0 typescript@7.1.2
       - run: node .github/scripts/lint_pages.mjs
+      - run: node .github/scripts/check_types.mjs
 
   audit:
     runs-on: ubuntu-latest

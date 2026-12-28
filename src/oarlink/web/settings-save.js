@@ -15,6 +15,7 @@
   let slow = false;        // the save under way takes longer than a moment
   const SLOW_MS = 1000, GIVE_UP_MS = 10000;  // 24 Dec 2026: a save without an answer hung the page, which said "Saved."
   let busy = null;         // the save under way
+  /** @type {any} true, or the button that asked for it */
   let again = false;
   // A change made while logged out, over the login page and back (this tab only)
   const UNSENT = "unsentSettings";
@@ -35,6 +36,7 @@
     "uploads.intervals", "uploads.strava", "claude.enabled"]);
 
   // A choice that needs one more answer before it can be used: kept on the page until then
+  /** @type {[() => boolean, string[], string][]} */
   const NEEDS = [
     [() => $("mqtt").checked && !$("mqtt-broker").value.trim(), ["mqtt.enabled"], "Fill in the MQTT broker to turn this on."],
     [() => $("source-kind").value === "kettler" && !$("rower-address").value.trim(), ["source.kind", "source.rower_address"],

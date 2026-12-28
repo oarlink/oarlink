@@ -4,6 +4,7 @@
 
 (() => {
   let people = { list: [], current: null };
+  /** @returns {[HTMLLabelElement, HTMLInputElement]} */
   const field = (label, value) => {
     const l = document.createElement("label"), i = document.createElement("input");
     l.className = "field";

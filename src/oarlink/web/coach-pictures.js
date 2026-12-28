@@ -27,7 +27,7 @@ function summaryCard(s) {
             (iv.length ? 60 + rows * (cardH + 24) : 0) + 90;
   cv.width = W; cv.height = H;
   g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
-  const text = (t, x, y, size, colour, bold = false, align = "left") => {
+  const text = (t, x, y, size, colour, bold = false, align = /** @type {CanvasTextAlign} */ ("left")) => {
     font(size, bold); g.fillStyle = colour; g.textAlign = align; g.textBaseline = "alphabetic"; g.fillText(t, x, y);
   };
   const tile = (x, y, w, h) => { g.fillStyle = C.tile; g.beginPath(); g.roundRect(x, y, w, h, 18); g.fill(); };
@@ -93,7 +93,7 @@ function cardCanvas() {
   const g = cv.getContext("2d");
   g.fillStyle = C.bg; g.fillRect(0, 0, CARD_W, CARD_H);
   const font = (size, bold) => `${bold ? "700 " : ""}${size}px system-ui, "DejaVu Sans", sans-serif`;
-  const text = (t, x, y, size, colour, bold = false, align = "left") => {
+  const text = (t, x, y, size, colour, bold = false, align = /** @type {CanvasTextAlign} */ ("left")) => {
     g.font = font(size, bold); g.fillStyle = colour; g.textAlign = align; g.textBaseline = "alphabetic"; g.fillText(t, x, y);
   };
   const tile = (x, y, w, h) => { g.fillStyle = C.tile; g.beginPath(); g.roundRect(x, y, w, h, 18); g.fill(); };
@@ -168,6 +168,7 @@ function workoutCard(s) {
   text("watts \u00b7 target dashed", box[0] + box[2] - 24, box[1] + 44, 20, C.dim, false, "right");
   // The table: one row a step.
   let y = 700;
+  /** @type {[number, string, CanvasTextAlign][]} */
   const cols = [[P + 10, "STEP", "left"], [P + 200, "LENGTH", "right"], [P + 390, "TARGET", "right"], [P + 580, "ROWED", "right"],
                 [P + 760, "ON TARGET", "right"], [CARD_W - P - 10, "SPM", "right"]];
   cols.forEach(([x, l, al]) => text(l, x, y, 22, C.dim, true, al));
@@ -624,6 +625,7 @@ function overCard(s) {
                            ax.x1, ax.y0 + 30 + k * 30, 22, THIRD_COLOURS[k], true, "right"));
   // The table: what changed, first third to last.
   const drive = efforts.some((i) => i.over.change.drive_s != null);
+  /** @type {any[][]} a column: its name, and what it shows */
   const cols = [["POWER", (c) => [signed(Math.round(c.power_pct), "%"), "power fell"]],
                 ["PEAK", (c) => [signed(Math.round(c.peak_pct), "%"), null]],
                 ["RATE", (c) => [signed(Number(c.spm.toFixed(1))).replace(/^([+\u2212]\d+)$/, "$1.0"), null]],
@@ -688,6 +690,7 @@ function ladderCard(s, lad, k, n) {
   const wbAt = (t) => { if (!wb) return null; const p = wb.series.reduce((a, b) => Math.abs(b[0] - t) < Math.abs(a[0] - t) ? b : a);
     return p ? Math.round(p[1]) : null; };
   const dash = "\u2013";
+  /** @type {any[][]} a column: its name, and what it shows */
   const cols = [["POWER", (x) => `${Math.round(x.power_w)} W`], ["HR", (x) => x.hr_end ?? dash],
                 ["RATE", (x) => x.spm.toFixed(1)],
                 ...(st.some((x) => x.drive_s != null) ? [["DRIVE", (x) => x.drive_s != null ? `${x.drive_s.toFixed(2)} s` : dash]] : []),
@@ -852,7 +855,7 @@ function sessionCard(s, rows) {
   });
   const flagged = (i) => i.uneven || i.transition || i.legs_late || i.rating === "short";
   const xStep = niceStep(minutes, 5), xFmt = (v) => v + xStep > minutes ? `${Math.round(v)} min` : `${Math.round(v)}`;
-  const chart = (box, values, colour, title, { fromZero = false, names = false, minStep = 0, yFmt, showX = false,
+  const chart = (box, values, colour, title, { fromZero = false, names = false, minStep = 0, yFmt = null, showX = false,
                                                bands = [], range = null, plan = [] } = {}) => {
     tile(...box);
     const vs = [...values.map((v) => v[1]), ...plan.map((p) => p.target_w)];
@@ -921,9 +924,11 @@ function sessionCard(s, rows) {
   y += heights[2] + 16;
   if (withHr) { chart([P, y, W, heights[3]], hrValues, hrBands.length ? C.fg : C.red, "HEART RATE (bpm)", { showX: true, bands: hrBands }); y += heights[3] + 16; }
   let x = P;  // the note, in pieces (the colour words in their colours)
-  for (const [t, colour, bold] of [[`${SMOOTH_S}-second averages \u00b7 I1, I2\u2026 `, C.dim, false],
+  /** @type {[string, string, boolean][]} */
+  const note = [[`${SMOOTH_S}-second averages \u00b7 I1, I2\u2026 `, C.dim, false],
                                    ["green", C.green, true], [" clean strokes, ", C.dim, false],
-                                   ["amber", C.amber, true], [" see its effort card", C.dim, false]]) {
+                                   ["amber", C.amber, true], [" see its effort card", C.dim, false]];
+  for (const [t, colour, bold] of note) {
     text(t, x, y + 26, 22, colour, bold); x += g.measureText(t).width;
   }
   text(CARD_CREDIT, CARD_W - P, CARD_H - 30, 22, C.dim, false, "right");

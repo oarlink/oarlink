@@ -33,7 +33,7 @@ function drawPip() {
 function drawPipView() {
   const g = pipCanvas.getContext("2d"), W = pipCanvas.width, H = pipCanvas.height, st = state;
   g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
-  const text = (t, x, y, size, colour, align = "left", bold = true) => {
+  const text = (t, x, y, size, colour, align = /** @type {CanvasTextAlign} */ ("left"), bold = true) => {
     g.font = `${bold ? "700 " : ""}${size}px system-ui, sans-serif`; g.fillStyle = colour; g.textAlign = align;
     g.textBaseline = "middle"; g.fillText(t, x, y);
   };

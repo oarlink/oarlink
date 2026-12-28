@@ -8,6 +8,7 @@
 (() => {
   // Six groups, by what you come to do (21 Dec 2026, David: 15 sections made a long list, several
   // with a setting or two). Each group shows its parts one under the other, each with its heading.
+  /** @type {[string, string, string[]][]} */
   const GROUPS = [
     ["rower", "Rower", ["rower"]],
     ["apps", "Apps and watches", ["apps", "radios"]],
@@ -159,8 +160,8 @@
 
   // Login, logout and filling the form are in settings.js: apply after each
   const wrapFn = (name, after) => {
-    const original = window[name];
-    window[name] = async function (...args) {
+    const page = /** @type {any} */ (window), original = page[name];
+    page[name] = async function (...args) {
       const result = await original.apply(this, args);
       after();
       return result;

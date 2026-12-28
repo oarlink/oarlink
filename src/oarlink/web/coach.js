@@ -219,7 +219,7 @@ function drawRhythm(canvas, rhythm) {
   plotRhythm(g, 0, 2, w, h - 4, rhythm);
 }
 
-function drawCurve(canvas, curve, steady, colour, gapHalf = "back", labels = true, stall = null, grid = false) {
+function drawCurve(canvas, curve, steady, colour, gapHalf = "back", labels = true, stall = null, grid = null) {
   describe(canvas, curveWords(curve, steady));
   const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
@@ -241,7 +241,7 @@ function drawWaiting(canvas, steady, rowing, waiting) {
   if (has) {
     g.save();
     g.globalAlpha = 0.5;
-    plotCurve(g, 0, 0, w, h, [], steady, C.dim, "both", false, 1, null, false);
+    plotCurve(g, 0, 0, w, h, [], steady, C.dim, "both", false, 1, null, null);
     g.restore();
   }
   const noCurve = waiting && /force curve/i.test(waiting) && !/warming/i.test(waiting);
@@ -271,14 +271,15 @@ const forceScale = (st) => (st && st.coach && st.coach.force_scale) || { top: 10
 
 // The effort's curve (filled) over the steady shape (grey line, scaled to the same total
 // force), with the force missing against steady filled in the half that matters.
-function plotCurve(g, bx, by, w, h, curve, steady, colour, gapHalf = "back", labels = true, scale = 1, stall = null, grid = false) {
+/** @param {{ top: number, ceiling: number } | null} grid a force scale */
+function plotCurve(g, bx, by, w, h, curve, steady, colour, gapHalf = "back", labels = true, scale = 1, stall = null, grid = null) {
   curve = curve || []; steady = steady || [];
   const sumC = curve.reduce((a, b) => a + b, 0), sumS = steady.reduce((a, b) => a + b, 0);
   if (sumC && sumS) steady = steady.map((v) => v * sumC / sumS);  // compare shape, not size
   const x0 = bx + 14 * scale, x1 = bx + w - 14 * scale;
   const y0 = by + (labels ? 26 : 8) * scale, y1 = by + h - (labels ? 22 : 6) * scale;
   const peak = Math.max(1, ...curve, ...steady);
-  const top = grid ? Math.max(grid.top, peak) : peak;  // grid: a force scale {top, ceiling}
+  const top = grid ? Math.max(grid.top, peak) : peak;
   if (grid) {  // faint lines at each third of the ceiling, no numbers
     g.save();
     g.strokeStyle = "rgba(255,255,255,0.10)"; g.lineWidth = 1;
@@ -1011,7 +1012,7 @@ async function poll() {
   try {
     const r = await fetch("/status.json", { cache: "no-store", signal: ac.signal });
     if (r.status === 401) return toLogin();  // logged out, or the PIN is new
-    if (!r.ok) throw new Error(r.status);
+    if (!r.ok) throw new Error(String(r.status));
     const next = await r.json();
     const same = state && next.time === state.time;  // Oarlink hasn't changed it since the last look
     state = next; readAt = performance.now() / 1000;

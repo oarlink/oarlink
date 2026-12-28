@@ -232,8 +232,9 @@ $("go").addEventListener("click", async () => {
   }
   refused = "";
   try {
-    if (typeof DeviceMotionEvent !== "undefined" && DeviceMotionEvent.requestPermission) {
-      const answer = await DeviceMotionEvent.requestPermission();
+    const motion = /** @type {any} */ (window.DeviceMotionEvent);
+    if (motion && motion.requestPermission) {  // iPhone and iPad
+      const answer = await motion.requestPermission();
       if (answer !== "granted") refused = "The phone didn't allow motion. Tap Start again and allow it. If it doesn't ask, allow the motion sensors for this page in the browser's settings.";
     }
   } catch (e) {

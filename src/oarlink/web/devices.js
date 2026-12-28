@@ -108,7 +108,7 @@ async function refresh() {
   try {
     const r = await fetch("/api/devices", { cache: "no-store" });
     if (r.status === 401) return toLogin();
-    if (!r.ok) throw new Error(r.status);
+    if (!r.ok) throw new Error(String(r.status));
     const v = await r.json();
     putRows($("tiles"), v.devices.map(tile));
     announce(v.devices);

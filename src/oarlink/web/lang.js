@@ -141,6 +141,7 @@ window.oarlinkLang = (() => {
   }
 
   // Where a line may be cut: its parts are often written apart and put together
+  /** @type {[any, string][]} what to cut at (a function, a text or a pattern), and what joins it again */
   const SPLITS = [[sentences, " "], [" \u00b7 ", " \u00b7 "], [/; /, "; "], [/, /, ", "], [/ (?=\([^()]*\)$)/, " "],
     [" and ", ` ${words.get("and") || "and"} `], [" or ", ` ${words.get("or") || "or"} `]];
   const cut = (text, by) => (typeof by === "function" ? by(text) : text.split(by));

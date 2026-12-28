@@ -22,6 +22,7 @@
   const canCopy = () => window.radioAdapters === undefined || dongles() > 0;  // the built-in radio can't offer a copy
 
   // [the input, when it can apply]: hidden otherwise
+  /** @type {[string, () => boolean][]} */
   const SHOW = [
     ["ble-beside-ant", () => on("ant-strap") && on("ble-strap")],
     ["smartrow_copy", () => ["auto", "smartrow"].includes(kind()) && canCopy()],
@@ -43,6 +44,7 @@
     ["witmotion-address", () => on("raw-data") && on("witmotion-on")],
   ];
   // [the input, when it can be chosen, why not]: greyed with the reason otherwise
+  /** @type {[string, () => boolean, () => string][]} */
   const ENABLE = [
     // 21 Dec 2026 (David): choose first, link after; the linking shows under the tick
     ["claude-on", () => on("save-sessions"), () => "Needs Save sessions (Sessions and uploads)."],

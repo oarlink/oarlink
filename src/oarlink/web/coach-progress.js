@@ -11,7 +11,7 @@ async function openProgressView() {
   const weeks = $("pRange").value;
   try {
     const r = await fetch(`/progress.json${weeks ? `?weeks=${weeks}` : ""}`, { cache: "no-store" });
-    if (!r.ok) throw new Error(r.status);
+    if (!r.ok) throw new Error(String(r.status));
     progressData = await r.json();
   } catch (e) { return nothingYet("progress", "Can't read your progress", "Try again in a moment"); }
   away("progress");
@@ -229,6 +229,7 @@ function renderProgress(d) {
     $("pFindings").innerHTML += `<li style="color:${C.dim}">Faint dots in the charts: rows under 8 minutes, or a steady stretch that was ` +
                                 `mis-read. They stay in the list but are left out of the trend lines and these sentences.</li>`;
   renderBests(d);
+  /** @type {{ id: string, title: string, legend: string, opts: any }[]} */
   const charts = [
     { id: "cWeek", title: "DISTANCE PER WEEK", legend: "km rowed each week",
       opts: { xs: (d.by_week || []).map((w) => new Date(`${w.week}T12:00:00`).getTime() / 1000), bars: true,
