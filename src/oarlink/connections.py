@@ -159,7 +159,7 @@ class StravaLinker:
     def __init__(self, directory: Path, clock: Any = time.monotonic) -> None:
         self.directory = directory
         self.clock = clock
-        self._pending: dict[str, tuple[str, str, str, float]] = {}  # state -> (id, secret, redirect, t)
+        self._pending: dict[str, tuple[str, str, Path, float]] = {}  # state -> (id, secret, whose, t)
 
     def start(self, client_id: str, client_secret: str, redirect_uri: str) -> str:
         """The address to send the browser to."""
@@ -171,19 +171,19 @@ class StravaLinker:
         now = self.clock()
         self._pending = {k: v for k, v in self._pending.items() if now - v[3] < PENDING_S}
         state = secrets.token_urlsafe(16)
-        self._pending[state] = (client_id, client_secret, redirect_uri, now)
+        self._pending[state] = (client_id, client_secret, self.directory, now)
         return strava_authorize_url(client_id, redirect_uri=redirect_uri, state=state)
 
     def pending_for(self, state: str) -> bool:
+        """Not too old, and still for who rows now: another person may have been chosen meanwhile."""
         entry = self._pending.get(state)
-        return entry is not None and self.clock() - entry[3] < PENDING_S
+        return entry is not None and entry[2] == self.directory and self.clock() - entry[3] < PENDING_S
 
     async def finish(self, state: str, code: str, scope: str) -> str:
         """Exchange Strava's code for tokens and save them; returns the athlete's name."""
-        entry = self._pending.pop(state, None)
-        if entry is None or self.clock() - entry[3] >= PENDING_S:
+        if not self.pending_for(state):
             raise LinkError("this Strava authorisation is unknown or too old; start again")
-        client_id, client_secret, _redirect, _t = entry
+        client_id, client_secret, _whose, _t = self._pending.pop(state)
         return await self._exchange(client_id, client_secret, code, scope)
 
     async def finish_pasted(self, client_id: str, client_secret: str, address: str) -> str:
@@ -203,6 +203,7 @@ class StravaLinker:
         if scope and "activity:write" not in scope:
             raise LinkError('Strava gave no permission to upload: tick "Upload your activities"')
         path = self.directory / STRAVA_FILE
+        trial = path.with_name(path.name + ".check")  # a link that works stays until the new one does too
         try:
             async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20)) as http:
                 answer = await uploads.strava_exchange(http, client_id, client_secret, code)
@@ -214,11 +215,12 @@ class StravaLinker:
                     "expires_at": answer["expires_at"],
                     "since": time.time(),
                 }
-                uploads.save_secret(path, creds)
-                name = await uploads.Strava(path).athlete_name(http)
+                uploads.save_secret(trial, creds)
+                name = await uploads.Strava(trial).athlete_name(http)
         except Exception as exc:
-            path.unlink(missing_ok=True)
             raise LinkError(f"Strava did not accept it ({_short(exc)})") from None
+        finally:
+            trial.unlink(missing_ok=True)
         uploads.save_secret(path, {**creds, "name": name})
         log.info("Linked to Strava as %s (web page)", name)
         return name
