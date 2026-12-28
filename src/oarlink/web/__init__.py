@@ -396,6 +396,7 @@ class WebServer:
         self.status = status
         self.handle = handle
         self.https_url: str | None = None  # the handle page's address, once https is up
+        self._https: tuple[Any, int, Path] | None = None  # its certificates, port and their folder
         self.session_control = session_control
         self.coach = coach  # the coach's state for the page (outputs/coach.py page_state); None: coach off
         self.sessions = None
@@ -541,8 +542,26 @@ class WebServer:
         except OSError as exc:
             log.warning("No https for the handle page on port %d: %s", port, exc)
             return
+        self._https = context, port, tls_dir
         self.https_url = f"https://{ip}:{port}/handle" if ip else None
         log.info("Handle page: %s", self.https_url)
+
+    async def _follow_address(self) -> None:
+        """The Wi-Fi may come up after Oarlink, and the router may give the Pi another address."""
+        from ..handle import certificate, own_ip
+
+        if self._https is None:
+            return
+        context, port, tls_dir = self._https
+        ip = own_ip()  # asks the Pi itself: nothing is sent
+        url = f"https://{ip}:{port}/handle"
+        if ip is None or url == self.https_url:
+            return
+        self.https_url = url
+        log.info("Handle page: %s", url)
+        made = await asyncio.to_thread(certificate, tls_dir, ip)
+        if made is not None:
+            context.load_cert_chain(str(made[0]), str(made[1]))
 
     async def stop(self) -> None:
         if self._runner is not None:
@@ -934,6 +953,7 @@ class WebServer:
         """The phone on the handle: whether it sends, and the page's address with its QR code."""
         if self.handle is None:
             return self._json({"enabled": False})
+        await self._follow_address()
         out = {"enabled": True, "url": self.https_url, "qr": None, **self.handle.status()}
         if self.https_url:
             with contextlib.suppress(ImportError):

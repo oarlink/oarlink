@@ -2,6 +2,7 @@
 
 import asyncio
 import shutil
+from types import SimpleNamespace
 
 import pytest
 from weblogin import log_in
@@ -66,7 +67,7 @@ def test_certificate_made_once_per_address(tmp_path):
     assert (tmp_path / "address").read_text().startswith("192.0.2.11")
 
 
-def test_web_routes(tmp_path):
+def test_web_routes(tmp_path, monkeypatch):
     pytest.importorskip("aiohttp")
     from aiohttp.test_utils import TestClient, TestServer
 
@@ -99,6 +100,17 @@ def test_web_routes(tmp_path):
             st = await (await client.get("/api/handle")).json()
             assert st["enabled"] and st["connected"] and st["url"].endswith("/handle")
             assert st["qr"] is None or st["qr"].startswith("data:image/svg+xml")
+            # the Wi-Fi was late, then the router gave another address: the QR code follows
+            loaded = []
+            context = SimpleNamespace(load_cert_chain=lambda *files: loaded.append(files))
+            server._https, server.https_url = (context, 8443, tmp_path), None
+            monkeypatch.setattr("oarlink.handle.certificate", lambda _dir, ip: (ip, "key"))
+            urls = []
+            for ip in ("192.0.2.10", "192.0.2.10", "192.0.2.11", None):
+                monkeypatch.setattr("oarlink.handle.own_ip", lambda ip=ip: ip)
+                urls.append((await (await client.get("/api/handle")).json())["url"])
+            assert urls == [f"https://192.0.2.{n}:8443/handle" for n in (10, 10, 11, 11)]
+            assert loaded == [("192.0.2.10", "key"), ("192.0.2.11", "key")]
             bad = await client.post("/api/handle/samples", json={"s": []}, headers={"Origin": origin})
             assert bad.status == 400
 
