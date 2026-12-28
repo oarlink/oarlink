@@ -155,7 +155,7 @@ install -m 0755 -o root -g root "$HERE/os_updates.py" "$OS_UPDATER"
 for unit in $OS_UNITS; do
     install -m 0644 "$HERE/$unit" "/etc/systemd/system/$unit"
 done
-udevadm control --reload
+udevadm control --reload || true  # nothing to reload while an SD card image is made
 udevadm trigger --subsystem-match=usb --attr-match=idVendor=0fcf || true
 udevadm trigger --subsystem-match=hidraw || true  # a Concept2 PM already plugged in
 systemctl daemon-reload

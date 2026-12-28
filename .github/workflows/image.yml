@@ -1,0 +1,26 @@
+# An SD card image with Oarlink on it, to try. It is kept here for two weeks and published nowhere: that is
+# done by hand, once somebody has rowed with it. Run it on a release's tag, by hand.
+name: SD card image
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/scripts/image.sh, .github/workflows/image.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - run: sudo bash .github/scripts/image.sh image "https://github.com/oarlink/oarlink/releases/latest/download/oarlink.img.xz"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: sd-card-image
+          path: image/
+          retention-days: 14
+          compression-level: 0
