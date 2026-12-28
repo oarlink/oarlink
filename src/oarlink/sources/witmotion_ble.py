@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """A WitMotion motion sensor (WT9011DCL-BT50, "WT901BLE..."), kept raw beside each session.
 
-21 Dec 2026 (open point 5): on the handle on testdag 5 it showed every catch as one sharp peak,
-50 of 51 strokes matched with the SmartRow's; next it may go on the rower's upper body (clamped
-under the heart rate strap). For now Oarlink only keeps what it sends, every notification as it
-came, in <id>.witmotion.csv (raw_capture.py), on the same clock as the pulley's and the pod's;
+On the handle (20 Dec 2026) it showed the end of every drive as one sharp peak: 50 of 51 strokes
+matched with the SmartRow's. The same recording through handle_strokes.py, with gravity taken out by
+the sensor's own angles, gave 43 of the 45 strokes of its unbroken part (28 Dec 2026).
+For now Oarlink only keeps what it sends, every notification as it came, in <id>.witmotion.csv (raw_capture.py), on the same clock as the pulley's and the pod's;
 nothing is worked out from it live.
 
 The protocol is WitMotion's own (their BLE 5.0 description and Python SDK): service ffe5, notify
