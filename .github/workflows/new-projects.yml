@@ -4,7 +4,7 @@ name: New projects
 
 on:
   schedule:
-    - cron: "41 4 * * 1"  # hours before the upstream check, as GitHub may start it late
+    - cron: "41 4 * * 0"  # the day before the upstream check: GitHub can start it 8 hours late
   workflow_dispatch:
 
 permissions:

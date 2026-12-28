@@ -81,6 +81,13 @@ Seen, not followed (judged by the description or README only): alidroid123/simTr
 - [Fact] openant: PyPI newest is 1.3.4, the pinned version; master has 10 commits after v1.3.4 (latest `2838953`, 15 Dec), among them `f5fb6cf` (a closed channel is unassigned after EVENT_CHANNEL_CLOSED). No release. [Not verified] Whether that fixes what the temporary workaround covers.
 - [Fact] `deploy/constraints.txt` against PyPI, newer: annotated-types 0.8.0 (0.9.0), anthropic 2.23.0 (2.25.0), httpcore2 2.18.1 (2.18.2), httpx2 2.18.1 (2.18.2), libusb-package 1.0.26.4 (1.0.30.1), pyee 16.1.1 (16.1.2).
 
+Review (maintainer, 28 Dec 2026); nothing to take over:
+
+- `b970a6d`, the `,hh` record: 18 recordings of a V2.00 pulley, which sends it too, went through Oarlink's decoder and session. The time and the distance in it fit the records around it, so nothing jumps. The hundredths are not used.
+- `390baa2`, `ad12495`, totals when the pulley starts over: already in Oarlink, for every output and not only FTMS (`CounterTracker` in `session.py`). In a session of 24 December the pulley started over and distance and time went on from where they were.
+- `65958c6`, an FTP that arrives mid-row: already in Oarlink. It waits for the next session (`_pending_ftp` in `outputs/coach.py`).
+- The list of new projects was old because GitHub starts scheduled runs up to 8 hours late, after the upstream check. The search now runs on Sunday.
+
 ## 2026-12-24
 
 Before release 0.2.0: the projects of UPSTREAM.md again, and for the first time a search for new ones.

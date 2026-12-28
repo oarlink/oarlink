@@ -7,18 +7,18 @@ automatically. After a review, move the commit here forward.
 
 | Project | Repository and branch | Reviewed up to | Date |
 |---|---|---|---|
-| PiRowFlo | [inonoob/pirowflo](https://github.com/inonoob/pirowflo) `master` | `fee5d012a71c5b5efdbfd9bdd61b3ef1da8852e1` | 2026-12-24 |
-| SmartRowBridge | [madooroy/SmartRowBridge](https://github.com/madooroy/SmartRowBridge) `main` | `4cd6b208741c43c6fb21d6850d3490a4767cb460` | 2026-12-23 |
+| PiRowFlo | [inonoob/pirowflo](https://github.com/inonoob/pirowflo) `master` | `9444a856480c9708cfdd56b71917318bcde8556d` | 2026-12-28 |
+| SmartRowBridge | [madooroy/SmartRowBridge](https://github.com/madooroy/SmartRowBridge) `main` | `b539ad24277528ba5f41ca2e9e0edfc787ef9aae` | 2026-12-28 |
 | Open Rowing Monitor | [JaapvanEkris/openrowingmonitor](https://github.com/JaapvanEkris/openrowingmonitor) `main` | `502d077acaf86812051f1686f0f75dfb7685a036` | 2026-05-08 |
-| Open Rowing Monitor, development | [JaapvanEkris/openrowingmonitor](https://github.com/JaapvanEkris/openrowingmonitor) `0.9.8-In-Development` | `c670e08ca42243d3eefd36271b9d38fcc5a9bbcd` | 2026-12-12 |
-| qdomyos-zwift | [cagnulein/qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) `master` | `794e0653703022d1a2af37cbec436f21fb01580c` | 2026-12-24 |
+| Open Rowing Monitor, development | [JaapvanEkris/openrowingmonitor](https://github.com/JaapvanEkris/openrowingmonitor) `0.9.8-In-Development` | `fbdabbb77c9ef539abd805d9f9ae9c8420b05d45` | 2026-12-28 |
+| qdomyos-zwift | [cagnulein/qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) `master` | `fbe326d103baba4e02b9cf088eec9f1380f5ea9e` | 2026-12-28 |
 | Rowing Data Standard | [Rowing-Industry-Trade-Association/rowing-data-standard](https://github.com/Rowing-Industry-Trade-Association/rowing-data-standard) `main` | `ec38f74e19dae9e6b2d6ca6cf5d7df9dd738eb2c` (1.0) | 2026-12-23 |
 | WaterRower A1 logger | [andresol/waterrower-a1-logger](https://github.com/andresol/waterrower-a1-logger) `master` | `2c631597dbca850b4d1af2274aeedcfd307624bd` | 2026-12-23 |
 | splits (First Degree Fitness) | [dgloeckner/splits](https://github.com/dgloeckner/splits) `main` | `f2ac8169abcfddd08b6fbfffbc109760ecddacca` | 2026-12-24 |
 | fdf-console-monitor | [stefanjenkner/fdf-console-monitor](https://github.com/stefanjenkner/fdf-console-monitor) `main` | `e1af67609428cf166af1fc35b53fe0822bda4ba5` | 2026-12-24 |
 | fdf-console-recorder | [stefanjenkner/fdf-console-recorder](https://github.com/stefanjenkner/fdf-console-recorder) `main` | `addd2852af8ddc8c555223a7498b94f74448f64e` | 2026-12-24 |
 | Rudero (SportPlus with a Cardiofit console) | [sr258/rudero](https://github.com/sr258/rudero) `main` | `c63a644c15e6bd28174f577565fe81bef6f76a75` | 2026-12-24 |
-| xesync (Xebex) | [INTARYNX/xesync](https://github.com/INTARYNX/xesync) `main` | `3a7c61e4e6cf695a462226ef373da2e5b418b541` | 2026-12-24 |
+| xesync (Xebex) | [INTARYNX/xesync](https://github.com/INTARYNX/xesync) `main` | `68b259f21a24d9b1404039414543d3dbf9f0d39a` | 2026-12-28 |
 | rad-rower (ProForm Sport RL) | [fmairesse/rad-rower](https://github.com/fmairesse/rad-rower) `master` | `3ef650c4fc7fe49e60d3fde429e48afd5596c80e` | 2026-12-24 |
 | FortiusANT | [WouterJD/FortiusANT](https://github.com/WouterJD/FortiusANT) `master` | `0eee91049ac7e0487ccdc77d5a351876347eb857` | 2026-12-23 |
 | PyRow | [wemakewaves/PyRow](https://github.com/wemakewaves/PyRow) `master` | `69dd5ada5d748564f82dc3bb28e1e4e815df2952` | 2026-12-23 |
@@ -27,7 +27,7 @@ automatically. After a review, move the commit here forward.
 | pm5-force-logger | [jonstraveladventures/pm5-force-logger](https://github.com/jonstraveladventures/pm5-force-logger) `main` | `faa6062b1369291fc7662af62c931327a494194c` | 2026-12-24 |
 | Rowbox (force curve from the S4) | [intecsys/rowbox](https://github.com/intecsys/rowbox) `main` | `287f2d1f46aa7acb361aede1a41994a64474eab7` | 2026-12-24 |
 | skillrow (Technogym SkillRow) | [tigerstrake/skillrow](https://github.com/tigerstrake/skillrow) `main` | `ab9c58e5541dc282053d6e09e6dce37e2c3b0d26` | 2026-12-24 |
-| skandika-venn-app (Skandika Venn) | [pickle-dev-fr/skandika-venn-app](https://github.com/pickle-dev-fr/skandika-venn-app) `main` | `eebb072f2deffa4f3c6312e3240acb89c2d67cf6` | 2026-12-24 |
+| skandika-venn-app (Skandika Venn) | [pickle-dev-fr/skandika-venn-app](https://github.com/pickle-dev-fr/skandika-venn-app) `main` | `293319e7befcfc166c795c88bd589cc5af0f7b1a` | 2026-12-28 |
 
 What to look for in new commits:
 
@@ -78,7 +78,7 @@ What to look for in new commits:
 - the Skandika Venn's protocol in skandika-venn-app (`Protocole.kt`), against `src/oarlink/rowers/skandika.py`;
   facts only, as it has no licence.
 
-New projects, which following the list above never finds: every Monday `.github/workflows/new-projects.yml`
+New projects, which following the list above never finds: every Sunday `.github/workflows/new-projects.yml`
 searches GitHub (`.github/scripts/new_projects.py`): words in names, descriptions and READMEs (`SEARCHES`), and
 in the code what a protocol can't do without, such as a service's number (`CODE_SEARCHES`). The repositories
 pushed to in the last 15 days that neither this file nor `docs/upstream-updates.md` names go to the branch
