@@ -24,6 +24,8 @@ from .security import (
 
 log = logging.getLogger(__name__)
 
+READ_AHEAD_EVERY_S = 30.0  # how often is looked for new sessions; a look costs next to nothing
+
 
 class Sessions(Base):
     def _routes(self, app: web.Application) -> None:
@@ -47,6 +49,34 @@ class Sessions(Base):
         post(RESTORE, self._restore)
         post("/api/uploads/again", self._upload_again)
         post("/api/workout/ready", self._workout_ready)
+
+    async def read_ahead(self, resting: Callable[[], bool], every_s: float = READ_AHEAD_EVERY_S) -> None:
+        """Work out what the list and Progress show of each session before somebody asks, while nobody rows
+        (`resting`): half a second each on a Pi 3, and after every update for all of them (28 Dec 2026: with
+        a hundred sessions the page then took a minute)."""
+        seen: dict[Path, float] = {}
+        while True:
+            await asyncio.sleep(every_s)
+            if self.sessions is None or not resting():
+                continue
+            people = self.people
+            for folder in [people.folder(i) for i in people.ids()] if people else [self.sessions.directory]:
+                try:
+                    changed = folder.stat().st_mtime
+                except OSError:  # nothing rowed yet
+                    continue
+                if seen.get(folder) == changed:
+                    continue
+                views, whole = self._views_of(folder), True
+                for session_id in await asyncio.to_thread(views.unread):
+                    if not resting():
+                        whole = False
+                        break
+                    await asyncio.to_thread(views.read, session_id)
+                    await asyncio.sleep(0)
+                await asyncio.to_thread(views.keep)
+                if whole:
+                    seen[folder] = changed
 
     async def _sessions_list(self, _request: web.Request) -> web.Response:
         if self.sessions is None:

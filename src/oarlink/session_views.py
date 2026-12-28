@@ -68,9 +68,11 @@ def view(record: dict[str, Any], marks: dict[str, Any] | None = None) -> dict[st
     if isinstance(coach, dict):
         out.update(coach)
         add_shape(out)
-        add_dips(out, record)
-        if not record.get("drill") and record.get("columns") and record.get("rows"):  # SmartRowBridge 2ae3c23
-            rows = strokes(record)
+        whole = fit.whole_strokes(record) if record.get("columns") and record.get("rows") else []  # once
+        if record.get("force_curves") and whole:
+            add_dips(out, whole)
+        if not record.get("drill") and whole:  # SmartRowBridge 2ae3c23
+            rows = _from_the_first(whole)
             out["bests"] = session_bests(rows)
             out["steadiness"] = steadiness(rows, out.get("steady_power_w"))
     if phone := record.get("phone_rhythm"):
@@ -122,7 +124,11 @@ def _style_line(pct: int) -> str:
 def strokes(record: dict[str, Any]) -> list[dict[str, Any]]:
     """The session's strokes as SmartRowBridge's strokes file had them (t from the first stroke), each
     with the power, rate and force curve of one and the same stroke (fit.whole_strokes)."""
-    rows = fit.whole_strokes(record)
+    return _from_the_first(fit.whole_strokes(record))
+
+
+def _from_the_first(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The same strokes, their time counted from the first one."""
     t0 = rows[0]["t"] if rows else 0.0
     for row in rows:
         row["t"] = round(row["t"] - t0, 2)
@@ -225,9 +231,9 @@ class SessionViews:
             point = session_point(record)
             # the strokes are in the saved record, the zones in its view (21 Dec 2026: the view
             # alone gave no time per zone on the Pi)
-            point["zones"] = zone_seconds(
-                {**raw, "power_bands": record.get("power_bands"), "hr_zones": record.get("hr_zones")}
-            )
+            bands, tops = record.get("power_bands"), record.get("hr_zones")
+            # without the force curves, which are most of the work and say nothing here
+            point["zones"] = zone_seconds({**raw, "force_curves": {}, "power_bands": bands, "hr_zones": tops})
         digest = {"headline": headline, "point": point}
         self._digests.put(session_id, stamp, digest)
         return digest
@@ -238,6 +244,22 @@ class SessionViews:
         out = [d for i in reversed(ids) if (d := self._digest(i)) is not None]
         self._digests.keep_only(ids)
         return out
+
+    def unread(self) -> list[str]:
+        """The sessions whose digest still has to be worked out, newest first: all of them after an update."""
+        out = []
+        for i in reversed(recording.list_ids(self.directory)):
+            stamp = self._stamp(i)
+            if stamp is not None and self._digests.get(i, stamp) is None:
+                out.append(i)
+        return out
+
+    def read(self, session_id: str) -> None:
+        """Work out one digest ahead of the page that will ask for it; keep() writes them to the card."""
+        self._digest(session_id)
+
+    def keep(self) -> None:
+        self._digests.keep_only(recording.list_ids(self.directory))
 
     def list_sessions(self) -> list[dict[str, Any]]:
         """Newest first: the headline of every saved session (for the page's history)."""
@@ -316,11 +338,10 @@ def add_shape(summary: dict[str, Any]) -> None:
         summary["easy_shape"] = {**stroke_shape(easy), **(summary.get("easy_shape") or {})}
 
 
-def add_dips(summary: dict[str, Any], record: dict[str, Any]) -> None:
-    """How uneven the force curves run (coach.dips), stroke by stroke from the record's saved curves:
-    the mean over the Easy strokes and over each effort's strokes. Any saved session has them."""
-    if not record.get("force_curves") or not record.get("rows"):
-        return
+def add_dips(summary: dict[str, Any], rows: list[dict[str, Any]]) -> None:
+    """How uneven the force curves run (coach.dips), stroke by stroke from the saved curves
+    (fit.whole_strokes): the mean over the Easy strokes and over each effort's strokes. Any saved session
+    has them."""
     spans = [
         (i, float(i["started_at_s"]), float(i["started_at_s"]) + float(i.get("duration_s") or 0))
         for i in summary.get("intervals") or []
@@ -328,7 +349,7 @@ def add_dips(summary: dict[str, Any], record: dict[str, Any]) -> None:
     ]
     easy: list[float] = []
     per: dict[int, list[float]] = {}
-    for row in fit.whole_strokes(record):
+    for row in rows:
         t = float(row["t"])
         d = dips(row["force_n"]) if row.get("force_n") else None
         if d is None:
@@ -724,8 +745,8 @@ def steadiness(rows: list[dict[str, Any]], steady_power_w: float | None) -> floa
     changes: list[float] = []
     prev: tuple[float, list[float]] | None = None
     for s in rows:
-        curve = _unit_curve(s.get("force_n") or [])
-        easy = curve is not None and (s.get("t") or 0) >= 60 and lo <= (s.get("power_w") or 0) <= hi
+        easy = (s.get("t") or 0) >= 60 and lo <= (s.get("power_w") or 0) <= hi
+        curve = _unit_curve(s.get("force_n") or []) if easy else None
         if easy and curve is not None and prev is not None and s["t"] - prev[0] <= HOLD_MAX_S:
             changes.append(
                 (sum((a - b) ** 2 for a, b in zip(curve, prev[1], strict=True)) / len(curve)) ** 0.5

@@ -3,7 +3,9 @@
 [Unit]
 Description=Oarlink rowing data bridge
 Documentation=https://github.com/oarlink/oarlink
-After=bluetooth.service network-online.target
+# Not after the network: rowing needs none, and without Wi-Fi that wait took a minute (28 Dec 2026). A
+# Bluetooth dongle that is not ready yet is waited for by Oarlink itself (radio_wait.py)
+After=bluetooth.service
 Wants=bluetooth.service
 ConditionPathExists=!/etc/oarlink/disabled
 

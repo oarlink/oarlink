@@ -488,6 +488,10 @@ def certificate(directory: Path, ip: str | None) -> tuple[Path, Path] | None:
     cert, key, made_for = directory / "cert.pem", directory / "key.pem", directory / "address"
     host = socket.gethostname()
     want = f"{ip or ''} {host}"
+    if ip is None and cert.exists() and key.exists():
+        # The network isn't there yet (the Pi has just started): most likely the same address comes back, and
+        # another certificate means that the phone has to accept it again
+        return cert, key
     if cert.exists() and key.exists() and made_for.exists() and made_for.read_text().strip() == want:
         return cert, key
     names = f"DNS:{host},DNS:{host}.local" + (f",IP:{ip}" if ip else "")

@@ -14,7 +14,7 @@ from collections.abc import Callable, Coroutine
 from pathlib import Path
 from typing import Any
 
-from . import known_devices, radio, radio_layout, raw_capture, system_files
+from . import known_devices, radio, radio_layout, radio_wait, raw_capture, system_files
 from . import settings as settings_mod
 from .app import App
 from .battery import Batteries
@@ -69,6 +69,7 @@ ANT_BACK_CHECKS = 5  # seen this many times in a row before it counts as back
 # Sessions deleted long ago are erased: first when the start is over, as a Pi that is switched off after
 # each row never runs for hours. (A Pi's clock that isn't set yet is behind, so nothing goes too soon.)
 TIDY_FIRST_S, TIDY_EVERY_S = 600.0, 6 * 3600.0
+READ_AHEAD_IDLE_S = 30.0  # nobody rowed for this long: time to read saved sessions ahead of the pages
 
 
 def _rssi(owner: Any) -> int | None:
@@ -118,6 +119,8 @@ class Runtime:
         self._lost_tasks: set[asyncio.Task[None]] = set()  # restarts after an apps radio went away
         # What _run makes, in this order; None (or empty) until then, or when it is off
         self.adapters: list[radio.Adapter] = []
+        self.late_radios: set[str] = set()  # there in the last run, not yet now (radio_wait.py)
+        self.web: Any = None  # web.WebServer
         self.plan: radio.Plan
         self.hubs: dict[str, ScanHub] = {}
         self.use_ble = False
@@ -410,6 +413,7 @@ class Runtime:
 
     async def _run(self) -> None:
         """Each part in its turn: what comes later uses what came before."""
+        self.late_radios = await radio_wait.wait(self.state_dir)
         lay = self._choose_radios()
         self.people = People(self.sessions_dir, settings_dir(self.args), self.settings.people.current)
         self.settings = self.people.at_start(self.settings)
@@ -782,13 +786,23 @@ class Runtime:
             others=lambda: [self.people.folder(p) for p in self.people.ids()],
         )
         self.outputs.append(self.recorder)
-        self.background.append(self._tidy_people)
+        self.background += [self._tidy_people, self._read_ahead]
 
     async def _tidy_people(self) -> None:
         await asyncio.sleep(TIDY_FIRST_S)
         while True:
             await asyncio.to_thread(self.people.tidy)
             await asyncio.sleep(TIDY_EVERY_S)
+
+    async def _read_ahead(self) -> None:
+        """The web server's look at the saved sessions, while nobody rows."""
+
+        def resting() -> bool:
+            row = self.recorder is not None and self.recorder.id is not None
+            return not row and (not self._has_rowed() or self._idle_s() > READ_AHEAD_IDLE_S)
+
+        if self.web is not None:
+            await self.web.read_ahead(resting)
 
     def _place_session(self) -> Path:
         """A session begins: the folder of who rows, for it and for all that is written beside it."""
@@ -898,7 +912,7 @@ class Runtime:
                 self.problems.append(system_files.PROBLEM)
             self.updater = Updater(self.state_dir, system_files=old_files)
             self.background.append(self.updater.run)
-        if lay.unplaced and self.use_ble:
+        if (lay.unplaced and self.use_ble) or self.late_radios:
             self.background.append(
                 lambda: self.watch_dongles(
                     self.adapters, lambda: self._idle_s() if self._has_rowed() else math.inf
@@ -983,6 +997,7 @@ class Runtime:
             people=self.people if s.sessions.save else None,
         )
         try:
+            self.web = server
             await server.start(s.web.port, https_port=s.handle.https_port, tls_dir=self.state_dir / "tls")
         except OSError as exc:
             log.warning("No web page on port %d: %s", s.web.port, exc)
