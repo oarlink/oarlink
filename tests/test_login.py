@@ -15,7 +15,7 @@ from weblogin import log_in
 from oarlink import recording
 from oarlink import settings as settings_mod
 from oarlink import web as web_mod
-from oarlink.web import COOKIE, HEALTH, LOGIN_S, OPEN, RESTORE, WebServer, _from_this_pi
+from oarlink.web import COOKIE, HEALTH, LOGIN_S, OPEN, RESTORE, WebServer, _from_this_pi, pin_guard
 
 WEB = Path(web_mod.__file__).parent
 
@@ -134,8 +134,8 @@ def test_many_wrong_pins_at_once_get_no_more_than_five_checks(tmp_path, monkeypa
         return [a.status for a in answers]
 
     got = visit(make(tmp_path), scenario)
-    assert len(checked) == web_mod.MAX_FAILURES
-    assert got.count(401) == web_mod.MAX_FAILURES and got.count(429) == 40 - web_mod.MAX_FAILURES
+    assert len(checked) == pin_guard.MAX_FAILURES
+    assert got.count(401) == pin_guard.MAX_FAILURES and got.count(429) == 40 - pin_guard.MAX_FAILURES
 
 
 def test_the_right_pin_on_the_fifth_try_gets_in(tmp_path):
@@ -371,3 +371,69 @@ def test_the_language_of_a_logged_in_page_is_noted_and_a_report_written_in_it(tm
     assert before["claude_other_language"] and before["claude"]["summary"] == "Old"
     assert ok == 200 and not after["claude_other_language"] and after["claude"]["language"] == "nl"
     assert (gone, bad) == (404, 409) and len(messages.calls) == 1
+
+
+def test_guessing_from_many_addresses_is_slowed_down():
+    """28 Dec 2026: five tries per address, and an address is taken in a moment."""
+    now = [1000.0]
+    guard = pin_guard.PinGuard(lambda: now[0])
+    for n in range(pin_guard.ALL_MAX):
+        assert guard.wait_s(f"10.0.0.{n}") == 0
+        guard.begin(f"10.0.0.{n}")
+        guard.wrong(f"10.0.0.{n}")
+    assert guard.wait_s("10.0.1.1") == pin_guard.SLOW_S and "10.0.0.19" in guard.problems()[0]
+    now[0] += pin_guard.SLOW_S
+    assert guard.wait_s("10.0.1.1") == 0
+    guard.begin("10.0.1.1")
+    guard.right("10.0.1.1")  # the owner still gets in
+    assert guard.wait_s("10.0.1.2") == pin_guard.SLOW_S
+    now[0] += pin_guard.ALL_WITHIN_S + 1
+    assert guard.wait_s("10.0.1.2") == 0 and guard.problems()
+    now[0] += pin_guard.SAID_FOR_S
+    assert guard.problems() == []
+
+
+def test_another_pin_and_the_other_devices(tmp_path):
+    server = make(tmp_path)
+
+    async def scenario(client, h):
+        assert (await client.post("/api/pin", json={"pin": PIN, "new": "246810"}, headers=h)).status == 401
+        log_in(server, client)
+        server._logins["another tablet"] = time.time() + LOGIN_S
+        assert (await (await client.get("/api/login")).json())["other_devices"] == 1
+        r = await client.post("/api/pin", json={"pin": "0000", "new": "246810"}, headers=h)
+        assert r.status == 403 and (await r.json())["tries_left"] == 4  # 401 would go to the login
+        assert (await client.post("/api/pin", json={"pin": PIN, "new": "12"}, headers=h)).status == 400
+        assert len(server._logins) == 2
+        r = await client.post("/api/pin", json={"pin": PIN, "new": "246810"}, headers=h)
+        assert (await r.json())["logged_out"] == 1 and len(server._logins) == 1
+        assert (await client.get("/api/settings")).status == 200  # this one stays
+        assert (await client.post("/api/login", json={"pin": PIN}, headers=h)).status == 401
+        assert (await client.post("/api/login", json={"pin": "246810"}, headers=h)).status == 200
+        assert (await (await client.post("/api/logout/others", json={}, headers=h)).json())["logged_out"] == 1
+
+    visit(server, scenario)
+    assert web_mod.verify_pin("246810", settings_mod.load(tmp_path / "settings.toml").web.pin_hash)
+
+
+def test_paths_from_the_page_stay_in_oarlinks_own_folder(tmp_path):
+    server = make(tmp_path)
+    home = tmp_path / "state"
+    server.settings.sessions.directory = str(home / "sessions")
+    tries = [
+        ("coach", "workouts", tmp_path / "elsewhere", 400),
+        ("coach", "workouts", home / ".." / "elsewhere", 400),
+        ("coach", "workouts", home / "plans", 200),
+        ("coach", "workouts", "", 200),
+        ("flywheel", "capture", home / "sessions" / "x.json", 400),
+        ("flywheel", "capture", tmp_path / "settings.toml", 400),
+        ("flywheel", "capture", home / "pulses.csv", 200),
+    ]
+
+    async def scenario(client, h):
+        log_in(server, client)
+        for section, key, value, status in tries:
+            r = await client.post("/api/settings", json={section: {key: str(value)}}, headers=h)
+            assert r.status == status, (key, value)
+
+    visit(server, scenario)

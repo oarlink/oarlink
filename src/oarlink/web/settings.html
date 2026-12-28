@@ -430,6 +430,23 @@
   <label class="lang">Language <select data-lang></select></label>
   <p class="muted">It stays logged in until you haven't opened Oarlink on it for six months.</p>
   <button type="button" id="logout">Log out</button>
+  <h3>PIN and other devices</h3>
+  <p id="others-text" role="status"></p>
+  <button type="button" id="logout-others" hidden>Log out the other devices</button>
+  <details id="pin-change" class="linkform"><summary>Change the PIN</summary>
+    <form id="pin-form" class="pin-form" novalidate>
+      <input type="text" name="username" value="oarlink" autocomplete="username" hidden>
+      <label for="pin-now">Your current PIN</label>
+      <input type="password" id="pin-now" inputmode="numeric" maxlength="12" autocomplete="current-password" aria-describedby="pin-error">
+      <label for="pin-new">New PIN, 6 to 12 digits</label>
+      <input type="password" id="pin-new" inputmode="numeric" maxlength="12" autocomplete="new-password" aria-describedby="pin-error">
+      <label for="pin-again">The new PIN again</label>
+      <input type="password" id="pin-again" inputmode="numeric" maxlength="12" autocomplete="new-password" aria-describedby="pin-error">
+      <p id="pin-error" class="warn" role="alert" hidden></p>
+      <p class="muted">Your other devices then log in with the new PIN.</p>
+      <button type="submit" id="pin-save" class="primary">Change the PIN</button>
+    </form>
+  </details>
   <h3>Setting up</h3>
   <p class="muted">The questions of the first time again, one by one, with the answers you have now.</p>
   <a class="btn" href="/setup">Set up step by step</a>
@@ -446,5 +463,6 @@
 <script src="/settings-fields.js"></script>
 <script src="/settings-nav.js"></script>
 <script src="/settings-save.js"></script>
+<script src="/settings-access.js"></script>
 </body>
 </html>

@@ -18,7 +18,8 @@ Security (proposal chapter 11.3):
   host.local): a web page elsewhere can't reach it through DNS rebinding;
 - every change is a JSON POST (putting sessions back: a zip) whose Origin must be this page (against
   cross-site requests);
-- five wrong PINs from one device lock its login for a minute;
+- five wrong PINs from one device lock its login for a minute, and many from any devices slow every
+  login down (pin_guard.py);
 - the pages are static, and the Content-Security-Policy allows no script but this server's own
   files. The settings page puts data in with textContent only. The coach page builds some HTML
   from the Pi's own data, text in it escaped (esc() in coach.js), and sets colours and widths in
@@ -41,6 +42,7 @@ import ipaddress
 import json
 import logging
 import math
+import os
 import re
 import secrets
 import shutil
@@ -63,14 +65,13 @@ from .. import settings as settings_mod
 from ..devices_view import plain_name, wake_hint
 from ..metrics import SessionState
 from ..waiting import within
+from .pin_guard import MAX_FAILURES, PinGuard
 
 log = logging.getLogger(__name__)
 
 LOGIN_S = 180 * 86400  # a login lasts this long on the device it was made on (a tablet on the rower)
 LOGINS_FILE = "web-logins.json"  # hashes of the logins' tokens and when they end, beside the settings
 RENEW_S = 86400  # a login in use is made to last LOGIN_S again, at most this often (a file write)
-MAX_FAILURES = 5
-LOCKOUT_S = 60.0
 MAX_BODY = 4096
 COOKIE = "oarlink_session"
 SHUTDOWN_COMMAND = ("systemctl", "poweroff")
@@ -191,6 +192,12 @@ SESSION_RUNNING = (
 # Not changeable through the web page: the PIN (only --set-pin), and paths the service
 # writes to (a changed directory could make it write elsewhere).
 FIXED = {("web", "pin_hash"), ("sessions", "directory")}
+# Paths that can be changed here, but only within Oarlink's own folder (28 Dec 2026: a login could make
+# it write over its own settings); None: a folder, else the endings a file may have
+WITHIN: dict[tuple[str, str], tuple[str, ...] | None] = {
+    ("coach", "workouts"): None,
+    ("flywheel", "capture"): (".csv", ".log", ".txt"),
+}
 
 # The coach page's script, in the order coach.html loads it
 COACH_JS = (
@@ -414,8 +421,7 @@ class WebServer:
         self._logins: dict[str, float] = self._read_logins()  # sha256 of a token -> when it ends (wall clock)
         self._logins_lock = threading.Lock()  # one write of that file at a time
         self._checking = asyncio.Lock()  # one PIN at a time: scrypt is heavy for a Pi, on purpose
-        self._failures: dict[str, int] = {}  # per client address
-        self._locked_until: dict[str, float] = {}
+        self.pins = PinGuard(clock)
         from ..connections import StravaLinker
 
         self.strava = StravaLinker(self.secrets_dir)
@@ -473,12 +479,15 @@ class WebServer:
         app.router.add_get("/settings-rules.js", self._file("settings-rules.js", "text/javascript"))
         app.router.add_get("/settings-save.js", self._file("settings-save.js", "text/javascript"))
         app.router.add_get("/settings-fields.js", self._file("settings-fields.js", "text/javascript"))
+        app.router.add_get("/settings-access.js", self._file("settings-access.js", "text/javascript"))
         app.router.add_get("/settings.css", self._file("settings.css", "text/css"))
         app.router.add_get("/api/status", self._get_status)
         app.router.add_get("/api/settings", self._get_settings)
         app.router.add_post("/api/radio-plan", self._radio_plan)
         app.router.add_post("/api/login", self._login)
         app.router.add_post("/api/logout", self._logout)
+        app.router.add_post("/api/logout/others", self._logout_others)
+        app.router.add_post("/api/pin", self._change_pin)
         app.router.add_post("/api/settings", self._post_settings)
         app.router.add_post("/api/forget-rower", self._forget_rower)
         app.router.add_post("/api/restart", self._restart)
@@ -767,6 +776,7 @@ class WebServer:
                 problems += self.problems()
             except Exception:
                 log.exception("Listing problems failed")
+        problems += self.pins.problems()
         if control and control.get("save_error"):
             problems.append(f"Sessions are not being saved: {control['save_error']}. Oarlink keeps trying.")
         return problems
@@ -1059,40 +1069,41 @@ class WebServer:
 
     async def _login_state(self, request: web.Request) -> web.Response:
         """For the login and setup pages, which open without a login."""
+        mine, now = self._login_of(request), self.wall_clock()
+        others = sum(ends > now for key, ends in self._logins.items() if key != mine)
         return self._json(
-            {"pin_set": bool(self.settings.web.pin_hash), "logged_in": self._authorised(request)}
+            {
+                "pin_set": bool(self.settings.web.pin_hash),
+                "logged_in": mine is not None,
+                **({"other_devices": others} if mine is not None else {}),
+            }
+        )
+
+    async def _wrong_pin(self, request: web.Request, pin: str) -> web.Response | None:
+        """Check the PIN; the answer for a wrong one, or for one that comes too soon."""
+        who = request.remote or "?"
+        if (wait := self.pins.wait_s(who)) > 0:
+            return self._json({"error": "too many wrong PINs; try again in a minute", "wait_s": wait}, 429)
+        left = self.pins.begin(who)
+        async with self._checking:
+            ok = await asyncio.to_thread(verify_pin, pin, self.settings.web.pin_hash)
+        if ok:
+            self.pins.right(who)
+            return None
+        self.pins.wrong(who)
+        wait = self.pins.wait_s(who)
+        if left == 0:
+            log.warning("Web login locked for %d s for %s after %d wrong PINs", wait, who, MAX_FAILURES)
+        return self._json(
+            {"error": "wrong PIN", "tries_left": left, **({"wait_s": wait} if wait else {})}, 401
         )
 
     async def _login(self, request: web.Request) -> web.Response:
-        who = request.remote or "?"
         pin = str((await self._body(request)).get("pin", ""))
-        stored = self.settings.web.pin_hash
-        if not stored:
+        if not self.settings.web.pin_hash:
             return self._json({"error": "no PIN yet: choose one first", "no_pin": True}, 403)
-        now = self.clock()
-        locked = self._locked_until.get(who, 0.0) - now
-        if locked > 0:
-            return self._json(
-                {"error": "too many wrong PINs; try again in a minute", "wait_s": math.ceil(locked)}, 429
-            )
-        # Counted as wrong before it is checked: checking takes a while, and of 80 PINs sent at once
-        # 20 were judged before the count reached five (code review, 23 Dec 2026).
-        tries = self._failures.get(who, 0) + 1
-        self._failures[who] = tries
-        if tries >= MAX_FAILURES:
-            self._failures.pop(who)
-            self._locked_until[who] = now + LOCKOUT_S
-        async with self._checking:
-            ok = await asyncio.to_thread(verify_pin, pin, stored)
-        if not ok:
-            if tries >= MAX_FAILURES:
-                log.warning(
-                    "Web login locked for %.0f s for %s after %d wrong PINs", LOCKOUT_S, who, MAX_FAILURES
-                )
-                return self._json({"error": "wrong PIN", "tries_left": 0, "wait_s": int(LOCKOUT_S)}, 401)
-            return self._json({"error": "wrong PIN", "tries_left": MAX_FAILURES - tries}, 401)
-        self._failures.pop(who, None)
-        self._locked_until.pop(who, None)
+        if (refused := await self._wrong_pin(request, pin)) is not None:
+            return refused
         response = self._json({"ok": True})
         await self._log_in(response)
         return response
@@ -1118,6 +1129,41 @@ class WebServer:
         response = self._json({"ok": True})
         await self._log_in(response)
         return response
+
+    async def _change_pin(self, request: web.Request) -> web.Response:
+        """Another PIN, by someone who knows the current one. Every other device logs in again."""
+        if (refused := self._need_login(request)) is not None:
+            return refused
+        body = await self._body(request)
+        pin = str(body.get("new", ""))
+        if not valid_pin(pin):
+            return self._json({"error": "A PIN is 6 to 12 digits."}, 400)
+        if (refused := await self._wrong_pin(request, str(body.get("pin", "")))) is not None:
+            if refused.status == 401:  # that would send the page to the login
+                refused.set_status(403)
+            return refused
+        pin_hash = await asyncio.to_thread(hash_pin, pin)
+        async with self._saving:
+            new = settings_mod.from_dict(asdict(self.settings))
+            new.web.pin_hash = pin_hash
+            try:
+                await self._use(new)
+            except (OSError, ValueError) as exc:
+                return self._json({"error": f"could not save the PIN ({exc})"}, 500)
+        log.info("PIN changed on the web page")
+        return await self._logout_others(request)
+
+    async def _logout_others(self, request: web.Request) -> web.Response:
+        """Every device but this one needs the PIN again: a tablet that was lost or given away."""
+        if (refused := self._need_login(request)) is not None:
+            return refused
+        mine = self._login_of(request)
+        before = len(self._logins)
+        self._logins = {k: v for k, v in self._logins.items() if k == mine}
+        gone = before - len(self._logins)
+        await asyncio.to_thread(self._write_logins)
+        log.info("%d other device(s) logged out (web page)", gone)
+        return self._json({"ok": True, "logged_out": gone})
 
     async def _logout(self, request: web.Request) -> web.Response:
         token = request.cookies.get(COOKIE, "")
@@ -1203,12 +1249,22 @@ class WebServer:
             for key, value in values.items():
                 if (section, key) in FIXED or key not in current[section]:
                     return self._json({"error": f"{section}.{key} cannot be changed here"}, 400)
+                if value and value != current[section][key] and not self._path_ok(section, key, value):
+                    return self._json({"error": f"{section}.{key}: not a place Oarlink may write to"}, 400)
                 current[section][key] = value
         try:
             return settings_mod.from_dict(current)
         except ValueError as exc:
             log.info("Settings from the web page refused: %s", exc)
             return self._json({"error": str(exc)}, 400)
+
+    def _path_ok(self, section: str, key: str, value: Any) -> bool:
+        if (section, key) not in WITHIN:
+            return True
+        home = os.path.realpath(Path(self.settings.sessions.directory).parent)
+        path = os.path.realpath(str(value))
+        endings = WITHIN[section, key]
+        return path.startswith(home + os.sep) and (endings is None or path.endswith(endings))
 
     async def _radio_plan(self, request: web.Request) -> web.Response:
         """What would go on which Bluetooth radio with the settings as on the form (not saved)."""

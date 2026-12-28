@@ -58,6 +58,7 @@ PYTHON = [
     "uploads.py",
     "waiting.py",
     "web/__init__.py",
+    "web/pin_guard.py",
     "workout.py",
 ]
 INLINE = {"a", "b", "strong", "em", "i", "small", "span", "br", "code", "kbd", "label"}

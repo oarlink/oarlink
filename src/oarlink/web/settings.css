@@ -291,3 +291,7 @@ label.choice > input[role=switch] ~ b, label.choice > input[role=switch] ~ span 
 textarea.command { display: block; width: 100%; max-width: 44rem; box-sizing: border-box; margin: .5rem 0;
   font: .95rem/1.4 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
 #upd-files code { overflow-wrap: anywhere; }
+
+/* another PIN (settings-access.js) */
+.pin-form { display: grid; justify-items: start; gap: .3rem; max-width: 22rem; margin-top: .6rem; }
+.pin-form input { width: 100%; box-sizing: border-box; margin-bottom: .5rem; }
