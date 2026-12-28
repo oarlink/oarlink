@@ -37,7 +37,7 @@ from typing import Any, Protocol
 
 import aiohttp
 
-from . import coach_report, fit, recording, translate
+from . import coach_report, fit, power_on, recording, translate
 from .waiting import within
 
 log = logging.getLogger(__name__)
@@ -609,6 +609,7 @@ class Uploader:
                     break
 
     async def run(self) -> None:
+        await power_on.network()  # or a session of yesterday is held for a quarter of an hour
         async with aiohttp.ClientSession(timeout=TIMEOUT) as http:
             while True:
                 try:

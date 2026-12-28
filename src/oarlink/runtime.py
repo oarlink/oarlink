@@ -14,7 +14,7 @@ from collections.abc import Callable, Coroutine
 from pathlib import Path
 from typing import Any
 
-from . import known_devices, radio, radio_layout, radio_wait, raw_capture, system_files
+from . import known_devices, power_on, radio, radio_layout, raw_capture, system_files
 from . import settings as settings_mod
 from .app import App
 from .battery import Batteries
@@ -119,7 +119,7 @@ class Runtime:
         self._lost_tasks: set[asyncio.Task[None]] = set()  # restarts after an apps radio went away
         # What _run makes, in this order; None (or empty) until then, or when it is off
         self.adapters: list[radio.Adapter] = []
-        self.late_radios: set[str] = set()  # there in the last run, not yet now (radio_wait.py)
+        self.late_radios: set[str] = set()  # there in the last run, not yet now (power_on.py)
         self.web: Any = None  # web.WebServer
         self.plan: radio.Plan
         self.hubs: dict[str, ScanHub] = {}
@@ -413,7 +413,7 @@ class Runtime:
 
     async def _run(self) -> None:
         """Each part in its turn: what comes later uses what came before."""
-        self.late_radios = await radio_wait.wait(self.state_dir)
+        self.late_radios = await power_on.radios(self.state_dir)
         lay = self._choose_radios()
         self.people = People(self.sessions_dir, settings_dir(self.args), self.settings.people.current)
         self.settings = self.people.at_start(self.settings)

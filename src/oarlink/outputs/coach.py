@@ -28,14 +28,15 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from .. import coach_history
+from .. import coach_history, power_on
 from ..coach import CUES, CoachSettings, IntervalCoach, StrokeCurve, on_samples
 from ..metrics import Metrics
 from ..settings import zone_tops, zones_from_max
 
 log = logging.getLogger(__name__)
 
-SETTINGS_RETRY_S = 300.0  # intervals.icu not reachable: try again this often
+SETTINGS_FIRST_RETRY_S = 10.0  # intervals.icu not reachable: try again after this, then twice as long ...
+SETTINGS_RETRY_S = 300.0  # ... up to this
 WORKOUT_CHECK_S = 3.0
 SEAT_WRITE_S = 1.0
 HISTORY_IDLE_S = 20.0  # no stroke for this long: the saved rows may be read again
@@ -339,6 +340,8 @@ class CoachOutput:
             return
         import aiohttp
 
+        await power_on.network()
+        wait_s = min(SETTINGS_FIRST_RETRY_S, SETTINGS_RETRY_S)
         warned = False
         while True:
             try:
@@ -348,12 +351,12 @@ class CoachOutput:
             except Exception as exc:  # offline: the coach carries on without them for now
                 if not warned:
                     log.warning(
-                        "Could not read the rowing settings from intervals.icu (again every %d s): %s",
-                        SETTINGS_RETRY_S,
+                        "Could not read the rowing settings from intervals.icu (trying again): %s",
                         exc,
                     )
                     warned = True
-                await asyncio.sleep(SETTINGS_RETRY_S)
+                await asyncio.sleep(wait_s)
+                wait_s = min(wait_s * 2, SETTINGS_RETRY_S)
         self.apply_intervals(found)
 
     def apply_intervals(self, found: dict[str, Any]) -> None:

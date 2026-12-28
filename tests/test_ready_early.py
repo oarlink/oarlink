@@ -10,7 +10,7 @@ import pytest
 from test_coach_page import rowed_session
 from test_login import make
 
-from oarlink import handle, radio, radio_wait
+from oarlink import handle, power_on, radio
 from oarlink.people import People
 from oarlink.session_views import SessionViews
 
@@ -117,7 +117,7 @@ def wait(state, up=10.0, later=None, here=None, **kw):
 
         task = asyncio.create_task(comes())
         begin = asyncio.get_running_loop().time()
-        missing = await radio_wait.wait(state, lambda: up, look_s=0.01, **kw)
+        missing = await power_on.radios(state, lambda: up, look_s=0.01, **kw)
         took = asyncio.get_running_loop().time() - begin
         await task
         return missing, took
@@ -126,16 +126,17 @@ def wait(state, up=10.0, later=None, here=None, **kw):
 
 
 def noted(state):
-    return json.loads((state / radio_wait.FILE).read_text())["radios"]
+    return json.loads((state / power_on.FILE).read_text())["radios"]
 
 
 def test_after_a_power_on_the_last_runs_radios_are_waited_for(tmp_path, radios):
     radios.extend([A, B])
-    assert wait(tmp_path, up=9999.0, here=radios)[1] < 0.05  # a restart of Oarlink alone: no wait
+    assert wait(tmp_path, up=9999.0, here=radios)[1] < 5  # (of the 20 s)
+    # a restart of Oarlink alone: no wait
     assert noted(tmp_path) == sorted([A, B])
     radios.clear()
     missing, took = wait(tmp_path, later=[A, B], here=radios)
-    assert missing == set() and 0.05 < took < 2
+    assert missing == set() and 0.05 < took < 5
 
 
 def test_a_dongle_that_is_gone_holds_up_one_start_only(tmp_path, radios):
@@ -144,19 +145,19 @@ def test_a_dongle_that_is_gone_holds_up_one_start_only(tmp_path, radios):
     radios.remove(B)
     missing, took = wait(tmp_path, here=radios, wait_s=0.2)
     assert missing == {B} and took >= 0.2 and noted(tmp_path) == [A]
-    missing, took = wait(tmp_path, here=radios, wait_s=0.2)
-    assert missing == set() and took < 0.1
+    missing, took = wait(tmp_path, here=radios, wait_s=20.0)
+    assert missing == set() and took < 5
 
 
 def test_the_first_time_it_waits_until_no_more_come(tmp_path, radios, monkeypatch):
-    monkeypatch.setattr(radio_wait, "STEADY_S", 0.3)
+    monkeypatch.setattr(power_on, "STEADY_S", 0.3)
     missing, took = wait(tmp_path, later=[A, B, C], here=radios)
     assert missing == set() and took >= 0.3 and noted(tmp_path) == sorted([A, B, C])
 
 
 def test_a_card_that_can_not_be_written_and_a_damaged_note_stop_nothing(tmp_path, radios):
     radios.append(A)
-    (tmp_path / radio_wait.FILE).write_text("{half")
+    (tmp_path / power_on.FILE).write_text("{half")
     assert wait(tmp_path, up=9999.0, here=radios)[0] == set() and noted(tmp_path) == [A]
     radios.append(B)
     assert wait(tmp_path / "not" / "there", up=9999.0, here=radios)[0] == set()
@@ -165,8 +166,21 @@ def test_a_card_that_can_not_be_written_and_a_damaged_note_stop_nothing(tmp_path
 def test_how_long_the_pi_is_on(tmp_path):
     path = tmp_path / "uptime"
     path.write_text("42.17 100.0\n")
-    assert radio_wait.up_s(path) == 42.17
-    assert radio_wait.up_s(tmp_path / "none") == float("inf")
+    assert power_on.up_s(path) == 42.17
+    assert power_on.up_s(tmp_path / "none") == float("inf")
+
+
+def test_the_network_is_waited_for_only_after_a_power_on(monkeypatch):
+    addresses = [None, None, "192.0.2.10"]
+    monkeypatch.setattr(handle, "own_ip", lambda: addresses.pop(0) if len(addresses) > 1 else addresses[0])
+    monkeypatch.setattr(power_on, "up_s", lambda: 9999.0)
+    asyncio.run(power_on.network(look_s=0.0))
+    assert len(addresses) == 3  # not even looked
+    monkeypatch.setattr(power_on, "up_s", lambda: 10.0)
+    asyncio.run(power_on.network(look_s=0.0))
+    assert len(addresses) == 1
+    monkeypatch.setattr(handle, "own_ip", lambda: None)
+    asyncio.run(power_on.network(wait_s=0.05, look_s=0.01))  # no Wi-Fi at all: it goes on
 
 
 # ---------------------------------------------------------------------- the phone's certificate

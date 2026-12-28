@@ -10,7 +10,7 @@ import aiohttp
 import pytest
 
 from oarlink import __main__ as main_mod
-from oarlink import radio, radio_wait, recording, selfupdate, settings
+from oarlink import power_on, radio, recording, selfupdate, settings
 from oarlink.__main__ import RESTART_EXIT_CODE
 
 SMARTROW = Path(__file__).parent / "data" / "smartrow_sniff2.log"
@@ -29,7 +29,7 @@ def no_radios_and_no_internet(monkeypatch):
         await asyncio.Event().wait()
 
     monkeypatch.setattr(radio, "list_adapters", lambda: [])
-    monkeypatch.setattr(radio_wait, "up_s", lambda: 9999.0)  # GitHub's computers have just started too
+    monkeypatch.setattr(power_on, "up_s", lambda: 9999.0)  # GitHub's computers have just started too
     monkeypatch.setattr(selfupdate.Updater, "run", nothing)
 
 

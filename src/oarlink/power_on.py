@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The Bluetooth radios when the Pi has just been switched on (28 Dec 2026).
+"""What isn't there yet when the Pi has just been switched on (28 Dec 2026): Oarlink starts without
+waiting for the network.
 
-Oarlink starts without waiting for the network, so a dongle may still be loading its firmware. The radios are
+The network: what needs it at the start waits a little for it, instead of failing and trying again much later.
+The Bluetooth radios: a dongle may still be loading its firmware. The radios are
 chosen once, at the start: one that comes later would be left out. So right after the Pi has started, those
 of the last run are waited for; it notes which they were.
 """
@@ -19,8 +21,9 @@ from . import radio, recording
 log = logging.getLogger(__name__)
 
 FILE = "radios.json"
-JUST_STARTED_S = 120.0  # the Pi has been on for less than this: radios may still come
+JUST_STARTED_S = 120.0  # the Pi has been on for less than this: radios and the network may still come
 WAIT_S = 20.0
+NETWORK_S = 60.0
 STEADY_S = 4.0  # nothing known of a last run: until no radio was added for this long
 
 
@@ -30,6 +33,18 @@ def up_s(path: Path = Path("/proc/uptime")) -> float:
         return float(path.read_text().split()[0])
     except (OSError, ValueError, IndexError):
         return float("inf")
+
+
+async def network(wait_s: float = NETWORK_S, look_s: float = 1.0) -> None:
+    """Right after the Pi has started: returns once it has an address, or after `wait_s`. Else at once."""
+    from .handle import own_ip
+
+    if up_s() >= JUST_STARTED_S:
+        return
+    loop = asyncio.get_running_loop()
+    begin = loop.time()
+    while own_ip() is None and loop.time() - begin < wait_s:
+        await asyncio.sleep(look_s)
 
 
 def _last(path: Path) -> set[str]:
@@ -43,7 +58,7 @@ def _macs() -> set[str]:
     return {a.mac for a in radio.list_adapters() if a.mac}
 
 
-async def wait(
+async def radios(
     state: Path, up: Callable[[], float] | None = None, wait_s: float = WAIT_S, look_s: float = 0.5
 ) -> set[str]:
     """Waits for the radios when that is needed, and notes which there are. Returns the ones that did not
