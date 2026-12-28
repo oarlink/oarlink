@@ -31,7 +31,7 @@ OS_UNITS="oarlink-os-updates.service oarlink-os-updates.timer oarlink-os-updates
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'install.sh: %s\n' "$*" >&2; exit 1; }
-# SYSTEMD_OFFLINE: this system doesn't run now (an SD card image, .github/scripts/image.sh)
+# SYSTEMD_OFFLINE: this system doesn't run now (an SD card image is being made)
 switch_on() { if [ -n "${SYSTEMD_OFFLINE:-}" ]; then systemctl enable "$@"; else systemctl enable --now "$@"; fi; }
 
 [ "$(id -u)" -eq 0 ] || die "run with sudo"
