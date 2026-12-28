@@ -1,6 +1,7 @@
 # Strings that lang_keys.py takes for text but no page shows as words: styles, names, requests,
 # errors about settings that only the file has. One a line.
 (display-mode: standalone), (display-mode: fullscreen)
+(display-mode: standalone)
 (pointer: coarse)
 (prefers-color-scheme: dark)
 800 {0}px system-ui, sans-serif

@@ -36,6 +36,9 @@
   .top { display: contents; }
   .on .top { display: flex; justify-content: flex-end; align-items: flex-start; gap: 16px; flex: none; }
   .on #go { width: auto; min-width: 7em; margin: 0; padding: 10px 18px; font-size: 20px; background: #444; }
+  .on #full { width: 48px; min-height: 48px; flex: none; margin: 0 0 0 auto; padding: 0; font-size: 24px; line-height: 1; background: #444; }
+  .on #full + #go { margin-left: 0; }
+  main:not(.on) #full, #full[hidden] { display: none; }
   #legend, #stroke, #caption { display: none; }
   .drawn #legend { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 4px 0 0; font-size: 20px; font-weight: 600; }
   #legend span:not([hidden]) { display: flex; align-items: center; gap: 10px; }
@@ -84,6 +87,7 @@
     <span id="legend-seat"><svg aria-hidden="true" viewBox="0 0 40 6"><line class="seat" x2="40" y1="3" y2="3"/></svg><b>Seat</b></span>
     <span id="legend-easy" class="thin">thin: your Easy</span>
   </div>
+  <button id="full" hidden aria-label="Full screen" title="Full screen">&#x26F6;</button>
   <button id="go">Start</button>
 </div>
 <svg id="stroke" viewBox="0 0 600 200" preserveAspectRatio="none" role="img" aria-label="How fast the handle and the seat went in your last stroke">

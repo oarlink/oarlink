@@ -145,6 +145,35 @@ function draw(d) {
   show();
 }
 
+// Start fills the whole screen, where the browser can (an iPhone's can't): more room for the drawing, and
+// no address bar to touch by accident. Stop gives the bars back. Left by the button: not again by itself.
+const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+const canFull = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled)
+  && !window.matchMedia("(display-mode: standalone)").matches;
+async function setFull(on) {
+  if (!canFull || on === isFull()) return;
+  const page = document.documentElement;
+  try {
+    if (!on) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else if (page.requestFullscreen) await page.requestFullscreen({ navigationUI: "hide" });
+    else await page.webkitRequestFullscreen();
+  } catch (e) { /* refused: the button is still there */ }
+  if (on && !running) setFull(false);  // stopped meanwhile
+}
+function showFull() {
+  const label = tr(isFull() ? "Exit full screen" : "Full screen");
+  $("full").hidden = !canFull;
+  $("full").setAttribute("aria-label", label);
+  $("full").title = label;
+}
+for (const type of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(type, showFull);
+showFull();
+$("full").addEventListener("click", () => {
+  try { localStorage.setItem("handleFullScreen", isFull() ? "off" : "on"); } catch (e) { /* not kept: fine */ }
+  setFull(!isFull());
+});
+const wantsFull = () => { try { return localStorage.getItem("handleFullScreen") !== "off"; } catch (e) { return true; } };
+
 setInterval(show, 1000);
 setInterval(() => { if (queue.length) send(); }, 200);  // after Stop too, until all is sent
 
@@ -181,6 +210,7 @@ $("go").addEventListener("click", async () => {
     $("go").textContent = "Start"; $("go").classList.remove("on");
     if (wakeLock) wakeLock.release().catch(() => {});
     mayGoOff = false;
+    setFull(false);
     return show();
   }
   refused = "";
@@ -199,5 +229,6 @@ $("go").addEventListener("click", async () => {
   drawing = drawn = null; reach = [];
   $("go").textContent = "Stop"; $("go").classList.add("on");
   show();
+  if (wantsFull()) setFull(true);
   keepAwake();
 });

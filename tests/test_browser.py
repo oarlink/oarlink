@@ -520,6 +520,11 @@ def test_the_phone_on_the_handle_draws_your_strokes(browser, waiting, size):
         assert box["height"] >= 44 and box["x"] + box["width"] <= size[0]
 
     shows("Klaar om te roeien", "Je eerste haal verschijnt hier vanzelf.")
+    until(page, "!!document.fullscreenElement")  # Start fills the screen
+    full = page.locator("#full")
+    until(page, "document.querySelector('#full').title === 'Volledig scherm verlaten'")
+    box = full.bounding_box()
+    assert min(box["width"], box["height"]) >= 44
     assert not page.locator("#stroke").is_visible()
     oarlink["strokes"] = 8
     page.locator("#stroke").wait_for()
@@ -537,6 +542,35 @@ def test_the_phone_on_the_handle_draws_your_strokes(browser, waiting, size):
     shows("Gestopt met meten")
     page.locator("#go").click()
     page.get_by_role("heading", name="Telefoon aan de hendel").wait_for()
+    until(page, "!document.fullscreenElement")
+    assert not full.is_visible()
+    # left by the button: the next Start leaves the bars, until the button is used again
+    for before, after in ((True, False), (False, True)):
+        page.locator("#go").click()
+        page.wait_for_timeout(300)
+        assert page.evaluate("!!document.fullscreenElement") == before
+        full.click()
+        until(page, "(on) => !!document.fullscreenElement === on", after)
+        page.locator("#go").click()
+        until(page, "!document.fullscreenElement")
+    assert errors == []
+    context.close()
+
+
+def test_the_handle_page_without_full_screen(browser, waiting):
+    """An iPhone's browser has none: no button, and Start works as before."""
+    context, page, errors = opened(browser, waiting, "phone")
+    page.add_init_script(ALLOWED)
+    page.add_init_script(LOCK % "false")
+    page.add_init_script("""for (const name of ["fullscreenEnabled", "webkitFullscreenEnabled"])
+      Object.defineProperty(document, name, { value: false });""")
+    page.goto(waiting.url + "/handle")
+    page.evaluate(MOTION)
+    page.locator("#go").click()
+    page.get_by_text("Stop", exact=True).wait_for()
+    assert not page.locator("#full").is_visible()
+    assert not page.evaluate("!!document.fullscreenElement")
+    check(page, errors)
     context.close()
 
 
