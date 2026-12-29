@@ -96,7 +96,7 @@ For a new main version of Raspberry Pi OS (a new Debian name, such as after trix
 | See what Oarlink does | `journalctl -u oarlink -f` |
 | Restart | **Settings, Oarlink and the Pi**, or `sudo systemctl restart oarlink` |
 | Shut down the Pi | **Settings, Oarlink and the Pi**, before you take its power off |
-| Health check (changes nothing) | `sudo bash deploy/health_check.sh` |
+| Health check (changes nothing) | `sudo oarlink-health` |
 | Backup of sessions, workouts and settings (no keys, tokens or PIN) | `sudo bash deploy/backup.sh` |
 | Hold Oarlink off without uninstalling | `sudo touch /etc/oarlink/disabled` |
 | Uninstall, keeping the settings | `sudo ~/oarlink-setup/bin/oarlink-setup --uninstall` (from a checkout: `sudo sh deploy/install.sh --uninstall`) |

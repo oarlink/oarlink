@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Oarlink health check. Run on the Pi:
 #
-#   sudo bash deploy/health_check.sh
+#   sudo oarlink-health                  as install.sh put it there
+#   sudo bash deploy/health_check.sh     from a checkout
 #
 # Read-only: it looks at the service, the installed code, the settings, the radios and the
 # ANT+ stick, programs that would take them, the current run's log, the status file, the
@@ -20,6 +21,8 @@ PREFIX=/opt/oarlink
 PY=$PREFIX/venv/bin/python
 CONF=/etc/oarlink/settings.toml
 STATUS=/run/oarlink/status.json
+# As the service user, whose venv it is: root runs nothing from it (install.sh)
+py() { runuser -u oarlink -- "$PY" -I "$@"; }
 
 PASS=0; WARN=0; FAIL=0
 ok()      { echo "  OK    $*"; PASS=$((PASS + 1)); }
@@ -50,7 +53,7 @@ fi
 
 section "Installed code ($PREFIX)"
 if [[ -x $PY ]]; then
-    versions=$("$PY" -c "
+    versions=$(py -c "
 from importlib.metadata import version as v
 names = ('oarlink', 'bumble', 'bleak', 'openant', 'aiohttp')
 out = []
@@ -67,7 +70,7 @@ fi
 
 section "Settings ($CONF)"
 if [[ -f $CONF ]]; then
-    summary=$("$PY" -c "
+    summary=$(py -c "
 import sys
 from pathlib import Path
 from oarlink import settings
@@ -182,7 +185,7 @@ section "Status file ($STATUS)"
 if [[ -f $STATUS ]]; then
     age=$(( $(date +%s) - $(stat -c %Y "$STATUS") ))
     if [[ $age -le 5 ]]; then ok "written ${age} s ago"; else bad "last written ${age} s ago: Oarlink is stuck or stopped"; fi
-    "$PY" -c "
+    py -c "
 import json
 d = json.load(open('$STATUS'))
 s = d.get('source') or {}
@@ -194,7 +197,7 @@ else
 fi
 
 section "Saved sessions and uploads"
-SESSIONS=$("$PY" -c "
+SESSIONS=$(py -c "
 from pathlib import Path
 from oarlink import settings
 try:
@@ -206,7 +209,7 @@ if [[ -d $SESSIONS ]]; then
     n=$(find "$SESSIONS" -maxdepth 1 -regextype posix-extended -regex '.*/[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{6}(-[0-9]+)?\.json' | wc -l)
     newest=$(ls -1 "$SESSIONS" 2>/dev/null | grep -E '^[0-9]{4}-.*T[0-9]{6}(-[0-9]+)?\.json$' | tail -1)
     ok "$n session(s) in $SESSIONS${newest:+, newest ${newest%.json}}"
-    failed=$("$PY" -c "
+    failed=$(py -c "
 import json, pathlib
 bad = []
 for p in sorted(pathlib.Path('$SESSIONS').glob('*.uploads.json'))[-30:]:

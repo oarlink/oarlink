@@ -147,8 +147,8 @@ checkout)
     runs "$(installed)"
     in_place
     step "the health check and the backup"
-    as_pi 'cd ~/oarlink && sudo bash deploy/health_check.sh' | tee /tmp/health || true
-    [ "$(grep 'FAIL  ' /tmp/health)" = "  FAIL  no Bluetooth radio found" ] || die "health_check.sh"  # as there is none
+    as_pi 'sudo oarlink-health' | tee /tmp/health || true
+    [ "$(grep 'FAIL  ' /tmp/health)" = "  FAIL  no Bluetooth radio found" ] || die "oarlink-health"  # as there is none
     as_pi 'cd ~/oarlink && sudo bash deploy/backup.sh' || die "backup.sh"
     step "removed, but not the settings"
     as_pi 'cd ~/oarlink && sudo sh deploy/install.sh --uninstall'

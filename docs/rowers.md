@@ -144,7 +144,7 @@ A recording replays without a sensor, Open Rowing Monitor's own included: `--sou
 Only for a WaterRower A1 or a flywheel sensor. `getconf LONG_BIT` on the Pi says 32 or 64. If it says 32, run this once:
 
 ```sh
-sudo /opt/oarlink/venv/bin/pip install gpiod
+cd / && sudo -u oarlink /opt/oarlink/venv/bin/pip install --no-cache-dir gpiod
 sudo systemctl restart oarlink
 ```
 
