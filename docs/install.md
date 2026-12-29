@@ -21,9 +21,24 @@
 - A **force curve**: a SmartRow pulley, a Concept2 PM, or a flywheel sensor. Without one, the coach stays quiet.
 - Optional, a **seat sensor**: a TF-Luna lidar behind the rails, or a Quiske pod on the seat. See [Sensors](sensors.md).
 
+## Install from the SD card image
+
+The easy way for a new card: Raspberry Pi OS Lite (64-bit) with Oarlink already on it. No commands to type. It is for a Raspberry Pi with a 64-bit processor; tested on a Raspberry Pi 3B.
+
+Writing a card erases all that is on it. Do you already row with Oarlink? Use another card, or [take your sessions along](#a-new-sd-card-or-a-new-version-of-raspberry-pi-os) first.
+
+1. Install [Raspberry Pi Imager](https://www.raspberrypi.com/software/), version 2 or newer: an older one doesn't apply your name, user and Wi-Fi to this image.
+2. Download [oarlink.rpi-imager-manifest](https://github.com/oarlink/oarlink/releases/latest/download/oarlink.rpi-imager-manifest) and open it with Imager. If it doesn't open by itself: in Imager, **App Options, Content Repository, Edit, Use custom file**, then **Apply & Restart**. Imager downloads the image itself.
+3. Choose your Raspberry Pi, **Oarlink** and your card.
+4. Fill in `oarlink` as the hostname (also its name when you leave that empty), a user with a password, and your Wi-Fi. Is there an Oarlink on your network already? Then give this one another name. Turn on SSH if you want to use the commands on these pages. The image has no user or password of its own.
+5. Write the card, put it in the Pi and turn it on. The first start takes longer than later ones.
+6. Open **http://oarlink.local/**, or the name you gave it, and go through [the first setup](#the-first-setup) right away: until there is a PIN, anyone on your network can choose it.
+
+Don't choose the `.img.xz` file itself in Imager: it then can't fill in your name, user and Wi-Fi. Later versions of Oarlink come through [Updates](#updates); you don't need a new image for them.
+
 ## Install
 
-From PyPI, on the Pi:
+For a Pi that already runs Raspberry Pi OS. From PyPI, on the Pi:
 
 ```sh
 sudo apt install python3-venv
