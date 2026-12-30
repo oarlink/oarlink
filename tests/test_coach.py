@@ -214,3 +214,61 @@ def test_ftp_w_prime_and_zones_from_intervals_icu(monkeypatch):
     fixed = CoachOutput(ftp_w=170, intervals=FakeIntervals([found]))
     asyncio.run(fixed._read_settings())
     assert fixed.coach.ftp == 170 and fixed.coach.w_prime == 19300.0  # a set FTP stays
+
+
+def test_intervals_icu_is_read_again_after_a_day_but_not_during_a_session(monkeypatch):
+    from oarlink.outputs import coach as coach_output
+
+    monkeypatch.setattr(coach_output, "WORKOUT_CHECK_S", 0.001)
+    now = [1000.0]
+    first = {"ftp": 190.0, "w_prime": 19000.0, "max_hr": 180, "hr_zones": None}
+    later = {"ftp": 205.0, "w_prime": 20000.0, "max_hr": 185, "hr_zones": None}
+    icu = FakeIntervals([first, OSError("offline"), later])
+    monkeypatch.setattr(coach_output, "SETTINGS_RETRY_S", 0)
+    out = CoachOutput(intervals=icu, clock=lambda: now[0])
+
+    async def turns():
+        for _ in range(100):
+            await asyncio.sleep(0.001)
+
+    async def run():
+        await out.start()
+        await turns()
+        assert out.coach.ftp == 190.0 and out.numbers()["hr_zone_tops"][-1] == 180
+        now[0] += 3600
+        await turns()
+        assert len(icu.answers) == 2  # not yet
+        now[0] += coach_output.INTERVALS_AGAIN_S
+        out.coach.strokes_total, out.coach.last_time = 50, now[0] - 60  # a rest between efforts
+        await turns()
+        assert len(icu.answers) == 2 and out.coach.ftp == 190.0
+        now[0] += 3600
+        await turns()
+        assert not icu.answers and out.coach.w_prime == 20000.0
+        assert out.numbers()["hr_zone_tops"][-1] == 185  # the zones worked out from the maximum too
+        out.new_session()
+        assert out.coach.ftp == 205.0
+        assert len(out._tasks) == 2  # the one that read before is not kept
+        await out.stop()
+
+    asyncio.run(run())
+
+
+def test_what_was_read_during_a_session_waits_for_its_end(monkeypatch):
+    from oarlink.outputs import coach as coach_output
+
+    monkeypatch.setattr(coach_output, "WORKOUT_CHECK_S", 0.001)
+    now = [1000.0]
+    out = CoachOutput(intervals=FakeIntervals([{"w_prime": 20000.0}]), clock=lambda: now[0])
+    out.apply_intervals({"w_prime": 19000.0})
+    out.coach.strokes_total, out.coach.last_time = 50, 1000.0
+
+    async def run():
+        reading = asyncio.create_task(out._read_settings())
+        await asyncio.sleep(0.05)
+        assert out.coach.w_prime == 19000.0 and not reading.done()
+        now[0] += 3600
+        await asyncio.wait_for(reading, 5)
+        assert out.coach.w_prime == 20000.0
+
+    asyncio.run(run())
