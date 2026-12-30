@@ -35,6 +35,7 @@ PYTHON = [
     "deleted.py",
     "devices_view.py",
     "early_late.py",
+    "fitness.py",
     "handle.py",
     "kleshnev.py",
     "known_devices.py",

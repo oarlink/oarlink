@@ -15,6 +15,8 @@ from typing import IO, Any, cast
 
 from aiohttp import web
 
+from .. import fitness
+from ..people import GUEST
 from .base import Base
 from .files import Outgoing
 from .security import (
@@ -160,7 +162,22 @@ class Sessions(Base):
         weeks = int(weeks_text) if weeks_text.isdigit() and 0 < int(weeks_text) <= 520 else None
         if self.sessions is None:
             return self._json({"weeks": weeks, "sessions": [], "by_week": [], "findings": []})
-        return await self._packed(request, await asyncio.to_thread(self.sessions.progress, weeks))
+        views, numbers = self.sessions, self._coach_numbers()
+
+        def work() -> dict[str, Any]:
+            # The proposals go by the last weeks, whatever period is chosen
+            data = views.progress(weeks)
+            recent = data if weeks is None or weeks >= 13 else views.progress(13)
+            return {**data, "proposals": fitness.proposals_now(recent["sessions"], numbers)}
+
+        return await self._packed(request, await asyncio.to_thread(work))
+
+    def _coach_numbers(self) -> dict[str, Any] | None:
+        """FTP and maximum heart rate in use; None for a guest, whose numbers nobody keeps."""
+        if self.settings.people.current == GUEST:
+            return None
+        found = (self.status().get("outputs") or {}).get("coach")
+        return found if isinstance(found, dict) else None
 
     def _peloton_file(self, name: str) -> Callable[[web.Request], Awaitable[web.Response]]:
         """The Classes view's index and its update state (peloton.plans writes them); 404 while off."""
