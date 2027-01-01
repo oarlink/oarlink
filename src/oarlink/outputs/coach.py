@@ -9,8 +9,8 @@ other the coach waits.
 Around the coach, as SmartRowBridge's bridge.py had it:
 - the Easy stroke and what was learned from earlier rows come from the saved sessions
   (coach_history.py), read whenever the coach starts a new session;
-- FTP, W' and heart-rate zones come from intervals.icu once at start, when it is set up and the
-  settings leave them at 0 (it tries again every few minutes while offline);
+- FTP, W' and heart-rate zones come from intervals.icu at the start and once a day after that, when it
+  is set up and the settings leave them at 0 (it tries again every few minutes while offline);
 - a FIT workout file put in the workouts folder is followed (workout.py);
 - with the seat sensor (seat.py) each stroke is timed part by part (phases.py), and the
   readings are saved beside the session as <id>.seat.csv.
@@ -37,6 +37,7 @@ log = logging.getLogger(__name__)
 
 SETTINGS_FIRST_RETRY_S = 10.0  # intervals.icu not reachable: try again after this, then twice as long ...
 SETTINGS_RETRY_S = 300.0  # ... up to this
+INTERVALS_AGAIN_S = 86400.0  # read once more after a day: your FTP moves while the Pi stays on
 WORKOUT_CHECK_S = 3.0
 SEAT_WRITE_S = 1.0
 HISTORY_IDLE_S = 20.0  # no stroke for this long: the saved rows may be read again
@@ -93,6 +94,7 @@ class CoachOutput:
         self.ftp_from = "settings" if ftp_w else None
         self.w_prime_from = "settings" if w_prime_j else None
         self.max_hr = max_hr or None
+        self.fixed_max_hr = bool(max_hr)
         self.zones_from: str | None = None
         tops = zone_tops(hr_zones) if hr_zones.strip() else None
         self.fixed_zones = tops is not None
@@ -141,6 +143,7 @@ class CoachOutput:
         # a changed FTP and where it came from, while rowing: used from the next session
         self._pending_ftp: tuple[float | None, str | None] | None = None
         self._found: dict[str, Any] = {}  # what intervals.icu had, for when the settings leave it open again
+        self._found_at = 0.0  # and when it was read
         self._workouts_dir = workouts_dir
         self._reading: asyncio.Task[None] | None = None
         self._tasks: list[asyncio.Task[None]] = []
@@ -155,12 +158,23 @@ class CoachOutput:
         self._read_if_needed()
 
     def _read_if_needed(self) -> None:
-        """Ask intervals.icu once, when the settings leave something open."""
-        if self.intervals is None or self._found or (self.fixed_ftp and self.fixed_w_prime):
+        """Ask intervals.icu, and once more a day later, when the settings leave something open."""
+        if self.intervals is None or (self.fixed_ftp and self.fixed_w_prime):
+            return
+        if self._found and self.clock() - self._found_at < INTERVALS_AGAIN_S:
             return
         if self._reading is None or self._reading.done():
+            if self._reading in self._tasks:
+                self._tasks.remove(self._reading)
             self._reading = asyncio.create_task(self._read_settings())
             self._tasks.append(self._reading)
+
+    def _in_session(self) -> bool:
+        """Rowing, or in a rest that is still part of the session."""
+        c = self.coach
+        if not c.strokes_total or c.last_time is None:
+            return False
+        return self.clock() - c.last_time <= c.new_session_s
 
     async def stop(self) -> None:
         for task in self._tasks:
@@ -319,6 +333,8 @@ class CoachOutput:
                     await self._refresh_history()
                 except Exception:
                     log.exception("Refreshing the coach's history failed")
+            if self._found and not self._in_session():
+                self._read_if_needed()
             try:  # each on its own: a workout file that trips must not stop the seat's rows being saved
                 if self.workouts is not None:
                     self.workouts.tick(self.coach, self.clock())
@@ -335,7 +351,7 @@ class CoachOutput:
             await asyncio.sleep(min(WORKOUT_CHECK_S, SEAT_WRITE_S) if self.seat_writer else WORKOUT_CHECK_S)
 
     async def _read_settings(self) -> None:
-        """FTP, W' and heart-rate zones from intervals.icu, once (SmartRowBridge's _ftp_loop)."""
+        """FTP, W' and heart-rate zones from intervals.icu (SmartRowBridge's _ftp_loop)."""
         if not self.intervals.configured():
             return
         import aiohttp
@@ -357,21 +373,23 @@ class CoachOutput:
                     warned = True
                 await asyncio.sleep(wait_s)
                 wait_s = min(wait_s * 2, SETTINGS_RETRY_S)
+        while self._found and self._in_session():  # read again: the zones don't move under the rower
+            await asyncio.sleep(WORKOUT_CHECK_S)
         self.apply_intervals(found)
 
     def apply_intervals(self, found: dict[str, Any]) -> None:
         """What intervals.icu has, where the settings leave it open: the settings come first."""
-        self._found = dict(found)
+        self._found, self._found_at = dict(found), self.clock()
         if found.get("w_prime") and not self.fixed_w_prime:
             self.coach.w_prime = found["w_prime"]
             self.w_prime_from = "intervals.icu"
             log.info("Rowing W' from intervals.icu: %.1f kJ", found["w_prime"] / 1000)
-        if found.get("max_hr") and self.max_hr is None:
+        if found.get("max_hr") and not self.fixed_max_hr:
             self.max_hr = int(found["max_hr"])
         zones = found.get("hr_zones")
         if zones and not self.fixed_zones:
             self._use_zones(zones["tops"], zones.get("names"), "intervals.icu")
-        elif self.zones_from is None and self.max_hr:
+        elif self.zones_from in (None, "max heart rate") and self.max_hr:
             self._use_zones(zones_from_max(self.max_hr), None, "max heart rate")
         elif self.coach.hr_zones is not None:
             self.coach.hr_zones["max_hr"] = self.max_hr
@@ -416,6 +434,7 @@ class CoachOutput:
         c.w_prime = float(w_prime_j) if w_prime_j else None
         self.w_prime_from = "settings" if w_prime_j else None
         self.max_hr = max_hr or None
+        self.fixed_max_hr = bool(max_hr)
         tops = zone_tops(hr_zones) if hr_zones.strip() else None
         self.fixed_zones = tops is not None
         c.hr_zones, self.zones_from = None, None
