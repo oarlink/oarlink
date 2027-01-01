@@ -217,7 +217,49 @@ document.addEventListener("click", (e) => {
   mins.hidden = !open;
 });
 
+// Getting fitter? And a proposal when your best rows have passed your FTP or maximum heart rate
+// (fitness.py). "Not now" keeps it away on this device until the number is another one.
+const tipKey = (p) => ["oarlink-tip", p.key, p.value].join("-");
+const tipHidden = (p) => { try { return !!localStorage.getItem(tipKey(p)); } catch (e) { return false; } };
+function renderFitness(d) {
+  $("pFitTile").hidden = !d.fitter;
+  if (d.fitter) {
+    $("pFit").textContent = d.fitter.verdict;
+    $("pFitLines").innerHTML = d.fitter.lines.map((x) => `<li>${esc(x)}</li>`).join("");
+  }
+  const tips = (d.proposals || []).filter((p) => !tipHidden(p));
+  $("pTips").hidden = !tips.length;
+  $("pTips").innerHTML = tips.map((p) => `<div class="tip" data-key="${esc(p.key)}" data-value="${+p.value}"><p>${esc(p.text)}</p>${p.note ? `<p>${esc(p.note)}</p>` : ""}<p>` +
+    (p.button ? `<button type="button" class="accent use">${esc(p.button)}</button> ` : "") +
+    `<button type="button" class="later">Not now</button> <span class="hint" role="status"></span></p></div>`).join("");
+}
+async function useTip(tip) {
+  const say = tip.querySelector("[role=status]"), buttons = tip.querySelectorAll("button");
+  buttons.forEach((b) => { b.disabled = true; });
+  try {
+    const r = await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" },
+                                             body: JSON.stringify({ coach: { [tip.dataset.key]: +tip.dataset.value } }) });
+    const data = await r.json().catch(() => ({}));
+    if (r.status === 401) return toLogin();
+    if (!r.ok) throw new Error(data.error || r.statusText);
+    say.textContent = "Saved";
+  } catch (e) {
+    say.textContent = e.message;
+    buttons.forEach((b) => { b.disabled = false; });
+  }
+}
+$("pTips").addEventListener("click", (e) => {
+  const tip = e.target.closest(".tip");
+  if (!tip) return;
+  if (e.target.closest(".use")) return void useTip(tip);
+  if (!e.target.closest(".later")) return;
+  try { localStorage.setItem(tipKey(tip.dataset), "1"); } catch (err) { /* then it is back next time */ }
+  tip.remove();
+  $("pTips").hidden = !$("pTips").children.length;
+});
+
 function renderProgress(d) {
+  renderFitness(d);
   renderZones(d.by_week);
   $("pFindings").innerHTML = (d.findings || []).map((f) => `<li>${esc(f)}</li>`).join("");
   const ss = d.sessions || [], xs = ss.map((p) => p.started_at);
@@ -252,6 +294,12 @@ function renderProgress(d) {
               `<b style="color:#a0a0a0">where the peak falls</b> (how far through the drive; lower = the legs drive sooner), ` +
               "Easy rowing 2-8 minutes in (%)",
       opts: { xs, series: [of("easy_back_pct", { colour: C.blue, line: true }), of("easy_peak_pct", { colour: "#a0a0a0", line: true })],
+              fmt: (v) => `${Math.round(v)}` } });
+  if (ss.filter((p) => p.easy_peak_n != null || p.effort_peak_n != null).length >= 2) charts.push(
+    { id: "cPeak", title: "PEAK FORCE",
+      legend: `<b style="color:${C.blue}">line</b>: Easy · <b>dots</b>: efforts · newtons, on the rower you used last; ` +
+              "compare rows with the same resistance",
+      opts: { xs, series: [of("easy_peak_n", { colour: C.blue, line: true }), of("effort_peak_n", { colour: C.fg })],
               fmt: (v) => `${Math.round(v)}` } });
   if (ss.filter((p) => p.easy_fullness_pct != null).length >= 2) charts.push(
     { id: "cFull", title: "YOUR STROKE · HOW FULL THE CURVE IS",

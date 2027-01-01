@@ -531,6 +531,7 @@ class CoachOutput:
             "w_prime_j": round(self.coach.w_prime) if self.coach.w_prime else None,
             "w_prime_from": self.w_prime_from,
             "max_hr": self.max_hr,
+            "max_hr_from": None if not self.max_hr else "settings" if self.fixed_max_hr else "intervals.icu",
             "hr_zone_tops": zones["tops"] if zones else None,
             "hr_zones_from": self.zones_from,
         }

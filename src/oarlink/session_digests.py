@@ -21,7 +21,7 @@ from . import __version__
 log = logging.getLogger(__name__)
 
 FILE = "digests.sqlite"
-LAYOUT = f"{__version__}/1"  # another version may work them out differently; bump the number in between
+LAYOUT = f"{__version__}/2"  # another version may work them out differently; bump the number in between
 WRITE_EVERY = 25  # new ones go to the card in batches, so a restart half-way loses little
 TABLE = "CREATE TABLE IF NOT EXISTS digests (id TEXT PRIMARY KEY, layout TEXT, stamp TEXT, body TEXT)"
 

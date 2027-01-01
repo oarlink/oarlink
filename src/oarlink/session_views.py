@@ -24,6 +24,7 @@ from typing import Any
 
 from . import fit, recording, rhythm, uploads
 from .coach import dips, peak_position, stroke_shape
+from .fitness import fitter, held_heart_rate
 from .session_digests import Digests, Stamp
 
 EASY_FROM_S = 120.0  # Easy rowing for the dips: after the warm-up (coach.FRESH_FROM_S) ...
@@ -233,6 +234,7 @@ class SessionViews:
             # alone gave no time per zone on the Pi)
             bands, tops = record.get("power_bands"), record.get("hr_zones")
             # without the force curves, which are most of the work and say nothing here
+            point["hr_high"] = held_heart_rate(strokes({**raw, "force_curves": {}}))
             point["zones"] = zone_seconds({**raw, "force_curves": {}, "power_bands": bands, "hr_zones": tops})
         digest = {"headline": headline, "point": point}
         self._digests.put(session_id, stamp, digest)
@@ -276,6 +278,7 @@ class SessionViews:
         ]
         rowed = points
         points = [p for p in points if not p.get("drill")]  # drills count as rowing done, not in the trends
+        _one_rowers_force(points)
         by_week: dict[str, dict[str, Any]] = {}
         for p in rowed:
             day = datetime.fromtimestamp(p["started_at"])
@@ -303,6 +306,7 @@ class SessionViews:
             "sessions": points,
             "by_week": sorted(by_week.values(), key=lambda w: w["week"]),
             "bests": overall_bests(points),
+            "fitter": fitter(points, _trend),
             "findings": progress_findings(points, weeks, now),
         }
 
@@ -446,6 +450,12 @@ def session_point(record: dict[str, Any]) -> dict[str, Any]:
         "easy_dips_pct": (record.get("easy_shape") or {}).get("dips_pct"),
         "bests": record.get("bests"),
         "steadiness": record.get("steadiness"),
+        "source": record.get("source"),
+        # Peak force (N), for how strength moves; not of a rower whose force has no unit
+        "easy_peak_n": round(max(fresh["curve"]))
+        if fresh.get("curve") and not (fresh.get("force_relative") or record.get("force_relative"))
+        else None,
+        "effort_peak_n": round(peak) if (peak := _efforts_mean(iv, "peak_n")) is not None else None,
         "effort_dips_pct": _efforts_mean(iv, "dips_pct"),
         "effort_catch_cm": _efforts_mean(
             [{**i, **stroke_shape(i["curve"])} for i in iv if i.get("curve")], "catch_cm"
@@ -493,6 +503,15 @@ def _rhythm_point(record: dict[str, Any]) -> dict[str, Any]:
         "rhythm_load_s": ph.get("load"),
         "rhythm_body_s": ph.get("body"),
     }
+
+
+def _one_rowers_force(points: list[dict[str, Any]]) -> None:
+    """Peak force of the rower used last only: a pulley and a Concept2 don't measure alike."""
+    keys = ("easy_peak_n", "effort_peak_n")
+    last = next((p for p in reversed(points) if any(p.get(k) is not None for k in keys)), None)
+    for p in points:
+        if last is not None and p.get("source") != last.get("source"):
+            p.update(dict.fromkeys(keys))
 
 
 def _trend(points: list[dict[str, Any]], key: str) -> tuple[float, float] | None:
@@ -581,6 +600,13 @@ def progress_findings(points: list[dict[str, Any]], weeks: int | None, now: floa
     t = _trend(points, "interval_power_w")
     if t and t[0] and abs(t[1] - t[0]) / t[0] >= 0.03:
         out.append(f"Interval power went from about {t[0]:.0f} W to {t[1]:.0f} W.")
+    t = _trend(points, "effort_peak_n")
+    if t and t[0]:  # with the same resistance: how strength moves
+        out.append(
+            f"Peak force in efforts went from about {t[0]:.0f} N to {t[1]:.0f} N."
+            if abs(t[1] - t[0]) / t[0] >= 0.03
+            else f"Peak force in efforts held at about {t[1]:.0f} N."
+        )
     length, back = _trend(points, "easy_length_cm"), _trend(points, "easy_back_pct")
     if length and back:
         longer, later = abs(length[1] - length[0]) >= 2, abs(back[1] - back[0]) >= 1

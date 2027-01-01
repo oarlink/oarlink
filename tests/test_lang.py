@@ -11,7 +11,7 @@ from pathlib import Path
 import lang_keys
 import pytest
 
-from oarlink import curves, devices_view, radio, radio_layout, session_views, settings, translate
+from oarlink import curves, devices_view, fitness, radio, radio_layout, session_views, settings, translate
 from oarlink.web import page_language
 
 CODES = lang_keys.codes()
@@ -231,6 +231,7 @@ def progress_texts():
     numbers = {
         "steady_power_w": 100, "watts_per_beat": 1.0, "finish_long": -8, "interval_power_w": 160,
         "easy_length_cm": 115, "easy_back_pct": 45, "easy_peak_pct": 40, "hr_recovery": 25,
+        "effort_peak_n": 600,
         "rhythm_ratio": 1.6, "rhythm_parked_s": 0.2, "rhythm_drive_s": 1.1, "steadiness": 60,
     }  # fmt: skip
     found = {session_views.progress_findings([], 12)[0]}
@@ -249,6 +250,13 @@ def progress_texts():
             points.append({**point, "id": str(i), "started_at": 1_800_000_000 + i * 86400, "distance_m": 5000,
                            "rowing_s": 1800, "finish_long_n": 3, "bests": bests})  # fmt: skip
         found.update(session_views.progress_findings(points, weeks, 1_800_000_000 + n * 86400))
+        fit = fitness.fitter(points, session_views._trend) or {"verdict": "", "lines": []}
+        found.update(x for x in (fit["verdict"], *fit["lines"]) if x)
+    hard = [{"started_at": 0, "bests": {"power_w": {"1200": 200}}, "steady_power_w": 100, "hr_high": 190}]
+    for ftp, source in itertools.product((None, 150), ("settings", "intervals.icu")):
+        numbers = {"ftp_w": ftp, "ftp_from": source, "max_hr": 180, "max_hr_from": source}
+        for p in fitness.proposals(hard, numbers, 0):
+            found.update(x for x in (p["text"], p["note"], p["button"]) if x)
     return sorted(found)
 
 

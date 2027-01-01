@@ -746,3 +746,39 @@ def test_who_rows_is_chosen_with_a_tile(browser, tmp_path, size):
         context.close()
     finally:
         oarlink.stop()
+
+
+@pytest.mark.parametrize("size", ["phone", "tablet"])
+def test_progress_proposes_an_ftp_and_takes_it(browser, waiting, size):
+    """30 Dec 2026: a tap puts it in the settings; "Not now" keeps it away on this device."""
+    context, page, errors = opened(browser, waiting, size, service_workers="block")
+
+    def more(route):
+        data = route.fetch().json()
+        data["fitter"] = {
+            "verdict": "You are getting fitter.",
+            "lines": ["Best 20 minutes: 180 W, now 200 W"],
+        }
+        data["proposals"] = [
+            {"key": "ftp_w", "value": 190, "text": "FTP may be higher.", "note": None, "button": "Use 190 W"},
+            {"key": "max_hr", "value": 186, "text": "Too low.", "note": "Change it there.", "button": None},
+        ]
+        route.fulfill(json=data)
+
+    page.route("**/progress.json*", more)
+    try:
+        page.goto(waiting.url + "/#progress")
+        page.get_by_text("You are getting fitter.").wait_for()
+        assert page.locator("#pTips .tip").count() == 2 and page.locator("#pTips .use").count() == 1
+        check(page, errors)
+        page.locator("#pTips .use").click()
+        page.locator("#pTips").get_by_text("Saved").wait_for()
+        answer = page.evaluate("fetch('/api/settings').then((r) => r.json())")
+        assert answer["settings"]["coach"]["ftp_w"] == 190
+        page.locator("#pTips .tip").nth(1).locator(".later").click()
+        page.reload()
+        page.get_by_text("FTP may be higher.").wait_for()
+        assert page.locator("#pTips .tip").count() == 1
+        assert errors == []
+    finally:
+        context.close()

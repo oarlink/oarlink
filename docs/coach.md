@@ -41,6 +41,10 @@ The shape of your curve (how full it is, how fast the force comes on) is shown a
 
 **Progress** shows your trends over weeks: bests from 500 m to 5 km and best 1-, 5- and 20-minute power, your Easy stroke, and the time per power zone each week.
 
+- **Fitter?** says in short whether you are: watts per heartbeat at steady pace, how fast your heart rate falls after an effort, and your best 20 minutes, the start of the period against now. It needs six rows with such a figure.
+- **Your FTP and maximum heart rate**: Progress proposes another FTP when 95 % of your best 20 minutes of the last six weeks is at least 3 % above it (the usual rule, from cycling), and another maximum when your heart rate stayed above it for 20 seconds in the last three months. Nothing changes until you tap it: a row is not a test, and a strap can misread. A number that comes from intervals.icu you change there.
+- **Peak force** shows how your strength moves, on the rower you used last. Compare rows with the same resistance.
+
 ## Claude's report
 
 Off by default. After each session Claude (Anthropic's API) reads the coach's numbers and writes a short report in the language of your pages: what went well, what to watch, and the next session.
