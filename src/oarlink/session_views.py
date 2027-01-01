@@ -671,7 +671,7 @@ def progress_findings(points: list[dict[str, Any]], weeks: int | None, now: floa
 # steadiness, new_bests and overall_bests, worked out from the record's strokes (strokes()) once per
 # file, as the session view is cached.
 
-BEST_DISTANCES = (500, 1000, 2000, 5000)  # metres
+BEST_DISTANCES = (500, 1000, 2000, 5000, 6000, 10000, 21097, 42195)  # metres
 BEST_DURATIONS = (60, 300, 1200)  # seconds
 HOLD_MAX_S = 10.0  # a stroke's power counts until the next stroke, for at most this long
 
@@ -784,8 +784,11 @@ def steadiness(rows: list[dict[str, Any]], steady_power_w: float | None) -> floa
 
 
 def _clock(secs: float) -> str:
-    m, sec = divmod(secs, 60)
-    return f"{int(m)}:{sec:04.1f}" if secs < 600 else f"{int(m)}:{round(sec):02d}"
+    if secs < 600:
+        m, sec = divmod(round(secs, 1), 60)
+        return f"{int(m)}:{sec:04.1f}"
+    m, s = divmod(round(secs), 60)
+    return f"{m}:{s:02d}" if m < 60 else f"{m // 60}:{m % 60:02d}:{s:02d}"
 
 
 def new_bests(points: list[dict[str, Any]]) -> list[str]:
@@ -798,9 +801,14 @@ def new_bests(points: list[dict[str, Any]]) -> list[str]:
     for key, v in (last["bests"].get("time_s") or {}).items():
         cur = before["time_s"].get(key)
         if cur is not None and v < cur["value"]:
-            out.append(
-                f"{int(key) // 1000} km in {_clock(v)}" if int(key) >= 1000 else f"{key} m in {_clock(v)}"
-            )
+            if key == "21097":
+                out.append(f"half marathon in {_clock(v)}")
+            elif key == "42195":
+                out.append(f"marathon in {_clock(v)}")
+            else:
+                out.append(
+                    f"{int(key) // 1000} km in {_clock(v)}" if int(key) >= 1000 else f"{key} m in {_clock(v)}"
+                )
     for key, v in (last["bests"].get("power_w") or {}).items():
         cur = before["power_w"].get(key)
         if cur is not None and v > cur["value"]:

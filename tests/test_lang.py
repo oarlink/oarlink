@@ -243,7 +243,7 @@ def progress_texts():
         for i in range(n):
             part = i / max(1, n - 1)
             bests = {
-                "time_s": {"500": 130.0 - i, "2000": 640.0 - i},
+                "time_s": {"500": 130.0 - i, "2000": 640.0 - i, "21097": 6000.0 - i, "42195": 12600.0 - i},
                 "power_w": {"60": 200 + i, "1200": 150 + i},
             }
             point = {k: v + (last[k] - v) * part for k, v in numbers.items()}

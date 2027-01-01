@@ -39,11 +39,12 @@ The session's summary lists your efforts, each with its power, rate, heart rate 
 
 The shape of your curve (how full it is, how fast the force comes on) is shown and kept, but not graded: there is no ideal curve for everyone (Warmenhoven and others, 2018).
 
-**Progress** shows your trends over weeks: bests from 500 m to 5 km and best 1-, 5- and 20-minute power, your Easy stroke, and the time per power zone each week.
+**Progress** shows your trends over weeks: bests from 500 m to a marathon (once you have rowed that far) and best 1-, 5- and 20-minute power, your Easy stroke, and the time per power zone each week.
 
 - **Fitter?** says in short whether you are: watts per heartbeat at steady pace, how fast your heart rate falls after an effort, and your best 20 minutes, the start of the period against now. It needs six rows with such a figure.
 - **Your FTP and maximum heart rate**: Progress proposes another FTP when 95 % of your best 20 minutes of the last six weeks is at least 3 % above it (the usual rule, from cycling), and another maximum when your heart rate stayed above it for 20 seconds in the last three months. Nothing changes until you tap it: a row is not a test, and a strap can misread. A number that comes from intervals.icu you change there.
 - **Peak force** shows how your strength moves, on the rower you used last. Compare rows with the same resistance.
+- **Compare**, under each best time, opens the table of that distance on [Rowing Level](https://rowinglevel.com/rowing-times): times by age and sex, from Beginner to Elite. They come from Concept2 rowers, so on another rower they are a rough guide. Oarlink sends nothing about you along.
 
 ## Claude's report
 

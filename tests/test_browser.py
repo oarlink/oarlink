@@ -782,3 +782,31 @@ def test_progress_proposes_an_ftp_and_takes_it(browser, waiting, size):
         assert errors == []
     finally:
         context.close()
+
+
+@pytest.mark.parametrize("size", ["phone", "tablet"])
+def test_best_times_link_to_a_table_and_say_nothing_about_you(browser, waiting, size):
+    """1 Jan 2027: each best time has its table on Rowing Level; the link holds only the distance."""
+    context, page, errors = opened(browser, waiting, size, service_workers="block")
+
+    def more(route):
+        data = route.fetch().json()
+        times = {"500": 110.5, "10000": 2579.6, "21097": 5939.7, "42195": 12245.0}
+        data["bests"]["time_s"] = {
+            k: {"value": v, "id": "x", "started_at": 1_798_000_000} for k, v in times.items()
+        }
+        route.fulfill(json=data)
+
+    page.route("**/progress.json*", more)
+    try:
+        page.goto(waiting.url + "/#progress")
+        page.locator("#pBestsNote").wait_for()
+        assert page.locator("#pBests .v").all_inner_texts()[:4] == ["1:50.5", "43:00", "1:39:00", "3:24:05"]
+        links = page.locator("#pBests a")
+        assert [links.nth(i).get_attribute("href") for i in range(links.count())] == [
+            f"https://rowinglevel.com/rowing-times/{p}-times"
+            for p in ("500m", "10000m", "half-marathon", "marathon")
+        ]
+        check(page, errors)
+    finally:
+        context.close()

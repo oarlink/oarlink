@@ -111,16 +111,28 @@ function drawChart(canvas, { xs, series, bars = false, band = null, zero = null,
 // Bests so far (session_views.overall_bests, after SmartRowBridge 2ae3c23): any stretch inside any
 // row counts; not test efforts.
 let bestIds = new Set();
+// Each distance with its name on the tile and its page on rowinglevel.com (times by age and sex, from
+// Concept2 rowers). The link carries nothing about the rower.
+const BEST_TIMES = [["500", "500 M", "500m"], ["1000", "1 KM", "1000m"], ["2000", "2 KM", "2000m"],
+  ["5000", "5 KM", "5000m"], ["6000", "6 KM", "6000m"], ["10000", "10 KM", "10000m"],
+  ["21097", "HALF MARATHON", "half-marathon"], ["42195", "MARATHON", "marathon"]];
 function renderBests(d) {
   const b = d.bests || {}, times = b.time_s || {}, power = b.power_w || {};
-  const tile = (k, v, at) => `<div><div class="k">${k}</div><div class="v">${v}</div><div class="w">` +
-    `${window.oarlinkLang.keep(new Date(at.started_at * 1000).toLocaleDateString(window.oarlinkLang.locale, { weekday: "short", day: "numeric", month: "short" }))}</div></div>`;
-  const clock = (s) => s < 600 ? `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`
-                               : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+  const tile = (k, v, at, more = "") => `<div><div class="k">${k}</div><div class="v">${v}</div><div class="w">` +
+    `${window.oarlinkLang.keep(new Date(at.started_at * 1000).toLocaleDateString(window.oarlinkLang.locale, { weekday: "short", day: "numeric", month: "short" }))}</div>${more}</div>`;
+  const two = (n) => String(n).padStart(2, "0");
+  const clock = (s) => {
+    const r = s < 600 ? Math.round(s * 10) / 10 : Math.round(s), m = Math.floor(r / 60);
+    if (r < 600) return `${m}:${(r % 60).toFixed(1).padStart(4, "0")}`;
+    return m < 60 ? `${m}:${two(r % 60)}` : `${Math.floor(m / 60)}:${two(m % 60)}:${two(r % 60)}`;
+  };
   const cells = [];
   bestIds = new Set();
-  for (const m of ["500", "1000", "2000", "5000"]) if (times[m]) {
-    cells.push(tile(+m >= 1000 ? `${+m / 1000} KM` : `${m} M`, clock(times[m].value), times[m])); bestIds.add(times[m].id); }
+  for (const [m, name, page] of BEST_TIMES) if (times[m]) {
+    cells.push(tile(name, clock(times[m].value), times[m],
+      `<a href="https://rowinglevel.com/rowing-times/${page}-times" target="_blank" rel="noopener noreferrer">compare</a>`));
+    bestIds.add(times[m].id); }
+  $("pBestsNote").hidden = !Object.keys(times).length;
   for (const s of ["60", "300", "1200"]) if (power[s]) {
     cells.push(tile(`${+s / 60} MIN POWER`, `${power[s].value} W`, power[s])); bestIds.add(power[s].id); }
   if (b.steadiness) cells.push(tile("STEADIEST EASY", Math.round(b.steadiness.value), b.steadiness));
