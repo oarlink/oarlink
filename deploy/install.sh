@@ -27,6 +27,7 @@ UPDATER=/usr/local/sbin/oarlink-update
 WIFI_CONF=/etc/NetworkManager/conf.d/oarlink-wifi.conf
 UPDATE_UNITS="/etc/systemd/system/oarlink-update.path /etc/systemd/system/oarlink-update.service"
 OS_UPDATER=/usr/local/sbin/oarlink-os-updates
+HEALTH=/usr/local/sbin/oarlink-health
 OS_UNITS="oarlink-os-updates.service oarlink-os-updates.timer oarlink-os-updates-request.path oarlink-os-updates-request.service"
 
 say() { printf '%s\n' "$*"; }
@@ -53,7 +54,7 @@ if [ "$UNINSTALL" -eq 1 ]; then
     for unit in $OS_UNITS; do rm -f "/etc/systemd/system/$unit"; done
     rm -f "$OS_UPDATER"
     rm -rf /var/lib/oarlink-os-updates
-    rm -f "$UNIT" "$UDEV" "$POLKIT" "$WATCHDOG" $WATCHDOG_UNITS "$UPDATER" $UPDATE_UNITS "$WIFI_CONF"
+    rm -f "$UNIT" "$UDEV" "$POLKIT" "$WATCHDOG" $WATCHDOG_UNITS "$UPDATER" $UPDATE_UNITS "$WIFI_CONF" "$HEALTH"
     systemctl daemon-reload
     udevadm control --reload
     rm -rf "$PREFIX"
@@ -157,6 +158,8 @@ install -m 0755 -o root -g root "$HERE/os_updates.py" "$OS_UPDATER"
 for unit in $OS_UNITS; do
     install -m 0644 "$HERE/$unit" "/etc/systemd/system/$unit"
 done
+# A look at everything, for a person to run: sudo oarlink-health
+install -m 0755 -o root -g root "$HERE/health_check.sh" "$HEALTH"
 udevadm control --reload || true  # nothing to reload while an SD card image is made
 udevadm trigger --subsystem-match=usb --attr-match=idVendor=0fcf || true
 udevadm trigger --subsystem-match=hidraw || true  # a Concept2 PM already plugged in

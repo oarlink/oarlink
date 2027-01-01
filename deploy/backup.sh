@@ -45,6 +45,9 @@ dest="$work/$name"
 mkdir -p "$dest"
 missing=()
 
+# The venv is the service user's own: root runs nothing from it (install.sh)
+as_oarlink() { if [[ $EUID -eq 0 && -z $ROOT ]]; then runuser -u oarlink -- "$@"; else "$@"; fi; }
+
 # copy SRC DEST_SUBDIR: a file or folder, if it is there; noted otherwise.
 copy() {
     local src="$ROOT$1" sub="$dest/$2"
@@ -85,7 +88,7 @@ sessions=$(find "$dest/data/oarlink" -maxdepth 2 -regextype posix-extended \
     echo "Oarlink backup $stamp from $(hostname)"
     echo
     if [[ -x $ROOT/opt/oarlink/venv/bin/python ]]; then
-        echo "Installed: $("$ROOT/opt/oarlink/venv/bin/python" -c 'from importlib.metadata import version; print("oarlink", version("oarlink"))' 2>/dev/null || echo unknown)"
+        echo "Installed: $(as_oarlink "$ROOT/opt/oarlink/venv/bin/python" -I -c 'from importlib.metadata import version; print("oarlink", version("oarlink"))' 2>/dev/null || echo unknown)"
     fi
     for repo in "$HOME_DIR/oarlink"; do
         if git -C "$repo" rev-parse --git-dir >/dev/null 2>&1; then

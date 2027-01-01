@@ -66,10 +66,17 @@ in_image() { chroot "$ROOT" env SYSTEMD_OFFLINE=1 LC_ALL=C.UTF-8 "$@"; }
 in_image sh /opt/oarlink-source/deploy/install.sh --enable
 rm -rf "$ROOT/opt/oarlink-source"
 
+echo "== Its name: oarlink.local, unless Imager is given another"
+echo oarlink >"$ROOT/etc/hostname"
+sed -i '/^127\.0\.1\.1[[:space:]]/d' "$ROOT/etc/hosts"
+printf '127.0.1.1\toarlink\n' >>"$ROOT/etc/hosts"
+
 echo "== Is it all there, and does it run?"
 for unit in oarlink.service oarlink-update.path oarlink-os-updates-request.path oarlink-wifi-watchdog.timer; do
     [ "$(systemctl --root="$ROOT" is-enabled "$unit")" = enabled ] || { echo "$unit is not enabled"; exit 1; }
 done
+[ -x "$ROOT/usr/local/sbin/oarlink-health" ]
+[ "$(cat "$ROOT/etc/hostname")" = oarlink ]
 grep -q '^pin_hash = ""' "$ROOT/etc/oarlink/settings.toml"
 in_image runuser -u oarlink -- /opt/oarlink/venv/bin/pip check
 cat >"$ROOT/tmp/try.sh" <<'E'

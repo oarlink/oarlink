@@ -32,6 +32,7 @@ FILES = {
     "oarlink-os-updates.timer": f"{UNITS}/oarlink-os-updates.timer",
     "oarlink-os-updates-request.path": f"{UNITS}/oarlink-os-updates-request.path",
     "oarlink-os-updates-request.service": f"{UNITS}/oarlink-os-updates-request.service",
+    "health_check.sh": "usr/local/sbin/oarlink-health",
     "oarlink-wifi.conf": "etc/NetworkManager/conf.d/oarlink-wifi.conf",
     "70-oarlink.rules": "etc/udev/rules.d/70-oarlink.rules",
 }
