@@ -8,6 +8,7 @@
 
 - A **Raspberry Pi** with Bluetooth and Wi-Fi, on **Raspberry Pi OS trixie** (Python 3.11 or newer). Tested on a Raspberry Pi 3B; other models should work but have not been tried.
 - A **rower** Oarlink can read: see [Rowers](rowers.md).
+- A **microSD card** for the Pi. 8 GB is [Raspberry Pi's minimum](https://www.raspberrypi.com/documentation/computers/getting-started.html) for Raspberry Pi OS Lite; 16 or 32 GB leaves room for your sessions, which stay on the card until you download them. A card marked **A1** copes better with the many small reads and writes of a running system than one that is only fast at large files.
 
 **Recommended**
 
@@ -88,6 +89,16 @@ For a new main version of Raspberry Pi OS (a new Debian name, such as after trix
 3. Write the new card, [install Oarlink](#install) and go through [the first setup](#the-first-setup). Look at every step: a new Oarlink has the default settings, so a service you link again gets your next rows, even if you had it switched off before.
 4. Put the zip back under **Copy of your sessions**. Sessions from before you linked a service are not uploaded to it again.
 5. Connect your apps and watch once; some ask to pair again.
+
+### Trying a second card
+
+A second card is also the safe way to try something new on the Pi, such as a new version of Raspberry Pi OS: leave the card that works as it is, and put it back to return. Label both cards, as they look the same. Each card is an Oarlink of its own:
+
+- **Sessions** stay on the card they were rowed on. To have them on the other card, download them under **Copy of your sessions** on one card and put them back on the other.
+- **Settings, the PIN, keys and links** are set on each card. A service you link on the second card gets the sessions rowed on that card; link only what you want to try there.
+- **A Garmin watch** sees another rower over ANT+, as each installation gives it a new number. After a swap, remove the rower from the watch's sensor list and add it again. Or give both cards the same number, of your choice, under **Settings, Advanced, ANT+ number of the rower for watches**, and add the rower to the watch once more.
+- **Apps** may ask to pair again after a swap.
+- **SSH** may warn that the Pi's identification has changed, as each card has its own key. After a swap that is expected: `ssh-keygen -R <your-pi's-name>.local` on your computer forgets the old one.
 
 ## Upkeep
 
