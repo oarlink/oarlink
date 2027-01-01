@@ -250,6 +250,7 @@ button.accent { border-color: var(--green); color: var(--green); }
 .bests .k { color: var(--dim); font-size: calc(var(--label) * .85); letter-spacing: .04em; }
 .bests .v { font-size: calc(var(--label) * 1.9); font-weight: 700; }
 .bests .w { color: var(--dim); font-size: calc(var(--label) * .85); }
+.bests a { display: inline-block; color: var(--dim); font-size: calc(var(--label) * .85); padding: 8px 0 2px; }
 .newbest { color: var(--green); font-weight: 700; }
 .charts { display: grid; gap: var(--pad); grid-template-columns: repeat(auto-fit, minmax(min(20em, 100%), 1fr)); }
 .chart canvas { width: 100%; height: 190px; display: block; }

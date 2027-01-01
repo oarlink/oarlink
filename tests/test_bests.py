@@ -73,6 +73,23 @@ def test_last_row_beats_earlier():
     assert over["time_s"]["500"]["id"] == "b" and over["power_w"]["60"]["id"] == "a"
 
 
+def test_long_distances_once_rowed():
+    half = sv.session_bests(row(minutes=90))["time_s"]  # 21.6 km at 4 m/s
+    assert half["6000"] == pytest.approx(1500, abs=2) and half["10000"] == pytest.approx(2500, abs=2)
+    assert half["21097"] == pytest.approx(5274, abs=3) and "42195" not in half
+
+
+def test_long_bests_in_words():
+    def point(name, at, times):
+        return {"id": name, "started_at": at, "bests": {"time_s": times}}
+
+    before = {"10000": 2700.0, "21097": 6000.0, "42195": 12600.0}
+    after = {"10000": 2579.6, "21097": 5999.7 - 60, "42195": 12245.0}
+    assert sv.new_bests([point("a", 1, before), point("b", 2, after)]) == [
+        "10 km in 43:00", "half marathon in 1:39:00", "marathon in 3:24:05"
+    ]  # fmt: skip
+
+
 def test_first_row_sets_no_new_best():
     assert sv.new_bests([{"id": "a", "started_at": 1, "bests": {"time_s": {"500": 1}}}]) == []
 
