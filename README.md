@@ -49,7 +49,9 @@ Most rowing machines talk to one app at a time, and each app wants its own conne
 
 **You need** a Raspberry Pi with Bluetooth and Wi-Fi on Raspberry Pi OS (trixie, Python 3.11 or newer) and a rower from the list above. A **Bluetooth 5 USB dongle** (tested: TP-Link UB500) is strongly recommended: without one, apps can see only one device of Oarlink's at a time. An **ANT+ USB stick** adds Garmin watches over ANT+. [More on hardware](https://github.com/oarlink/oarlink/blob/main/docs/install.md#what-you-need)
 
-On the Pi:
+**The easy way:** open the [Oarlink SD card image](https://github.com/oarlink/oarlink/releases/latest/download/oarlink.rpi-imager-manifest) in Raspberry Pi Imager 2, fill in the name `oarlink`, a user and your Wi-Fi, and write the card. [How it works](https://github.com/oarlink/oarlink/blob/main/docs/install.md#install-from-the-sd-card-image)
+
+Or on a Pi that already runs Raspberry Pi OS:
 
 ```sh
 sudo apt install python3-venv
