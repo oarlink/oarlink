@@ -146,8 +146,9 @@ POWER_RECENT = 30  # the steady power reference is the median of this many recen
 #                    so it keeps up with a warm-up that ramps over the first minute or two
 SMOOTH = 5  # median of this many strokes decides start and end
 RECOVERY_STROKES = 12  # after an effort, not used for the steady reference
-LIGHT_PUSH_S = 120.0  # with an FTP: rowing a little over Easy for this long is the new Easy pace
-LIGHT_BREAK_STROKES = 3  # this many strokes back at the old pace in between: it was a light push
+# A slow warm-up, then the row's real pace (_warm_up_hold): in the first WARM_HOLD_WINDOW_S of a row, with
+# an FTP, rowing a little over Easy for WARM_HOLD_S is the real Easy; WARM_HOLD_GAP_S without it starts again.
+WARM_HOLD_WINDOW_S, WARM_HOLD_S, WARM_HOLD_GAP_S = 600.0, 120.0, 10.0
 EASY_RATIO = 0.80  # strokes this far below steady (easy paddling) are ignored too
 GAP_S = 10.0  # no stroke for this long ends an effort
 END_CONFIRM = 3  # an effort ends after this many strokes in a row below its end (one dip doesn't end it)
@@ -1132,8 +1133,8 @@ class IntervalCoach:
         # The same, without the warm-up (its shorter strokes look like a stronger finish): what
         # efforts are judged against once there are SHAPE_MIN of them.
         self.shape: deque[StrokeCurve] = deque(maxlen=STEADY_WINDOW)
-        self.light: list[StrokeCurve] = []  # over Easy, short of an effort: waiting (_learn)
-        self.light_breaks = 0
+        self.warm_hold: list[StrokeCurve] = []  # over Easy, short of an effort: waiting (_warm_up_hold)
+        self.warm_from: float | None = None  # the Easy power before a hold was taken; None: none was
         self.recent: deque[StrokeCurve] = deque(maxlen=SMOOTH)
         self.effort: _Effort | None = None
         self.below_end = 0  # strokes in a row below the end of the effort
@@ -1398,7 +1399,6 @@ class IntervalCoach:
                 recent = list(self.recent)
                 first = next(i for i, r in enumerate(recent) if stroke_power(r) >= start_at)
                 self.effort = _Effort(strokes=recent[first:])
-                self.light = []
                 self.below_end = 0
                 self._drop_from_steady(self.effort.strokes)
                 self.easy_window.clear()
@@ -1435,27 +1435,47 @@ class IntervalCoach:
             return
         if self._hard(stroke_power(s)):
             return  # a row that starts hard (a threshold block, a test) mustn't become the Easy reference
+        # After a hold was taken, easing back down is measured from the warm-up's Easy too, so that the
+        # reference can come back down.
+        low = base if self.warm_from is None else min(base, self.warm_from)
         if self.ready and (
-            stroke_power(s) < base * EASY_RATIO or self.intensity(stroke_power(s)) == "Recovery"
+            stroke_power(s) < low * EASY_RATIO or self.intensity(stroke_power(s)) == "Recovery"
         ):
             return
-        if self.ready and self.ftp and stroke_power(s) >= base + self.settings.start_min_w:
-            # Clearly over Easy rowing, but short of an effort: a light push, or a new Easy pace after a
-            # slow warm-up. A push learned at once raised the start of an effort (Easy + 15 W) and hid
-            # the efforts after it (SmartRowBridge 6961f40, which leaves such strokes out for good; then
-            # the warm-up stays the reference all row). So they wait, until it lasts longer than a push.
-            self.light.append(s)
-            self.light_breaks = 0
-            if s.time - self.light[0].time >= LIGHT_PUSH_S:
-                held, self.light = self.light, []
-                for stroke in held:
-                    self._keep_easy(stroke)
+        margin = self.settings.start_min_w
+        if self.ready and self.ftp and stroke_power(s) >= base + margin:
+            # Clearly over Easy rowing, but short of an effort: a light push. Learned, it would raise the
+            # start of an effort (Easy + 15 W) and hide the efforts after it (SmartRowBridge 6961f40).
+            self._warm_up_hold(s)
             return
-        if self.light:
-            self.light_breaks += 1
-            if self.light_breaks >= LIGHT_BREAK_STROKES:  # back at the old pace: it was a push
-                self.light = []
+        if self.warm_from is not None and stroke_power(s) > self.effort_floor_w - margin:
+            return  # nor may Easy climb there step by step once a hold raised it
         self._keep_easy(s)
+
+    def _warm_up_hold(self, s: StrokeCurve) -> None:
+        """A slow warm-up, then the row's real pace: a light push held long enough, early in the row and
+        before any effort, is the real Easy, so the warm-up isn't the reference for the whole row. Once,
+        and only where an effort still starts at Moderate after it. Later in the row nothing is taken: two
+        steps in a class climbed into Moderate and hid the efforts after them, and a cool-down became Easy
+        (both found by madooroy, issue #5; the limits are SmartRowBridge's, commits 5ab2e86 to 7926a66,
+        but for the room under Moderate: 30 W there, which leaves out Easy rowing over some 56 % of FTP)."""
+        started = self.first_time if self.first_time is not None else s.time
+        if self.warm_from is not None or self.intervals or s.time - started > WARM_HOLD_WINDOW_S:
+            self.warm_hold = []
+            return
+        if self.warm_hold and s.time - self.warm_hold[-1].time > WARM_HOLD_GAP_S:
+            self.warm_hold = []  # a pause, or back at the old pace for a while
+        self.warm_hold.append(s)
+        if s.time - self.warm_hold[0].time < WARM_HOLD_S:
+            return
+        easy = statistics.median(stroke_power(x) for x in self.warm_hold[-POWER_RECENT:])
+        if easy + self.settings.start_min_w > self.effort_floor_w:
+            return
+        held, self.warm_hold = self.warm_hold, []
+        self.warm_from = self.steady_power()
+        log.info("Warm-up over: Easy from %.0f to about %.0f W", self.warm_from, easy)
+        for stroke in held:
+            self._keep_easy(stroke)
 
     def _keep_easy(self, s: StrokeCurve) -> None:
         self.steady.append(s)
