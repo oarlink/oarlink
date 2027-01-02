@@ -409,7 +409,8 @@ def whole_strokes(record: dict[str, Any]) -> list[dict[str, Any]]:
     the force curve and the drive's times that come next belong to the new one: they go one row on.
     The power is the pulley's from finish to finish (23 Dec 2026, 394 strokes in four rows: work over
     the time between finishes within 2 %, between the catches around the stroke 4 %), as are the
-    drive's times; the distance per stroke here is taken over that same time, not between the counts."""
+    drive's times (a V3 pulley's comes a stroke late: protocols/smartrow.py puts that right as it comes
+    in); the distance per stroke here is taken over that same time, not between the counts."""
     rows = strokes(record)
     if plain_name(str(record.get("source") or "")).lower() != "smartrow":
         return rows

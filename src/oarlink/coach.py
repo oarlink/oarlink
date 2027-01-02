@@ -39,8 +39,9 @@ early arm pull, for one, can pass for a strong push off the catch), so nothing h
 which muscles did what: a cue flags a change against your own steady rowing, and a video
 of the effort shows what changed. (Thanks to Jaap van Ekris, Open Rowing Monitor.)
 
-Stroke power is work x rate / 60 for that stroke. The pulley's own instantaneous
-power lags a stroke behind, which would blur where an effort starts and ends.
+Stroke power is work x rate / 60 for that stroke. A V3 pulley's own instantaneous
+power lags a stroke behind, which would blur where an effort starts and ends; a V2.00's
+does not (protocols/smartrow.py, "Power and pace").
 
 The force samples are taken at fixed distances along the stroke (about every 5.8 cm of
 handle travel), not at fixed times: across 2,952 real strokes the last sample with force
