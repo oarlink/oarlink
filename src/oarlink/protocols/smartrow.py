@@ -56,8 +56,9 @@ FINISH_BEFORE_X_S = 0.13
 # - a V2.00 gives the stroke that has just ended (394 strokes on 23 Dec 2026, and 6 of 6 in
 #   tests/data/smartrow_no_flags_2026-12-22.csv);
 # - a V3.10 gives the one before it (42 of 42 strokes in tests/data/smartrow_sniff2.log, within 1.1 W,
-#   where the stroke that has just ended is 10 W off). One recording of one pulley: that all V3 pulleys do
-#   this is an assumption.
+#   where the stroke that has just ended is 10 W off). SmartRowBridge found this first (commit e7fc29e, 24
+#   Oct 2026), and saw it in the SmartRow app's CSV export too. Known from one pulley: that all V3 pulleys
+#   do this is an assumption.
 # So for a V3 both are worked out here, from the stroke's own work, and for either at the second catch.
 FLAG_BYTE = 3
 FLAG_BIT = 0x10
