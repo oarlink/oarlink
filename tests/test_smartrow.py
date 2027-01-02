@@ -1,4 +1,8 @@
-from captures import SMARTROW_SNIFF2, smartrow
+import csv
+import itertools
+
+import pytest
+from captures import DATA, SMARTROW_SNIFF2, smartrow
 
 from oarlink.metrics import Counter, Live, Sample, SessionState, StrokeEvent, StrokePhase
 from oarlink.protocols import smartrow as sr
@@ -76,8 +80,8 @@ def at(out, t):
 
 def test_replay_live_values_and_totals():
     s, out = replay()
-    hard = at(out, 40.1)
-    assert (hard.power_w, hard.pace_s_per_500m, hard.stroke_rate_spm) == (264, 109, 26.4)
+    hard = at(out, 40.1)  # the stroke just rowed; the pulley still says the one before, 264 W
+    assert (hard.power_w, hard.pace_s_per_500m, hard.stroke_rate_spm) == (240, 113, 26.4)
     assert at(out, 52.9).elapsed_s == 61  # "00101" = 1:01, not 101 s
     assert at(out, 111.9).elapsed_s == 120
     last = out[-1]
@@ -107,3 +111,82 @@ def test_replay_reset_midway():
             m = s.on_sample(msg) if isinstance(msg, Sample) else s.on_stroke_event(msg)
     assert m is not None
     assert m.distance_m == 472 - before  # only what was rowed after the reset
+
+
+# ------------------------------------------------------------------ whose power it is (2 Jan 2027)
+
+
+def powers(records):
+    """(stroke's work, rate at its end, power told then, the pulley's own power) per stroke."""
+    d, out = sr.SmartRowDecoder(), []
+    work = rate = told = None
+    for t, raw in records:
+        for m in d.feed(raw, t):
+            if isinstance(m, StrokeEvent):
+                if m.phase is StrokePhase.STROKE_COMPLETE:
+                    work = m.work_j
+                continue
+            rate = m.live.get(Live.STROKE_RATE_SPM, rate)
+            told = m.live.get(Live.POWER_W, told)
+            if raw[:1] == b"c" and work is not None:
+                out.append((work, rate, told, int(raw[6:9])))
+                work = None
+    return out
+
+
+def test_a_v3_gives_the_power_of_the_stroke_just_rowed():
+    """Its own power is that of the stroke before."""
+    strokes = powers(smartrow())
+    assert len(strokes) == 43
+    for work, rate, told, _ in strokes:
+        assert told == pytest.approx(work * rate / 60, abs=0.6)
+    for (before, *_), (_, rate, _, pulley) in itertools.pairwise(strokes):
+        assert pulley == pytest.approx(before * rate / 60, abs=1.2)
+
+
+def test_a_v2_keeps_its_own_power_and_pace():
+    d = sr.SmartRowDecoder()
+    with (DATA / "smartrow_no_flags_2026-12-22.csv").open(encoding="ascii") as f:
+        for r in csv.DictReader(f):
+            raw = bytes.fromhex(r["hex"])
+            for m in d.feed(raw, float(r["t"])):
+                if d._gives_power and isinstance(m, Sample) and raw[:1] in b"bce":
+                    if raw[:1] == b"c":
+                        assert m.live[Live.POWER_W] == int(raw[6:9])
+                    elif raw[:1] == b"e":
+                        assert m.live[Live.PACE_S_PER_500M] == int(raw[6:7]) * 60 + int(raw[7:9])
+                    else:
+                        assert Live.POWER_W not in m.live
+    assert d._gives_power and not d.v3
+
+
+def record(text, v3=False):
+    """A record with its checksum: a V3 sends its distance digits with 0x40, a V2 as they are."""
+    raw = bytearray(text.encode("ascii"))
+    if v3:
+        raw[1:6] = bytes((c & 0x0F) | 0x40 for c in raw[1:6])
+    return bytes(raw) + f"{sum(raw) & 0xFF:02X}\r".encode()
+
+
+@pytest.mark.parametrize("v3", [False, True])
+def test_the_first_power_comes_with_the_second_catch(v3):
+    """A made-up start: no recording has the first pull of a row."""
+    d = sr.SmartRowDecoder()
+
+    def feed(*texts):
+        live = {}
+        for text in texts:
+            for m in d.feed(record(text, v3), 0):
+                if isinstance(m, Sample):
+                    live.update(m.live)
+        return live.get(Live.POWER_W), live.get(Live.PACE_S_PER_500M)
+
+    first = feed("d00002  0   1-", "b00004 2400110", "c00005  0    0", "e00005000000 w")
+    assert first == (0, 0)  # one pull: no rate, so no power
+    assert feed("d00006200   2-") == (80, 163)  # 240 J at 20 a minute
+    assert feed("c00007  0    0", "e00007000000 w") == (80, 163)  # the pulley's 0 doesn't undo it
+    d.feed(record("b00009 3000110", v3), 0)
+    pulley = ("c00009 80   80", "e00009243243 w") if v3 else ("c00009100   90", "e00009231237 w")
+    assert feed(*pulley) == (100, 151)  # 300 J: its own power, which a V3 says a stroke later
+    # the pulley counts from 0 again: nothing of the last row is left
+    assert feed("d00000  0   0-", "c00000  0    0", "e00000000000 w") == (0, 0)
