@@ -379,7 +379,7 @@ class FtpTest(unittest.TestCase):
     def test_warmup_below_the_floor_is_not_an_effort(self):
         r = Rower(ftp=185)
         r.row(40, 80)  # easy start
-        r.row(200, 105)  # into steady rowing: 31 % more, but under Moderate (67 % of FTP)
+        r.row(200, 105)  # into steady rowing: 31 % more, but under Moderate (72 % of FTP)
         self.assertEqual(r.summaries, [])
         self.assertIsNone(r.state().get("live"))
 
@@ -535,10 +535,10 @@ class IntensityTest(unittest.TestCase):
     def test_bands_in_watts(self):
         self.assertEqual(
             coach.bands_text(185, None),
-            "Recovery under 81 W, Easy 81\u2013124 W, "
-            "Moderate 124\u2013165 W, Challenging 165\u2013209 W, Max over 209 W",
+            "Recovery under 81 W, Easy 81\u2013133 W, "
+            "Moderate 133\u2013163 W, Challenging 163\u2013215 W, Max over 215 W",
         )
-        self.assertTrue(coach.bands_text(None, 100).startswith("Recovery under 80 W, Easy 80\u2013122 W"))
+        self.assertTrue(coach.bands_text(None, 100).startswith("Recovery under 80 W, Easy 80\u2013131 W"))
         self.assertEqual(coach.bands_text(None, None), "")
 
     def test_labels_by_percent_of_ftp(self):
@@ -1170,7 +1170,7 @@ class HardStartTest(unittest.TestCase):
         r = Rower(ftp=160)
         r.row(400, 162)  # about 19 minutes at threshold, no warm-up
         r.row(80, 70)  # recovery
-        r.row(20, 115)  # a Moderate surge
+        r.row(20, 125)  # a Moderate surge (78 % of FTP)
         r.row(30, 70)
         efforts = r.coach.intervals
         self.assertEqual([i.intensity for i in efforts], ["Challenging", "Moderate"])
