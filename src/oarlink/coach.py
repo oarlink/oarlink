@@ -146,6 +146,8 @@ POWER_RECENT = 30  # the steady power reference is the median of this many recen
 #                    so it keeps up with a warm-up that ramps over the first minute or two
 SMOOTH = 5  # median of this many strokes decides start and end
 RECOVERY_STROKES = 12  # after an effort, not used for the steady reference
+LIGHT_PUSH_S = 120.0  # with an FTP: rowing a little over Easy for this long is the new Easy pace
+LIGHT_BREAK_STROKES = 3  # this many strokes back at the old pace in between: it was a light push
 EASY_RATIO = 0.80  # strokes this far below steady (easy paddling) are ignored too
 GAP_S = 10.0  # no stroke for this long ends an effort
 END_CONFIRM = 3  # an effort ends after this many strokes in a row below its end (one dip doesn't end it)
@@ -229,16 +231,16 @@ PEAK_SPREAD_RATIO, PEAK_SPREAD_MIN = (
     1.5,
     3.0,
 )  # peak spread flagged above both: x steady, and steady + this (% of drive)
-# Intensity labels, as Peloton's row classes name them. Peloton's targets sit at fixed shares of
-# the Challenging mid target at every level (levels 1-10 within about 1 %): Easy 44-72 % (mid 55),
-# Moderate 72-88 (mid 79), Challenging 88-116 (mid 100), Max 116-138 (mid 126); below Easy is
-# Recovery. With the FTP as the Challenging mid (as the rower's Peloton targets table sets it), an
-# interval is labelled by its average power with boundaries half-way between the mid targets, so a
-# slightly light effort still gets the name it was aimed at. Without an FTP the same boundaries are
-# taken relative to Easy rowing (the steady reference, Easy mid = 55 %).
+# Intensity bands: Peloton's own edges, as its row classes name them, so the coach, a Peloton class and
+# the steps in the intervals.icu calendar (peloton/calendar.py) agree at the same watts. Its targets sit
+# at fixed shares of the Challenging mid target (levels 3-10 of its table within about 2 %): Easy
+# 44-72 % (mid 55), Moderate 72-88 (mid 79), Challenging 88-116 (mid 100), Max from 116; below Easy is
+# Recovery. The FTP is the Challenging mid. Until 2 Jan 2027 the edges were half-way between the mids
+# (44, 67, 89, 113), which SmartRowBridge changed first (commit 6961f40). Without an FTP the same edges
+# are taken relative to Easy rowing (the steady reference, Easy mid = 55 %).
 INTENSITIES = ("Recovery", "Easy", "Moderate", "Challenging", "Max")
-FTP_BOUNDS_PCT = (44.0, 67.0, 89.0, 113.0)
-EASY_BOUNDS = tuple(round(b / 55.0, 2) for b in FTP_BOUNDS_PCT)  # 0.80, 1.22, 1.62, 2.05
+FTP_BOUNDS_PCT = (44.0, 72.0, 88.0, 116.0)
+EASY_BOUNDS = tuple(round(b / 55.0, 2) for b in FTP_BOUNDS_PCT)  # 0.80, 1.31, 1.60, 2.11
 
 
 def intensity_bands(ftp: float | None, easy_w: float | None) -> list[tuple[str, int | None, int | None]]:
@@ -1086,6 +1088,12 @@ class IntervalCoach:
             x, bounds = watts / base, EASY_BOUNDS
         return INTENSITIES[sum(x >= b for b in bounds)]
 
+    def effort_intensity(self, watts: float) -> str:
+        """An effort's name: at least Moderate, also when it sags a little under its start, or (without
+        an FTP) starts just short of Moderate against Easy rowing."""
+        label = self.intensity(watts)
+        return "Moderate" if label in ("Recovery", "Easy") else label
+
     def _start_at(self, base: float) -> float:
         """Smoothed power at which an effort starts."""
         if self.ftp:  # Moderate and above, and clearly above Easy
@@ -1124,6 +1132,8 @@ class IntervalCoach:
         # The same, without the warm-up (its shorter strokes look like a stronger finish): what
         # efforts are judged against once there are SHAPE_MIN of them.
         self.shape: deque[StrokeCurve] = deque(maxlen=STEADY_WINDOW)
+        self.light: list[StrokeCurve] = []  # over Easy, short of an effort: waiting (_learn)
+        self.light_breaks = 0
         self.recent: deque[StrokeCurve] = deque(maxlen=SMOOTH)
         self.effort: _Effort | None = None
         self.below_end = 0  # strokes in a row below the end of the effort
@@ -1388,6 +1398,7 @@ class IntervalCoach:
                 recent = list(self.recent)
                 first = next(i for i, r in enumerate(recent) if stroke_power(r) >= start_at)
                 self.effort = _Effort(strokes=recent[first:])
+                self.light = []
                 self.below_end = 0
                 self._drop_from_steady(self.effort.strokes)
                 self.easy_window.clear()
@@ -1428,6 +1439,25 @@ class IntervalCoach:
             stroke_power(s) < base * EASY_RATIO or self.intensity(stroke_power(s)) == "Recovery"
         ):
             return
+        if self.ready and self.ftp and stroke_power(s) >= base + self.settings.start_min_w:
+            # Clearly over Easy rowing, but short of an effort: a light push, or a new Easy pace after a
+            # slow warm-up. A push learned at once raised the start of an effort (Easy + 15 W) and hid
+            # the efforts after it (SmartRowBridge 6961f40, which leaves such strokes out for good; then
+            # the warm-up stays the reference all row). So they wait, until it lasts longer than a push.
+            self.light.append(s)
+            self.light_breaks = 0
+            if s.time - self.light[0].time >= LIGHT_PUSH_S:
+                held, self.light = self.light, []
+                for stroke in held:
+                    self._keep_easy(stroke)
+            return
+        if self.light:
+            self.light_breaks += 1
+            if self.light_breaks >= LIGHT_BREAK_STROKES:  # back at the old pace: it was a push
+                self.light = []
+        self._keep_easy(s)
+
+    def _keep_easy(self, s: StrokeCurve) -> None:
         self.steady.append(s)
         elapsed = s.time - self.first_time if self.first_time is not None else 0.0
         if elapsed >= FRESH_FROM_S:
@@ -1588,7 +1618,7 @@ class IntervalCoach:
         local_lengths = [s.stroke_length_cm for s in local]
         stall_pct, stall_cm = stall_stats(strokes)
         cut = [x for x in lengths if ref["length_cm"] and x < ref["length_cm"] * (1 - SHORT_STROKE_PCT / 100)]
-        intensity = self.intensity(statistics.fmean(stroke_power(s) for s in strokes))
+        intensity = self.effort_intensity(statistics.fmean(stroke_power(s) for s in strokes))
         return IntervalSummary(
             index=len(self.intervals) + 1,
             duration_s=strokes[-1].time - strokes[0].time + period,
@@ -1642,7 +1672,7 @@ class IntervalCoach:
         window = self._window()
         curve = mean_curve(window)
         ref = self.effort_ref()
-        expect = self.expected(self.intensity(statistics.fmean(stroke_power(s) for s in window)))
+        expect = self.expected(self.effort_intensity(statistics.fmean(stroke_power(s) for s in window)))
         ratio = back_share(curve) / ((ref["back_share"] * expect) or 1)
         if not ref["back_share"]:  # no Easy rowing yet to compare with
             return 1.0, 0.0, 0.0
@@ -2057,7 +2087,7 @@ class IntervalCoach:
             ratio, late, short_by_pct = self._window_measures() if judged else (1.0, 0.0, 0.0)
             out["live"] = {
                 "index": len(self.intervals) + 1,
-                "intensity": self.intensity(statistics.fmean(stroke_power(s) for s in strokes)),
+                "intensity": self.effort_intensity(statistics.fmean(stroke_power(s) for s in strokes)),
                 "elapsed_s": round(max(0.0, now - first.time), 1),  # the page runs on from here
                 "strokes": len(strokes),
                 "power_w": round(statistics.fmean(stroke_power(s) for s in strokes[-3:])),
